@@ -18,6 +18,8 @@ import {
 } from '@/api';
 import { ArrowLeft, ArrowRight, BookOpen, Languages, MapPin, Scale, BookA } from 'lucide-react';
 import { Button } from '@/app/components/ui';
+import { Skeleton } from '@/app/components/skeleton';
+import { IndexEntrySkeleton } from '@/app/components/indexes/index-skeletons';
 import { parseTextReference } from '@/app/utils/text-reference';
 
 interface CombinedResult {
@@ -538,10 +540,48 @@ export default function IndexDetailDispatcher() {
         if (term) fetchData();
     }, [term, refsParam, entryId, category]);
 
+    const CategoryIcon = CATEGORY_ICONS[category] || BookOpen;
+    // Until the entry loads, the term's own script says whether its title is set in Arabic
+    const isArabicView = loading ? /[\u0600-\u06FF]/.test(term) : language === 'arabic';
+
+    // The term and its index come from the address, so the header shows while the references load
+    const header = (
+        <div className="index-detail__header">
+            <div className="index-detail__header-inner">
+                <button
+                    onClick={() => router.back()}
+                    className="index-detail__back-btn"
+                >
+                    <ArrowLeft className="w-5 h-5" />
+                    <span className="index-detail__back-label">Back</span>
+                </button>
+                <div className="index-detail__header-center">
+                    <div className="index-detail__icon-box">
+                        <CategoryIcon className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
+                    </div>
+                    <div className={category === 'quran-hadith' ? 'index-detail__title-wrap--wide' : 'index-detail__title-wrap'}>
+                        <h1 className={`index-detail__title ${isArabicView ? 'font-taha' : ''}`}>
+                            &ldquo;{displayTitle || term}&rdquo;
+                        </h1>
+                        {loading ? (
+                            <span className="index-detail__language-label">
+                                <Skeleton inline width="3.5rem" />
+                            </span>
+                        ) : language && (
+                            <span className="index-detail__language-label">{language}</span>
+                        )}
+                    </div>
+                </div>
+                <div className="index-detail__header-spacer"></div>
+            </div>
+        </div>
+    );
+
     if (loading) {
         return (
-            <div className="index-detail__loading">
-                <div className="index-detail__spinner"></div>
+            <div className="index-detail__page">
+                {header}
+                <IndexEntrySkeleton label="Loading the references" />
             </div>
         );
     }
@@ -561,37 +601,10 @@ export default function IndexDetailDispatcher() {
         );
     }
 
-    const CategoryIcon = CATEGORY_ICONS[category] || BookOpen;
-    const isArabicView = language === 'arabic';
-
     return (
         <div className="index-detail__page">
             {/* Header */}
-            <div className="index-detail__header">
-                <div className="index-detail__header-inner">
-                    <button
-                        onClick={() => router.back()}
-                        className="index-detail__back-btn"
-                    >
-                        <ArrowLeft className="w-5 h-5" />
-                        <span className="index-detail__back-label">Back</span>
-                    </button>
-                    <div className="index-detail__header-center">
-                        <div className="index-detail__icon-box">
-                            <CategoryIcon className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
-                        </div>
-                        <div className={category === 'quran-hadith' ? 'index-detail__title-wrap--wide' : 'index-detail__title-wrap'}>
-                            <h1 className={`index-detail__title ${isArabicView ? 'font-taha' : ''}`}>
-                                &ldquo;{displayTitle || term}&rdquo;
-                            </h1>
-                            {language && (
-                                <span className="index-detail__language-label">{language}</span>
-                            )}
-                        </div>
-                    </div>
-                    <div className="index-detail__header-spacer"></div>
-                </div>
-            </div>
+            {header}
 
             {/* Results */}
             <div className="index-detail__results">

@@ -4,6 +4,7 @@ import Header from "./components/ui/header";
 import Footer from "./components/ui/footer";
 import { DISPLAY_SETTINGS_SCRIPT } from "./utils/display-settings";
 import { AuthProvider } from "./components/auth/auth-provider";
+import SiteLoader, { SITE_LOADER_SCRIPT } from "./components/site-loader";
 
 export const metadata: Metadata = {
   title: {
@@ -72,14 +73,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    // The script below sets the reader's display settings on <html> before React hydrates
+    // The scripts below set the reader's display settings, and whether the load screen shows, on
+    // <html> before React hydrates
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: DISPLAY_SETTINGS_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: SITE_LOADER_SCRIPT }} />
       </head>
       {/* Browser extensions add attributes to <body> before React hydrates (ColorZilla's
           cz-shortcut-listen, Grammarly's data-gr-ext-installed); the page sets none of its own there */}
       <body suppressHydrationWarning>
+        <SiteLoader />
         <AuthProvider>
           <Header />
           <main>

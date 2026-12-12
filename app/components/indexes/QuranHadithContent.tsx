@@ -6,6 +6,7 @@ import { X, Book, ArrowRight, Bookmark } from 'lucide-react';
 import { quranHadithApi, QuranHadith, QuranHadithFilters } from '@/api';
 import { Button, Input, Select } from '@/app/components/ui';
 import { Pagination, AlphabetChips } from '@/app/components/content-widgets';
+import { IndexListingSkeleton, QuranHadithCardSkeleton, QuranHadithRowSkeleton } from '@/app/components/indexes/index-skeletons';
 import { normalizeForSort } from '@/app/utils/text-formatting';
 
 export default function QuranHadithContent() {
@@ -228,6 +229,30 @@ export default function QuranHadithContent() {
 
   const isArabicResults = appliedFilters.language === 'Arabic';
 
+  // The table's columns and header, the same while the references load
+  const tableCols = (
+    <>
+      <col className="index-content__col-source" />
+      <col />
+      {!isArabicResults && <col />}
+      <col className="index-content__col-numbers" />
+    </>
+  );
+  const tableHead = (
+    <>
+      <th className={`index-content__th ${isArabicResults ? 'index-content__th--right' : ''}`}>
+        {appliedFilters.reference_type === 'Poetry'
+          ? (isArabicResults ? 'الشاعر' : 'Poet')
+          : (isArabicResults ? 'المصدر' : 'Source')}
+      </th>
+      {!isArabicResults && <th className="index-content__th">English Translation</th>}
+      <th className="index-content__th index-content__th--right">{isArabicResults ? 'النص العربي' : 'Arabic Text'}</th>
+      <th className={`index-content__th ${isArabicResults ? 'index-content__th--right' : ''}`}>
+        {isArabicResults ? 'أرقام النص' : 'Text Number(s)'}
+      </th>
+    </>
+  );
+
   return (
     <div className="index-content">
       {/* Hero Section */}
@@ -350,67 +375,16 @@ export default function QuranHadithContent() {
         {/* Results */}
         <div>
           {loading ? (
-            <>
-              {/* Desktop Loading */}
-              <div className="index-content__desktop-only">
-                <div className="index-content__table-card">
-                  <div className="index-content__corner-tl" />
-                  <div className="index-content__corner-br" />
-                  <table className="index-content__table">
-                    <colgroup>
-                      <col className="index-content__col-source" />
-                      <col />
-                      {!isArabicResults && <col />}
-                      <col className="index-content__col-numbers" />
-                    </colgroup>
-                    <thead className="index-content__thead">
-                      <tr>
-                        <th className="index-content__th">Source</th>
-                        {!isArabicResults && <th className="index-content__th">English Translation</th>}
-                        <th className="index-content__th index-content__th--right">Arabic Text</th>
-                        <th className="index-content__th">Text Number(s)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="index-content__tbody">
-                      {[...Array(10)].map((_, index) => (
-                        <tr key={index} className="index-content__tr--pulse">
-                          <td className="index-content__td">
-                            <div className="index-content__skeleton" style={{ height: '1rem', width: '8rem' }}></div>
-                          </td>
-                          <td className="index-content__td">
-                            <div className="index-content__skeleton" style={{ height: '1rem', width: '75%' }}></div>
-                          </td>
-                          {!isArabicResults && (
-                            <td className="index-content__td">
-                              <div className="index-content__skeleton" style={{ height: '1rem', width: '75%', marginLeft: 'auto' }}></div>
-                            </td>
-                          )}
-                          <td className="index-content__td">
-                            <div className="index-content__skeleton" style={{ height: '1rem', width: '4rem' }}></div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-              {/* Mobile Loading */}
-              <div className="index-content__mobile-only">
-                {[...Array(5)].map((_, index) => (
-                  <div key={index} className="index-content__skeleton-card">
-                    <div className="index-content__corner-tl--sm" />
-                    <div className="index-content__corner-br--sm" />
-                    <div className="index-content__skeleton-card-row">
-                      <div className="index-content__mobile-card-content">
-                        <div className="index-content__skeleton" style={{ height: '1.25rem', width: '75%', marginBottom: '0.5rem' }}></div>
-                        <div className="index-content__skeleton" style={{ height: '1rem', width: '50%' }}></div>
-                      </div>
-                      <div className="index-content__skeleton" style={{ width: '2rem', height: '2rem' }}></div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
+            <IndexListingSkeleton
+              label="Loading the Qur'an and Hadith references"
+              cols={tableCols}
+              head={tableHead}
+              dir={isArabicResults ? 'rtl' : 'ltr'}
+              row={(index) => <QuranHadithRowSkeleton index={index} arabic={isArabicResults} />}
+              card={(index) => <QuranHadithCardSkeleton index={index} arabic={isArabicResults} />}
+              cardAlign="top"
+              cards={4}
+            />
           ) : error ? (
             <div className="index-content__state-wrapper">
               <div className="index-content__state-card">
@@ -468,25 +442,9 @@ export default function QuranHadithContent() {
                   <div className="index-content__corner-br" />
                   <div className="index-content__table-scroll">
                     <table className="index-content__table" dir={isArabicResults ? 'rtl' : 'ltr'}>
-                      <colgroup>
-                        <col className="index-content__col-source" />
-                        <col />
-                        {!isArabicResults && <col />}
-                        <col className="index-content__col-numbers" />
-                      </colgroup>
+                      <colgroup>{tableCols}</colgroup>
                       <thead className="index-content__thead">
-                        <tr>
-                          <th className={`index-content__th ${isArabicResults ? 'index-content__th--right' : ''}`}>
-                            {appliedFilters.reference_type === 'Poetry'
-                              ? (isArabicResults ? 'الشاعر' : 'Poet')
-                              : (isArabicResults ? 'المصدر' : 'Source')}
-                          </th>
-                          {!isArabicResults && <th className="index-content__th">English Translation</th>}
-                          <th className="index-content__th index-content__th--right">{isArabicResults ? 'النص العربي' : 'Arabic Text'}</th>
-                          <th className={`index-content__th ${isArabicResults ? 'index-content__th--right' : ''}`}>
-                            {isArabicResults ? 'أرقام النص' : 'Text Number(s)'}
-                          </th>
-                        </tr>
+                        <tr>{tableHead}</tr>
                       </thead>
                       <tbody className="index-content__tbody">
                         {items.map((item) => {

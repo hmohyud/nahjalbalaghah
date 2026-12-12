@@ -6,6 +6,7 @@ import { X, Book, ArrowRight, Languages } from 'lucide-react';
 import { indexTermsApi, IndexTerm, IndexTermsFilters } from '@/api';
 import { Button, Input } from '@/app/components/ui';
 import { Pagination, AlphabetChips } from '@/app/components/content-widgets';
+import { IndexListingSkeleton } from '@/app/components/indexes/index-skeletons';
 import { normalizeForSort } from '@/app/utils/text-formatting';
 
 export default function IndexTermsContent() {
@@ -139,6 +140,22 @@ export default function IndexTermsContent() {
     handleApplyFilters(updatedFilters);
   };
 
+  // The table's columns and header, the same while the terms load
+  const tableCols = (
+    <>
+      <col className="index-content__col-sm" />
+      <col className="index-content__col-quarter" />
+      <col />
+    </>
+  );
+  const tableHead = (
+    <>
+      <th className="index-content__th">Section</th>
+      <th className="index-content__th">English Word</th>
+      <th className="index-content__th index-content__th--end">Text References</th>
+    </>
+  );
+
   return (
     <div className="index-content">
       {/* Hero Section */}
@@ -203,64 +220,13 @@ export default function IndexTermsContent() {
         {/* Results */}
         <div>
           {loading ? (
-            <>
-              {/* Desktop Loading */}
-              <div className="index-content__desktop-only">
-                <div className="index-content__table-card">
-                  <div className="index-content__corner-tl" />
-                  <div className="index-content__corner-br" />
-                  <table className="index-content__table">
-                    <colgroup>
-                      <col className="index-content__col-sm" />
-                      <col className="index-content__col-quarter" />
-                      <col />
-                    </colgroup>
-                    <thead className="index-content__thead">
-                      <tr>
-                        <th className="index-content__th">Section</th>
-                        <th className="index-content__th">English Word</th>
-                        <th className="index-content__th index-content__th--end">Text References</th>
-                      </tr>
-                    </thead>
-                    <tbody className="index-content__tbody">
-                      {[...Array(10)].map((_, index) => (
-                        <tr key={index} className="index-content__tr--pulse">
-                          <td className="index-content__td">
-                            <div className="index-content__skeleton" style={{ width: '2.5rem', height: '2.5rem' }}></div>
-                          </td>
-                          <td className="index-content__td">
-                            <div className="index-content__skeleton" style={{ height: '1.25rem', width: '8rem' }}></div>
-                          </td>
-                          <td className="index-content__td">
-                            <div className="index-content__skeleton-refs">
-                              <div className="index-content__skeleton" style={{ height: '1.75rem', width: '4rem' }}></div>
-                              <div className="index-content__skeleton" style={{ height: '1.75rem', width: '4rem' }}></div>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* Mobile Loading */}
-              <div className="index-content__mobile-only">
-                {[...Array(6)].map((_, index) => (
-                  <div key={index} className="index-content__skeleton-card">
-                    <div className="index-content__corner-tl--sm" />
-                    <div className="index-content__corner-br--sm" />
-                    <div className="index-content__skeleton-card-inner">
-                      <div className="index-content__skeleton" style={{ width: '2.5rem', height: '2.5rem', flexShrink: 0 }}></div>
-                      <div className="index-content__mobile-card-content">
-                        <div className="index-content__skeleton" style={{ height: '1.25rem', width: '8rem', marginBottom: '0.5rem' }}></div>
-                        <div className="index-content__skeleton" style={{ height: '1rem', width: '6rem' }}></div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
+            <IndexListingSkeleton
+              label="Loading the index of terms"
+              cols={tableCols}
+              head={tableHead}
+              badge
+              cardBadge
+            />
           ) : error ? (
             <div className="index-content__state-wrapper">
               <div className="index-content__state-card">
@@ -311,17 +277,9 @@ export default function IndexTermsContent() {
                   <div className="index-content__corner-br" />
                   <div className="index-content__table-scroll">
                     <table className="index-content__table" dir="ltr">
-                      <colgroup>
-                        <col className="index-content__col-sm" />
-                        <col className="index-content__col-quarter" />
-                        <col />
-                      </colgroup>
+                      <colgroup>{tableCols}</colgroup>
                       <thead className="index-content__thead">
-                        <tr>
-                          <th className="index-content__th">Section</th>
-                          <th className="index-content__th">English Word</th>
-                          <th className="index-content__th index-content__th--end">Text References</th>
-                        </tr>
+                        <tr>{tableHead}</tr>
                       </thead>
                       <tbody className="index-content__tbody">
                         {terms.map((term) => {

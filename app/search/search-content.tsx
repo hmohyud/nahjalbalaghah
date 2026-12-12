@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowRight, Loader2, Search as SearchIcon } from 'lucide-react';
+import { ArrowRight, Search as SearchIcon } from 'lucide-react';
 import { postsApi } from '@/api';
 import { getPreference, setPreference } from '@/app/utils/preferences';
 import { DEFAULT_EDITION, editionInfo } from '@/app/utils/editions';
@@ -18,6 +18,7 @@ import {
 } from '@/app/utils/search-corpus';
 import EditionPicker from '@/app/components/edition-picker';
 import { StarGlyph } from '@/app/components/ornaments';
+import { Skeleton, SkeletonText } from '@/app/components/skeleton';
 
 const TYPE_LABELS: Record<SearchType, { one: string; many: string }> = {
   orations: { one: 'Oration', many: 'Orations' },
@@ -307,10 +308,31 @@ export default function SearchContent() {
             <button type="button" className="search-page__retry" onClick={() => setRetry(n => n + 1)}>Try again</button>
           </div>
         ) : !ready ? (
-          <p className="search-page__message search-page__message--loading">
-            <Loader2 className="search-page__spinner" aria-hidden="true" />
-            {editionName ? `Searching the ${editionName} edition…` : 'Searching…'}
-          </p>
+          // The filters and the first results as they will stand, still (no hover) until they arrive;
+          // the status line above already says it is searching
+          <div className="skeleton-region" aria-hidden="true">
+            <div className="search-page__tabs" aria-hidden="true">
+              {tabs.map(t => (
+                <span key={t.key} className={`search-page__tab ${tab === t.key ? 'search-page__tab--active' : ''}`}>
+                  {t.label} {t.count !== null && (
+                    <span className="search-page__tab-count"><Skeleton inline width="1.5em" height="0.9em" /></span>
+                  )}
+                </span>
+              ))}
+            </div>
+            <ol className="search-page__list" aria-hidden="true">
+              {Array.from({ length: 5 }, (_, i) => (
+                <li key={i} className="search-hit">
+                  <div className="search-hit__link">
+                    <span className="search-hit__meta"><Skeleton inline width="8em" height="0.9em" /></span>
+                    <span className="search-hit__heading"><Skeleton inline width="55%" height="0.75em" /></span>
+                    <SkeletonText lines={3} className="search-hit__snippet" />
+                    <span className="search-hit__go"><Skeleton inline width="3.5em" height="0.9em" /></span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
         ) : (
           <>
             <div className="search-page__tabs" role="group" aria-label="Filter results">

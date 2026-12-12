@@ -1,13 +1,14 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Loader2 } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import {
   manuscriptCatalogApi,
   getManuscriptOpenings,
   type ManuscriptCatalogEntry,
   type ManuscriptOpening,
 } from '@/api/manuscripts';
+import { Skeleton, SkeletonRegion } from '@/app/components/skeleton';
 
 type CollectionItem = {
   entry: ManuscriptCatalogEntry;
@@ -45,15 +46,23 @@ export default function ManuscriptCollection() {
   }
 
   if (!items) {
+    // Each card's first page, then lines for its name, date, place and link
     return (
-      <div className="ms-hub-collection__grid" aria-busy="true" data-collection="loading">
-        {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className="ms-col-card ms-col-card--skeleton">
-            <span className="ms-col-card__cover" />
-            <span className="ms-col-card__body"><Loader2 className="mss-spin" /></span>
-          </div>
-        ))}
-      </div>
+      <SkeletonRegion label="Loading the manuscript collection">
+        <div className="ms-hub-collection__grid" data-collection="loading">
+          {Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="ms-col-card">
+              <span className="ms-col-card__cover"><Skeleton width="100%" height="100%" /></span>
+              <span className="ms-col-card__body">
+                <span className="ms-col-card__title"><Skeleton width="70%" height="1.2em" /></span>
+                <span className="ms-col-card__fact"><Skeleton inline width="50%" /></span>
+                <span className="ms-col-card__fact"><Skeleton inline width="65%" /></span>
+                <span className="ms-col-card__cta"><span><Skeleton inline width="7em" /></span></span>
+              </span>
+            </div>
+          ))}
+        </div>
+      </SkeletonRegion>
     );
   }
 

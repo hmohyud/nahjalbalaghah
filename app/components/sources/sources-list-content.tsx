@@ -2,10 +2,11 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { ScrollText, X, Search, Loader2 } from 'lucide-react';
+import { ScrollText, X, Search } from 'lucide-react';
 import Link from 'next/link';
 import { Button, Input } from '@/app/components/ui';
 import { AlphabetChips } from '@/app/components/content-widgets';
+import { Skeleton, SkeletonRegion } from '@/app/components/skeleton';
 import { GlossaryEntry, glossaryEntriesApi } from '@/api';
 
 interface SourcesListContentProps {
@@ -76,19 +77,6 @@ export default function SourcesListContent({ contentTypeLabel, itemNumber }: Sou
         );
     });
 
-    if (loading) {
-        return (
-            <div dir="rtl" className="index-content sources-page font-taha">
-                <div className="index-content__state-wrapper">
-                    <div className="index-content__state-card">
-                        <Loader2 className="w-10 h-10 sources-page__spinner" />
-                        <p className="index-content__state-text">جارٍ تحميل المصادر...</p>
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
     return (
         <div dir="rtl" className="index-content sources-page font-taha">
             {/* Hero Section */}
@@ -146,7 +134,40 @@ export default function SourcesListContent({ contentTypeLabel, itemNumber }: Sou
                 <div className="index-content__table-card">
                     <div className="index-content__corner-tl" />
                     <div className="index-content__corner-br" />
-                    {error ? (
+                    {loading ? (
+                        <SkeletonRegion label="جارٍ تحميل المصادر" className="index-content__table-scroll">
+                            <table className="index-content__table" aria-hidden="true">
+                                <thead className="index-content__thead">
+                                    <tr>
+                                        <th className="index-content__th index-content__th--right">المصدر</th>
+                                        <th className="index-content__th index-content__th--right">المؤلف / الكتاب</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="index-content__tbody">
+                                    {Array.from({ length: 6 }, (_, i) => (
+                                        <tr key={i}>
+                                            <td className="index-content__td index-content__td--right">
+                                                <span className="sources-page__link">
+                                                    <Skeleton width="7em" height="0.8em" />
+                                                </span>
+                                                <div className="sources-page__muted">
+                                                    <Skeleton inline width="35%" height="0.8em" />
+                                                </div>
+                                            </td>
+                                            <td className="index-content__td index-content__td--right">
+                                                <div className="sources-page__author">
+                                                    <Skeleton inline width="45%" height="0.8em" />
+                                                </div>
+                                                <div className="sources-page__muted">
+                                                    <Skeleton inline width="65%" height="0.8em" />
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </SkeletonRegion>
+                    ) : error ? (
                         <div className="sources-page__message sources-page__message--error">{error}</div>
                     ) : filteredSources.length === 0 ? (
                         <div className="sources-page__message">لم يتم العثور على مصادر لهذا النص.</div>

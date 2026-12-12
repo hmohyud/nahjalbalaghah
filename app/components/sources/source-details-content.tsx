@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowRight, ScrollText, Loader2 } from 'lucide-react';
+import { ArrowRight, ScrollText } from 'lucide-react';
+import { Skeleton, SkeletonRegion, SkeletonText } from '@/app/components/skeleton';
 import { GlossaryEntry, glossaryEntriesApi } from '@/api';
 
 interface SourceDetailsContentProps {
@@ -51,11 +52,45 @@ export default function SourceDetailsContent({ documentId: propDocumentId }: Sou
     if (loading) {
         return (
             <div dir="rtl" className="index-content sources-page font-taha">
-                <div className="index-content__state-wrapper">
-                    <div className="index-content__state-card">
-                        <Loader2 className="w-10 h-10 sources-page__spinner" />
-                        <p className="index-content__state-text">جارٍ تحميل تفاصيل المصدر...</p>
-                    </div>
+                <div className="source-detail">
+                    <button
+                        onClick={() => router.back()}
+                        className="sources-page__back"
+                    >
+                        <ArrowRight className="w-5 h-5" />
+                        العودة إلى المصادر
+                    </button>
+
+                    <SkeletonRegion label="جارٍ تحميل تفاصيل المصدر" className="source-detail__card">
+                        <div className="index-content__corner-tl" />
+                        <div className="index-content__corner-br" />
+
+                        <div className="source-detail__header">
+                            <div className="source-detail__eyebrow" aria-hidden="true">
+                                <ScrollText className="w-4 h-4" />
+                                <span>مصدر تاريخي</span>
+                            </div>
+                            <div className="source-detail__title">
+                                <Skeleton inline width="40%" height="0.7em" />
+                            </div>
+                            <div className="source-detail__meta">
+                                <div className="source-detail__meta-primary">
+                                    <Skeleton inline width="35%" height="0.8em" />
+                                </div>
+                                <div>
+                                    <Skeleton inline width="50%" height="0.8em" />
+                                </div>
+                                <div className="source-detail__meta-small">
+                                    <Skeleton inline width="25%" height="0.8em" />
+                                </div>
+                            </div>
+                        </div>
+                        <div className="source-detail__body">
+                            <div className="source-detail__content">
+                                <SkeletonText lines={4} className="source-detail__content-text" />
+                            </div>
+                        </div>
+                    </SkeletonRegion>
                 </div>
             </div>
         );

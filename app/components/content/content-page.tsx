@@ -4,7 +4,9 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { SlidersHorizontal, Search, Hash } from 'lucide-react';
 import SidebarFilter from '@/app/components/sidebar-filter';
+import { Skeleton, SkeletonRegion } from '@/app/components/skeleton';
 import ContentListing from './content-listing';
+import { ListItemSkeletons } from './content-skeletons';
 import { postsApi, type Post, type ApiResponse, type Edition } from '@/api/posts';
 
 import { normalizeTextForSearch } from '@/app/utils/text-formatting';
@@ -26,6 +28,37 @@ interface ContentPageConfig {
 
 interface ContentPageProps {
   config: ContentPageConfig;
+}
+
+// The page's title and the chapter heading it opens with, which need nothing from the CMS, so the
+// page has them while it loads too
+function ContentPageIntro({ config }: ContentPageProps) {
+  return (
+    <>
+      <div className="content-page__header">
+        <h1 className="content-page__title">{config.title}</h1>
+        <p className="content-page__subtitle">
+          {config.subtitle}
+        </p>
+        <div className="content-page__accent" />
+      </div>
+
+      {(config.tocArabic || config.tocEnglish) && (
+        <div className="content-page__toc">
+          {config.tocArabic && (
+            <h2 className="content-page__toc-arabic font-taha" dir="rtl">
+              {config.tocArabic}
+            </h2>
+          )}
+          {config.tocEnglish && (
+            <p className="content-page__toc-english">
+              {config.tocEnglish}
+            </p>
+          )}
+        </div>
+      )}
+    </>
+  );
 }
 
 function ContentPageContent({ config }: ContentPageProps) {
@@ -636,33 +669,13 @@ function ContentPageContent({ config }: ContentPageProps) {
     <div className="content-page">
       <div className="content-page__container">
         {/* Header */}
-        <div className="content-page__header">
-          <h1 className="content-page__title">{config.title}</h1>
-          <p className="content-page__subtitle">
-            {config.subtitle}
-          </p>
-          <div className="content-page__accent" />
-        </div>
-
-        {(config.tocArabic || config.tocEnglish) && (
-          <div className="content-page__toc">
-            {config.tocArabic && (
-              <h2 className="content-page__toc-arabic font-taha" dir="rtl">
-                {config.tocArabic}
-              </h2>
-            )}
-            {config.tocEnglish && (
-              <p className="content-page__toc-english">
-                {config.tocEnglish}
-              </p>
-            )}
-          </div>
-        )}
+        <ContentPageIntro config={config} />
 
         <div className="content-page__edition-bar">
           <span className="content-page__edition-label">
-            {/* Nothing edition-specific until editions load: the server can't read the saved preference */}
-            Edition: <span className="content-page__edition-name">{editions === null ? '' : selectedEdition}</span>
+            {/* A placeholder for the name until editions load: nothing edition-specific before then,
+                as the server can't read the saved preference */}
+            Edition: <span className="content-page__edition-name">{editions === null ? <Skeleton inline width="5em" /> : selectedEdition}</span>
           </span>
           <button
             type="button"
@@ -803,25 +816,58 @@ function ContentPageContent({ config }: ContentPageProps) {
   );
 }
 
+// Until the page can read its address (the edition, sort and page in it), it is as it will be while
+// the list loads: the title and chapter heading, then placeholders for the edition line, the search
+// and filters bar, and the list
 function ContentPageFallback({ config }: ContentPageProps) {
   return (
     <div className="content-page">
       <div className="content-page__container">
-        <div className="content-page__header">
-          <h1 className="content-page__title">{config.title}</h1>
-          <p className="content-page__subtitle">
-            {config.subtitle}
-          </p>
-          <div className="content-page__accent" />
-        </div>
-        <div className="content-page__fallback-pulse">
-          <div className="content-page__fallback-skeleton-bar"></div>
-          <div className="content-page__fallback-skeleton-list">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="content-page__fallback-skeleton-item"></div>
-            ))}
+        <ContentPageIntro config={config} />
+
+        <SkeletonRegion label={`Loading the ${config.contentType}`}>
+          {/* Edition, Change, About this edition */}
+          <div className="content-page__edition-bar">
+            <span><Skeleton inline width="9em" /></span>
+            <span><Skeleton inline width="3.75em" /></span>
+            <span><Skeleton inline width="8.5em" /></span>
           </div>
-        </div>
+
+          <div className="filter-bar">
+            <div className="filter-bar__corner-accent--top-left" />
+            <div className="filter-bar__corner-accent--bottom-right" />
+
+            <div className="filter-bar__row">
+              <div className="filter-bar__search-group">
+                <div className="filter-bar__search-input-wrap">
+                  <Skeleton height="3.125rem" />
+                </div>
+                <Skeleton width="3.5rem" height="3.125rem" />
+              </div>
+
+              {/* Go to # and Filters: the bar's width on a phone, their own beside the search */}
+              <div className="filter-bar__controls">
+                <Skeleton height="3.125rem" style={{ minWidth: '10.5rem' }} />
+                <Skeleton height="3.125rem" style={{ minWidth: '6.5rem' }} />
+              </div>
+            </div>
+          </div>
+
+          <div className="content-page__body">
+            <div className="content-page__loading-bar">
+              <div className="content-page__loading-bar-fill" />
+            </div>
+
+            <div className="content-listing__wrapper">
+              <div className="content-listing__header">
+                <p className="content-listing__subtitle">
+                  <Skeleton inline width="12em" />
+                </p>
+              </div>
+              <ListItemSkeletons />
+            </div>
+          </div>
+        </SkeletonRegion>
       </div>
     </div>
   );

@@ -1,8 +1,10 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import { ListViewItem, Pagination } from '@/app/components/content-widgets';
+import { Skeleton, SkeletonRegion } from '@/app/components/skeleton';
 import { type Post } from '@/api/posts';
 import { useInfiniteScroll } from '@/app/hooks/useInfiniteScroll';
+import { ListItemSkeletons } from './content-skeletons';
 
 interface ContentListingProps {
   content: Post[];
@@ -100,33 +102,6 @@ export default function ContentListing({
     </div>
   );
 
-  const renderLoadingList = () => (
-    <div className="content-listing__list">
-      {[...Array(6)].map((_, index) => (
-        <div
-          key={index}
-          className="content-listing-skeleton content-details__skeleton"
-          style={{ animationDelay: `${index * 80}ms` }}
-        >
-          <div className="content-listing__skeleton-row">
-            <div className="content-listing-skeleton__badge"></div>
-            <div className="content-listing__skeleton-body">
-              <div className="content-listing__skeleton-body-inner">
-                <div className="content-listing__skeleton-body-content">
-                  <div className="content-listing__skeleton-title"></div>
-                  <div className="content-listing__skeleton-tags">
-                    <div className="content-listing__skeleton-tag"></div>
-                    <div className="content-listing__skeleton-tag content-listing__skeleton-tag--wide"></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-
   const showInitialSkeleton = loading && content.length === 0;
   const showTransitionOverlay = isTransitioning && content.length > 0;
 
@@ -134,7 +109,7 @@ export default function ContentListing({
     <div className="content-listing__wrapper">
       <div className="content-listing__header">
         <p className="content-listing__subtitle">
-          {showInitialSkeleton ? "Loading..." : (subtitle || `Showing ${content.length} of ${total} results`)}
+          {showInitialSkeleton ? <Skeleton inline width="12em" /> : (subtitle || `Showing ${content.length} of ${total} results`)}
         </p>
 
         {/* Show pagination only on desktop at top */}
@@ -152,7 +127,9 @@ export default function ContentListing({
       </div>
 
       {showInitialSkeleton ? (
-        renderLoadingList()
+        <SkeletonRegion label={`Loading the ${contentType}`}>
+          <ListItemSkeletons displayMode={displayMode} />
+        </SkeletonRegion>
       ) : (
         <div className="content-listing__results">
           {showTransitionOverlay && (
@@ -165,28 +142,11 @@ export default function ContentListing({
           )}
           {renderListView()}
 
-          {/* Show loading indicator on mobile for infinite scroll */}
+          {/* The next page's first row while it loads (infinite scroll, on phones) */}
           {isInfiniteLoading && (
-            <div className="content-listing__infinite-loader">
-              <div className="content-listing__infinite-skeleton">
-                <div className="content-listing__infinite-card">
-                  <div className="content-listing__infinite-row">
-                    <div className="content-listing__infinite-badge"></div>
-                    <div className="content-listing__skeleton-body">
-                      <div className="content-listing__skeleton-body-inner">
-                        <div className="content-listing__skeleton-body-content">
-                          <div className="content-listing__skeleton-title"></div>
-                          <div className="content-listing__skeleton-tags">
-                            <div className="content-listing__skeleton-tag"></div>
-                            <div className="content-listing__skeleton-tag content-listing__skeleton-tag--wide"></div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <SkeletonRegion label={`Loading more ${contentType}`} className="content-listing__infinite-loader">
+              <ListItemSkeletons rows={1} displayMode={displayMode} />
+            </SkeletonRegion>
           )}
 
           {/* Show pagination at bottom on desktop only */}

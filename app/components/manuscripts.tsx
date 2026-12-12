@@ -24,6 +24,7 @@ import {
 import { postsApi, radisApi, type Post } from '@/api/posts';
 import { formatTextWithFootnotes } from '@/app/utils/text-formatting';
 import { getPreference, getPostEditionTitles } from '@/app/utils/preferences';
+import { Skeleton, SkeletonRegion, SkeletonText } from '@/app/components/skeleton';
 
 // ============================================================================
 // Labels and small helpers
@@ -504,6 +505,110 @@ const ZoomPanImage = React.forwardRef<ZoomPanHandle, ZoomPanImageProps>(({ src, 
 ZoomPanImage.displayName = 'ZoomPanImage';
 
 // ============================================================================
+// Placeholders: the viewer's own shapes while the catalogue, pages and texts load
+// ============================================================================
+
+/** Widths for rows of placeholder text, so a list doesn't look ruled */
+const ROW_WIDTHS = ['72%', '55%', '84%', '48%', '66%', '78%', '58%', '62%'];
+
+/** A page still to come: a blank leaf on the stage (announced when it is the pane's only placeholder) */
+const PageStageSkeleton = ({ label }: { label?: string }) => {
+  const leaf = <Skeleton width="min(60%, 18rem)" height="auto" style={{ aspectRatio: '3 / 4' }} />;
+  return label ? (
+    <SkeletonRegion label={label} className="mss-pane__stage mss-pane__stage--empty">{leaf}</SkeletonRegion>
+  ) : (
+    <div className="mss-pane__stage mss-pane__stage--empty">{leaf}</div>
+  );
+};
+
+/** The pane's footer: the pagers either side of the page thumbnails */
+const PaneFooterSkeleton = () => (
+  <div className="mss-pane__footer">
+    <Skeleton width="3.5rem" height="0.875rem" />
+    <div className="mss-strip">
+      {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} width="2.125rem" height="2.75rem" />)}
+    </div>
+    <Skeleton width="3.5rem" height="0.875rem" />
+  </div>
+);
+
+/** A manuscript's whole pane, before the catalogue says which: its name, a page, the pager */
+const ManuscriptPaneSkeleton = ({ label }: { label: string }) => (
+  <SkeletonRegion label={label} className="mss-pane">
+    <div className="mss-pane__header">
+      <div className="mss-pane__titles">
+        <div className="mss-pane__title"><Skeleton inline width="55%" /></div>
+        <div className="mss-pane__meta"><Skeleton inline width="35%" /></div>
+      </div>
+      <Skeleton width="5.5rem" height="2rem" />
+    </div>
+    <PageStageSkeleton />
+    <PaneFooterSkeleton />
+  </SkeletonRegion>
+);
+
+/** The manuscript's details panel, before the catalogue arrives */
+const DetailsPanelSkeleton = () => (
+  <SkeletonRegion label="Loading the manuscript’s details" className="mss-info">
+    <div className="mss-info__head">
+      <Skeleton width="9rem" height="0.6875rem" />
+      <Skeleton width="2rem" height="2rem" />
+    </div>
+    <div className="mss-info__title"><Skeleton inline width="70%" /></div>
+    <dl className="mss-info__list" aria-hidden="true">
+      {ROW_WIDTHS.slice(0, 5).map((width, i) => (
+        <div key={i} className="mss-info__row">
+          <dt><Skeleton inline width="35%" /></dt>
+          <dd><Skeleton inline width={width} /></dd>
+        </div>
+      ))}
+    </dl>
+  </SkeletonRegion>
+);
+
+/** The compared manuscripts' catalogue table, before the catalogue arrives */
+const CompareDetailsSkeleton = ({ count }: { count: number }) => (
+  <SkeletonRegion label="Loading the manuscripts’ details" className="mss-compare-details">
+    <div className="mss-compare-details__scroll">
+      <table className="mss-table" aria-hidden="true" style={{ '--mss-table-cols': count } as React.CSSProperties}>
+        <thead>
+          <tr>
+            <th className="mss-table__corner" />
+            {Array.from({ length: count }, (_, i) => (
+              <th key={i}>
+                <div className="mss-table__colhead">
+                  <span className="mss-table__thumb"><Skeleton width="100%" height="100%" /></span>
+                  <Skeleton width="55%" height="1.0625rem" />
+                </div>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {ROW_WIDTHS.slice(0, 5).map((width, row) => (
+            <tr key={row}>
+              <th><Skeleton inline width="5.5em" /></th>
+              {Array.from({ length: count }, (_, i) => <td key={i}><Skeleton inline width={width} /></td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </SkeletonRegion>
+);
+
+/** A card in the picker, before the section's manuscripts (or texts) are known */
+const PickerCardSkeleton = ({ edition = false }: { edition?: boolean }) => (
+  <div className={edition ? 'mss-card mss-card--edition' : 'mss-card'}>
+    <div className="mss-card__main">
+      <span className="mss-card__thumb"><Skeleton width="100%" height="100%" /></span>
+      <span className="mss-card__name"><Skeleton inline width="85%" /></span>
+      <span className="mss-card__meta"><Skeleton inline width="60%" /></span>
+    </div>
+  </div>
+);
+
+// ============================================================================
 // Manuscript page pane
 // ============================================================================
 
@@ -621,7 +726,10 @@ const ManuscriptPane: React.FC<ManuscriptPaneProps> = ({
       </header>
 
       {pages === null ? (
-        <div className="mss-pane__stage mss-pane__stage--empty"><Loader2 className="mss-spin" /></div>
+        <>
+          <PageStageSkeleton label={`Loading the pages of ${entry.name}`} />
+          <PaneFooterSkeleton />
+        </>
       ) : !current ? (
         <div className="mss-pane__stage mss-pane__stage--empty" ref={emptyRef}>
           <div className="mss-empty">
@@ -769,7 +877,20 @@ const EditionTextPane: React.FC<{
       </header>
       <div className="mss-text">
         {loading ? (
-          <div className="mss-pane__stage--empty"><Loader2 className="mss-spin" /></div>
+          // Numbered paragraphs, in the languages chosen above
+          <SkeletonRegion label={`Loading the ${edition === INTRO_TEXT ? label.toLowerCase() : label}`}>
+            {Array.from({ length: 3 }, (_, i) => (
+              <div key={i} className="mss-text__block">
+                <span className="mss-text__number"><Skeleton inline width="1.75em" /></span>
+                {display !== 'english' && (
+                  <div className="mss-text__arabic" dir="rtl"><SkeletonText lines={2} lastLine="45%" /></div>
+                )}
+                {display !== 'arabic' && (
+                  <div className="mss-text__english"><SkeletonText lines={3} /></div>
+                )}
+              </div>
+            ))}
+          </SkeletonRegion>
         ) : error ? (
           <div className="mss-empty">
             <p className="mss-empty__title">The text couldn’t be loaded</p>
@@ -835,7 +956,14 @@ const DetailsPanel: React.FC<{
         ))}
         <div className="mss-info__row">
           <dt>Pages for {sectionText}</dt>
-          <dd>{pages === null ? 'Loading…' : pages}</dd>
+          <dd>
+            {pages === null ? (
+              <>
+                <Skeleton inline width="1.5em" />
+                <span className="sr-only">Loading…</span>
+              </>
+            ) : pages}
+          </dd>
         </div>
       </dl>
       {!hasCatalogueDetails(entry) && (
@@ -903,7 +1031,12 @@ const DetailsComparison: React.FC<{
               <th scope="row">Pages for {sectionText}</th>
               {columns.map(({ entry, item }) => (
                 <td key={entry.id} className={loading ? 'mss-table__empty' : undefined}>
-                  {loading ? 'Loading…' : item ? pageCountLabel(item.pages.length) : 'None'}
+                  {loading ? (
+                    <>
+                      <Skeleton inline width="4.5em" />
+                      <span className="sr-only">Loading…</span>
+                    </>
+                  ) : item ? pageCountLabel(item.pages.length) : 'None'}
                 </td>
               ))}
             </tr>
@@ -1032,7 +1165,10 @@ const ManuscriptPicker: React.FC<{
       <div className="mss-picker__head">
         <p className="mss-picker__summary">
           {loading ? (
-            'Finding manuscripts…'
+            <>
+              <Skeleton inline width="16em" />
+              <span className="sr-only">Finding manuscripts…</span>
+            </>
           ) : (
             <>
               <strong>{manuscriptCount} manuscript{manuscriptCount === 1 ? '' : 's'}</strong> contain {sectionText}
@@ -1052,7 +1188,7 @@ const ManuscriptPicker: React.FC<{
             <p className="mss-picker__group-label">Manuscripts</p>
             <div className="mss-picker__cards">
               {loading
-                ? Array.from({ length: 6 }, (_, i) => <span key={i} className="mss-card mss-card--skeleton" />)
+                ? Array.from({ length: 6 }, (_, i) => <PickerCardSkeleton key={i} />)
                 : manuscripts.map(renderCard)}
             </div>
           </div>
@@ -1061,7 +1197,7 @@ const ManuscriptPicker: React.FC<{
               <p className="mss-picker__group-label">Edition texts</p>
               <div className="mss-picker__cards">
                 {editionsLoading
-                  ? Array.from({ length: 2 }, (_, i) => <span key={i} className="mss-card mss-card--skeleton" />)
+                  ? Array.from({ length: 2 }, (_, i) => <PickerCardSkeleton key={i} edition />)
                   : editions.map(renderCard)}
               </div>
             </div>
@@ -1203,7 +1339,18 @@ const SectionPicker: React.FC<{
                 </button>
               </li>
             ) : !entries ? (
-              <li className="mss-section-picker__status"><Loader2 className="mss-spin" /></li>
+              <li>
+                <SkeletonRegion label={`Loading the ${TYPE_LABELS[browseType].plural.toLowerCase()}`}>
+                  {ROW_WIDTHS.slice(0, browseType === 'introduction' ? 1 : 8).map((width, i) => (
+                    <div key={i} className="mss-section-picker__option">
+                      <span className="mss-section-picker__num">
+                        {browseType !== 'introduction' && <Skeleton inline width="1.25em" />}
+                      </span>
+                      <span className="mss-section-picker__title"><Skeleton inline width={width} /></span>
+                    </div>
+                  ))}
+                </SkeletonRegion>
+              </li>
             ) : filtered.length === 0 ? (
               <li className="mss-section-picker__status">No matches</li>
             ) : (
@@ -1736,6 +1883,8 @@ export function ManuscriptStudio({
   const infoMode = mode === 'single' || mode === 'edition' ? mode : null;
   const infoOpen = !!infoMode && infoPrefs[infoMode];
   const showInfo = infoOpen && !!primaryEntry;
+  // The catalogue's first load: the details panel that will open keeps its place
+  const infoPending = infoOpen && !catalog && !loadError;
   const showCompareDetails = mode === 'compare' && compareDetails && !loadError;
 
   const setInfoOpen = (open: boolean) => {
@@ -1828,7 +1977,7 @@ export function ManuscriptStudio({
         aria-busy={!catalog || !ready}
       >
         {!catalog ? (
-          <p className="mss-compare-drawer__empty">Loading the manuscripts’ details…</p>
+          <CompareDetailsSkeleton count={columnKeys.filter(key => keyKind(key) === 'ms').length || 2} />
         ) : detailColumns.length === 0 ? (
           <p className="mss-compare-drawer__empty">
             Details compare the manuscripts’ catalogue records. Use + on a manuscript above to add one.
@@ -1842,6 +1991,39 @@ export function ManuscriptStudio({
           />
         )}
       </section>
+    );
+  };
+
+  // Still finding out what goes on screen (the catalogue's first load, or a new section with nothing chosen
+  // yet): each manuscript column keeps its place with a placeholder, and edition texts show as they arrive
+  const pendingColumns = () => {
+    const slots: (Column | null)[] = mode !== 'compare'
+      ? [null, ...columns.filter(column => column.kind === 'ed')]
+      : columnKeys.length
+        ? uniqueKeys(columnKeys.map(slotOf)).map(key => columns.find(column => column.key === key) ?? null)
+        : [null, null];
+    const slotKey = (column: Column | null, i: number) => column?.key ?? `pending-${i}`;
+    // As once loaded, the first column is the one shown below 1024px unless the reader picked another
+    const active = slots.some((column, i) => slotKey(column, i) === mobileTab) ? mobileTab : slotKey(slots[0], 0);
+    return (
+      <>
+        {slots.length > 1 && (
+          <div className="mss-tabs">
+            {slots.map((column, i) => (
+              <span key={slotKey(column, i)} className="mss-tabs__tab"><Skeleton inline width="7em" /></span>
+            ))}
+          </div>
+        )}
+        <div className="mss-columns" style={{ '--mss-cols': slots.length } as React.CSSProperties}>
+          {slots.map((column, i) => (
+            <div key={slotKey(column, i)} className={`mss-column ${active === slotKey(column, i) ? 'mss-column--active' : ''}`}>
+              {column ? renderColumn(column, i) : (
+                <ManuscriptPaneSkeleton label={mode === 'compare' ? 'Loading a manuscript to compare' : 'Loading the manuscript'} />
+              )}
+            </div>
+          ))}
+        </div>
+      </>
     );
   };
 
@@ -1868,11 +2050,12 @@ export function ManuscriptStudio({
         </div>
       );
     }
+    if (!catalog || (columns.length === 0 && !ready)) return pendingColumns();
     if (columns.length === 0) {
       return (
         <div className="mss-empty mss-empty--panel">
-          <p className="mss-empty__title">{ready && catalog ? 'Choose a manuscript' : 'Loading…'}</p>
-          {ready && catalog && <p className="mss-empty__text">Pick a manuscript or a text from the row above.</p>}
+          <p className="mss-empty__title">Choose a manuscript</p>
+          <p className="mss-empty__text">Pick a manuscript or a text from the row above.</p>
         </div>
       );
     }
@@ -2022,7 +2205,7 @@ export function ManuscriptStudio({
         onToggleCompare={toggleCompare}
       />
 
-      <div className={`mss-stage ${showInfo ? 'mss-stage--with-info' : ''}`}>
+      <div className={`mss-stage ${showInfo || infoPending ? 'mss-stage--with-info' : ''}`}>
         <div className="mss-stage__main">
           {showCompareDetails && compareDetailsSection()}
           {stageBody()}
@@ -2037,6 +2220,60 @@ export function ManuscriptStudio({
             onClose={() => setInfoOpen(false)}
           />
         )}
+        {infoPending && <DetailsPanelSkeleton />}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The viewer page before it has read its address (the page's loading fallback), laid out as Single
+ * opens: the picker, one manuscript and its details, so the viewer takes their places without a jump
+ */
+export function ManuscriptStudioSkeleton() {
+  return (
+    <div className="mss mss--page">
+      <div className="mss-bar">
+        <Skeleton width="min(24rem, 100%)" height="2.5rem" />
+        <div className="mss-sectionnav">
+          <Skeleton width="2.25rem" height="2.25rem" style={{ flexShrink: 0 }} />
+          <div className="mss-section-picker"><Skeleton height="2.25rem" /></div>
+          <Skeleton width="2.25rem" height="2.25rem" style={{ flexShrink: 0 }} />
+        </div>
+        <div className="mss-bar__end"><Skeleton width="2.25rem" height="2.25rem" /></div>
+      </div>
+      <div className="mss-picker">
+        <div className="mss-picker__head">
+          <p className="mss-picker__summary">
+            <Skeleton inline width="16em" />
+            <span className="sr-only">Finding manuscripts…</span>
+          </p>
+          <span className="mss-text-btn"><Skeleton inline width="3.5em" /></span>
+        </div>
+        <div className="mss-picker__row">
+          <div className="mss-picker__group">
+            <p className="mss-picker__group-label">Manuscripts</p>
+            <div className="mss-picker__cards">
+              {Array.from({ length: 6 }, (_, i) => <PickerCardSkeleton key={i} />)}
+            </div>
+          </div>
+          <div className="mss-picker__group mss-picker__group--editions">
+            <p className="mss-picker__group-label">Edition texts</p>
+            <div className="mss-picker__cards">
+              {Array.from({ length: 2 }, (_, i) => <PickerCardSkeleton key={i} edition />)}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="mss-stage mss-stage--with-info">
+        <div className="mss-stage__main">
+          <div className="mss-columns">
+            <div className="mss-column mss-column--active">
+              <ManuscriptPaneSkeleton label="Loading the manuscript" />
+            </div>
+          </div>
+        </div>
+        <DetailsPanelSkeleton />
       </div>
     </div>
   );

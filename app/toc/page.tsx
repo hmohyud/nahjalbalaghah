@@ -3,9 +3,13 @@ import React, { useState, useEffect } from 'react';
 import { BookOpen, FileText, MessageSquare, Search } from 'lucide-react';
 import Link from 'next/link';
 import Flourish from '@/app/components/flourish';
+import { Skeleton, SkeletonRegion, SkeletonText } from '@/app/components/skeleton';
 import { postBasesApi, type PostBase } from '@/api/posts';
 
 type TabType = 'orations' | 'letters' | 'sayings';
+
+// The ends of the headings' placeholders, varied from entry to entry as the headings are
+const HEADING_ENDS = ['62%', '38%', '76%', '50%', '86%', '44%'];
 
 const TAB_CONFIG = {
   orations: {
@@ -130,9 +134,14 @@ export default function TOCIndexPage() {
                   <tabConfig.icon className="w-4 h-4" />
                   <span>{tabConfig.label}</span>
                   <span className="toc-page__tab-sublabel">{tabConfig.sublabel}</span>
-                  {data[tab].length > 0 && (
+                  {/* The count, or a placeholder for it while the list it counts loads */}
+                  {data[tab].length > 0 ? (
                     <span className="toc-page__tab-count">
                       {data[tab].length}
+                    </span>
+                  ) : loading[tab] && (
+                    <span className="toc-page__tab-count">
+                      <Skeleton inline width="1.75em" />
                     </span>
                   )}
                 </button>
@@ -152,13 +161,29 @@ export default function TOCIndexPage() {
             />
           </div>
 
-          {/* Loading */}
+          {/* Loading: the entries as they will be, each with placeholders for its number, its
+              heading and its editions */}
           {loading[activeTab] && (
-            <div className="toc-page__entries">
-              {[...Array(12)].map((_, i) => (
-                <div key={i} className="toc-page__entry-skeleton"></div>
-              ))}
-            </div>
+            <SkeletonRegion label={`Loading the ${config.label.toLowerCase()}`}>
+              <div className="toc-page__entries">
+                {Array.from({ length: 12 }, (_, i) => (
+                  <div key={i} className="toc-page__entry">
+                    <span className="toc-page__entry-number">
+                      <Skeleton width="1em" height="0.8em" />
+                    </span>
+                    {/* As wide as the entry: the placeholders have no words to widen it */}
+                    <div className="toc-page__entry-body" style={{ width: '100%' }}>
+                      <div className="toc-page__entry-heading">
+                        <SkeletonText lines={2} lastLine={HEADING_ENDS[i % HEADING_ENDS.length]} />
+                      </div>
+                      <div className="toc-page__entry-editions">
+                        <Skeleton inline width={i % 3 === 1 ? '62%' : '44%'} />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </SkeletonRegion>
           )}
 
           {/* Error */}
