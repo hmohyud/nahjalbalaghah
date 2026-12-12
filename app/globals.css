@@ -23201,6 +23201,83 @@ html[data-contrast="high"] .hero-corners {
   }
 }
 
+/* ═══ SITE LOADER
+   The load screen (app/components/site-loader.tsx): the open book on the cream ground, its calligraphic
+   title written in by the pen, then its leaves riffling over from left to right, as an Arabic book's
+   do, until the page's images, fonts and styles have loaded. Its script sets html[data-loader] to "on"
+   before the first paint, then "out" once the page has loaded (4s at most), which fades the screen
+   away, then "gone". The book shows only after a quarter of a second, so a page that is ready at once
+   simply fades in.
+   The book is a recording rather than live drawing, so it plays smoothly however busy the page is: a
+   2.8s loop at 60 frames a second, 273 x 243px, recorded at twice that. Each browser downloads only the
+   copies it uses: an AVIF (74 KB) wherever a browser can choose between copies by type. Safari draws a
+   black box behind a moving AVIF's transparency and plays it slowly, so it gets two WebPs instead, as
+   does a browser that can't choose by type: the moving parts alone (220 KB) over a still of the book at
+   rest (14 KB). A single WebP would store each page the leaves uncover afresh, slightly differently, and
+   so flicker as it starts again. With reduced motion, or in a browser that chooses by type but can't
+   show AVIF, a still of the written title (18 KB). ═══ */
+.site-loader {
+  display: none;
+}
+
+html[data-loader="on"] .site-loader,
+html[data-loader="out"] .site-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  background: var(--color-cream) var(--page-backdrop);
+  transition: opacity 0.45s ease;
+}
+
+html[data-loader="out"] .site-loader {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.site-loader__book {
+  width: 273px;
+  height: 243px;
+  background: center / 100% 100% no-repeat;
+  background-image: var(--loader-moving), var(--loader-at-rest);
+  opacity: 0;
+  animation: site-loader-in 0.3s ease 0.25s forwards;
+}
+
+/* The AVIF wherever a browser can choose between copies by type (the copies' addresses come from
+   site-loader.tsx, which imports them so they are hashed and cached for good) */
+@supports (background-image: image-set(linear-gradient(#000, #000) type("image/png"))) {
+  .site-loader__book {
+    background-image: image-set(var(--loader-avif) type("image/avif"), var(--loader-still) type("image/webp"));
+  }
+}
+
+/* but the WebPs in Safari, and so in every browser on iOS, which are all Safari underneath */
+@supports (font: -apple-system-body) {
+  .site-loader__book {
+    background-image: var(--loader-moving), var(--loader-at-rest);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-loader__book {
+    background-image: var(--loader-still);
+  }
+}
+
+@keyframes site-loader-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (forced-colors: active), print {
+  html[data-loader] .site-loader {
+    display: none;
+  }
+}
+
 /* ═══ SKELETONS
    Placeholders shaped like the content a page is still fetching from the CMS
    (app/components/skeleton.tsx), so it doesn't jump into place: blocks of a faint charcoal tint,
