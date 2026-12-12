@@ -5,8 +5,51 @@ import { Search, GitCompare, Book } from 'lucide-react';
 import { Button, Input } from '@/app/components/ui';
 import { useTextRefHighlight } from '@/app/hooks/useTextRefHighlight';
 import { ManuscriptComparisonModal } from '@/app/components/manuscripts';
+import { StaticPageSkeleton } from '@/app/components/content/content-skeletons';
 import Link from 'next/link';
 import Flourish from '@/app/components/flourish';
+
+// The page's heading, which needs nothing from the CMS
+function ConclusionsHero() {
+  return (
+    <div className="static-page__hero flourish-host">
+      {/* The illuminated opening after the colophon of the Qurʾān Ibn al-Bawwāb copied */}
+      <Flourish left="f285r" right="f284v" className="flourish--on-green" />
+
+      <div className="static-page__hero-inner">
+        {/* Arabic Title */}
+        <div className="static-page__arabic-title" dir="rtl">
+          خاتمة
+        </div>
+
+        {/* Decorative Ornament */}
+        <div className="static-page__ornament">
+          <div className="static-page__ornament-line--right" />
+          <div className="static-page__ornament-diamond" />
+          <div className="static-page__ornament-line--left" />
+        </div>
+
+        <h1 className="static-page__title">
+          Conclusion
+        </h1>
+
+        <p className="static-page__subtitle static-page__subtitle--white">
+          Al-Sharīf al-Raḍī's closing words to his compilation of <span className="whitespace-nowrap">Nahj al-Balaghah</span>.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// The page while the conclusion loads, and before it can read its address: the heading, then
+// placeholders for the search bar and the conclusion's sections. The heading is where the loaded page
+// has it, so it stays (and its illumination doesn't fade in again) as they arrive
+const loadingPage = (
+  <div className="static-page">
+    <ConclusionsHero />
+    <StaticPageSkeleton label="Loading the conclusion" cardActions="every" />
+  </div>
+);
 
 function ConclusionsContent() {
   const [conclusions, setConclusions] = useState<Conclusion[]>([]);
@@ -127,16 +170,7 @@ function ConclusionsContent() {
   };
 
   if (loading) {
-    return (
-      <div className="static-page">
-        <div className="static-page__loading">
-          <div className="static-page__loading-inner">
-            <div className="static-page__spinner"></div>
-            <p className="static-page__loading-text">Loading conclusions...</p>
-          </div>
-        </div>
-      </div>
-    );
+    return loadingPage;
   }
 
   if (error) {
@@ -155,32 +189,7 @@ function ConclusionsContent() {
   return (
     <div className="static-page">
       {/* Hero Section */}
-      <div className="static-page__hero flourish-host">
-        {/* The illuminated opening after the colophon of the Qurʾān Ibn al-Bawwāb copied */}
-        <Flourish left="f285r" right="f284v" className="flourish--on-green" />
-
-        <div className="static-page__hero-inner">
-          {/* Arabic Title */}
-          <div className="static-page__arabic-title" dir="rtl">
-            خاتمة
-          </div>
-
-          {/* Decorative Ornament */}
-          <div className="static-page__ornament">
-            <div className="static-page__ornament-line--right" />
-            <div className="static-page__ornament-diamond" />
-            <div className="static-page__ornament-line--left" />
-          </div>
-
-          <h1 className="static-page__title">
-            Conclusion
-          </h1>
-
-          <p className="static-page__subtitle static-page__subtitle--white">
-            Al-Sharīf al-Raḍī's closing words to his compilation of <span className="whitespace-nowrap">Nahj al-Balaghah</span>.
-          </p>
-        </div>
-      </div>
+      <ConclusionsHero />
 
       {/* Search Section */}
       <div className="static-page__search">
@@ -328,11 +337,7 @@ function ConclusionsContent() {
 
 export default function ConclusionsPage() {
   return (
-    <Suspense fallback={
-      <div className="static-page__fallback">
-        <div className="static-page__spinner"></div>
-      </div>
-    }>
+    <Suspense fallback={loadingPage}>
       <ConclusionsContent />
     </Suspense>
   );

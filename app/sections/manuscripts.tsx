@@ -1,8 +1,9 @@
 'use client'
 import React, { useState, useEffect, useRef } from 'react'
-import { ArrowRight, Loader2 } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import { manuscriptsApi, Manuscript, toPageImage } from '@/api/manuscripts'
+import { Skeleton, SkeletonRegion } from '@/app/components/skeleton'
 
 // Opens the viewer on this record's section, with its manuscript selected when the record is linked to one
 function featuredManuscriptHref(manuscript: Manuscript) {
@@ -90,9 +91,25 @@ const FeaturedManuscriptsSection = () => {
 
         {/* Manuscripts Grid */}
         {loading ? (
-          <div className="manuscripts-loading">
-            <Loader2 className="manuscripts-spinner" />
-          </div>
+          // Each card's dark frame, with lines where its year, title and library will be
+          <SkeletonRegion label="Loading the featured manuscripts" className="grid-3">
+            {Array.from({ length: 3 }, (_, i) => (
+              <div key={i} className="relative-wrapper">
+                <div className="manuscript-card-image bg-manuscript-dark" />
+                <div className="manuscript-card-content">
+                  <div className="manuscript-card-year">
+                    <Skeleton inline width="3.5em" className="skeleton--on-dark" />
+                  </div>
+                  <div className="manuscript-card-title">
+                    <Skeleton inline width="75%" className="skeleton--on-dark" />
+                  </div>
+                  <div className="manuscript-card-institution">
+                    <Skeleton inline width="55%" className="skeleton--on-dark" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </SkeletonRegion>
         ) : manuscripts.length > 0 ? (
           <div className="grid-3">
             {manuscripts.map((manuscript, index) => (

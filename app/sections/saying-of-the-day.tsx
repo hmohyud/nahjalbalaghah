@@ -2,12 +2,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Flourish from '@/app/components/flourish';
-import { ArrowRight, Shuffle, Loader2 } from 'lucide-react';
+import { ArrowRight, Shuffle } from 'lucide-react';
 import { postsApi, type Post } from '@/api/posts';
 import { postHasEdition } from '@/app/utils/preferences';
 import { isSeparatelyNumbered } from '@/api/manuscripts';
 import { DEFAULT_EDITION, editionInfo } from '@/app/utils/editions';
 import { StarGlyph, StarLattice } from '@/app/components/ornaments';
+import { Skeleton, SkeletonRegion } from '@/app/components/skeleton';
 import { useHomeEdition } from './home-edition';
 
 interface Saying {
@@ -207,10 +208,23 @@ export default function SayingOfTheDay() {
               {tryAgainButton}
             </div>
           ) : !saying ? (
-            <div className="saying-day__message" role="status">
-              <Loader2 className="saying-day__spinner" aria-hidden="true" />
-              <span className="sr-only">Loading the saying for today</span>
-            </div>
+            // Two lines of the Arabic and two of the English, in their own sizes (as plain blocks
+            // rather than clamped boxes), and the caption under them
+            <SkeletonRegion label="Loading the saying for today" style={{ width: '100%' }}>
+              <div className="saying-day__arabic" style={{ display: 'block' }} aria-hidden="true">
+                <Skeleton inline width="80%" height="0.6em" />
+                <br />
+                <Skeleton inline width="55%" height="0.6em" />
+              </div>
+              <div className="saying-day__english" style={{ display: 'block' }} aria-hidden="true">
+                <Skeleton inline width="70%" height="0.6em" />
+                <br />
+                <Skeleton inline width="45%" height="0.6em" />
+              </div>
+              <div className="saying-day__caption">
+                <span><Skeleton inline width="20em" height="0.9em" /></span>
+              </div>
+            </SkeletonRegion>
           ) : (
             <div>
               <figure key={`${saying.edition}-${saying.id}`} className={`saying-day__figure ${status === 'loading' ? 'saying-day__figure--loading' : ''}`}>
@@ -253,6 +267,13 @@ export default function SayingOfTheDay() {
             >
               <Shuffle aria-hidden="true" /> Another saying
             </button>
+          </div>
+        )}
+        {/* Where the link and the button will be, while the first saying loads */}
+        {!saying && failedFor === null && (
+          <div className="saying-day__actions">
+            <Skeleton width="10.5rem" height="0.85rem" />
+            <Skeleton width="12rem" height="2.35rem" />
           </div>
         )}
       </div>

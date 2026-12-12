@@ -18,6 +18,7 @@ import {
   getTextRefTypeColor,
 } from '@/app/utils/text-reference';
 import { orationsApi, lettersApi, sayingsApi, conclusionsApi } from '@/api/posts';
+import { Skeleton, SkeletonRegion } from '@/app/components/skeleton';
 
 // ============================================================================
 // 1. ListViewItem (from app/components/list-view-item/index.tsx)
@@ -864,17 +865,6 @@ export const Timeline: React.FC<TimelineProps> = ({ contentType, title, items, l
     return null;
   };
 
-  if (loading) {
-    return (
-      <div className="timeline__loading">
-        <div className="timeline__loading-inner">
-          <Loader2 className="w-8 h-8 animate-spin timeline__loading-spinner" />
-          <p className="timeline__loading-text">Loading timeline...</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="timeline">
       {/* Timeline Header */}
@@ -882,7 +872,7 @@ export const Timeline: React.FC<TimelineProps> = ({ contentType, title, items, l
         <div>
           <h2 className="timeline__title">{title}</h2>
           <p className="timeline__subtitle">
-            {sortedItems.length} {contentType} • Click on a point to see details
+            {loading ? <Skeleton inline width="2.2em" height="0.9em" /> : sortedItems.length} {contentType} • Click on a point to see details
           </p>
         </div>
 
@@ -909,7 +899,11 @@ export const Timeline: React.FC<TimelineProps> = ({ contentType, title, items, l
 
       {/* Range Indicator */}
       <div className="timeline__range-indicator">
-        Showing {contentTypeLabel}s {visibleRange.start + 1} - {Math.min(visibleRange.end, sortedItems.length)} of {sortedItems.length}
+        {loading ? (
+          <Skeleton inline width="15em" height="0.9em" />
+        ) : (
+          <>Showing {contentTypeLabel}s {visibleRange.start + 1} - {Math.min(visibleRange.end, sortedItems.length)} of {sortedItems.length}</>
+        )}
       </div>
 
       {/* Timeline Track */}
@@ -918,46 +912,61 @@ export const Timeline: React.FC<TimelineProps> = ({ contentType, title, items, l
         <div className="timeline__line" />
 
         {/* Timeline Points */}
-        <div className="timeline__points">
-          {visibleItems.map((item, index) => {
-            const displayNum = getDisplayNumber(item.sermonNumber);
-            const isSelected = selectedItem?.id === item.id;
-
-            return (
-              <div
-                key={item.id}
-                className="timeline__point-wrapper timeline-item"
-              >
-                {/* Number Label (top) */}
-                <div className={`timeline__point-label ${
-                  isSelected ? 'timeline__point-label--selected' : 'timeline__point-label--default'
-                }`}>
-                  {displayNum}
+        {loading ? (
+          // As many points as the first view shows: a number over each, then its connector
+          <SkeletonRegion label={`Loading the ${contentType} timeline`} className="timeline__points">
+            {Array.from({ length: 20 }, (_, i) => (
+              <div key={i} className="timeline__point-wrapper timeline-item">
+                <div className="timeline__point-label">
+                  <Skeleton inline width="1.5em" height="0.9em" />
                 </div>
-
-                {/* Timeline Point */}
-                <button
-                  onClick={() => handleItemClick(item)}
-                  className={`timeline__point-button ${
-                    isSelected
-                      ? 'timeline__point-button--selected'
-                      : 'timeline__point-button--default'
-                  }`}
-                  aria-label={`View ${contentTypeLabel} ${displayNum}`}
-                >
-                  {isSelected && (
-                    <div className="timeline__point-ping" />
-                  )}
-                </button>
-
-                {/* Connector Line (bottom) */}
-                <div className={`timeline__point-connector ${
-                  isSelected ? 'timeline__point-connector--selected' : 'timeline__point-connector--default'
-                }`} />
+                <Skeleton width="1rem" height="1rem" />
+                <div className="timeline__point-connector timeline__point-connector--default" />
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </SkeletonRegion>
+        ) : (
+          <div className="timeline__points">
+            {visibleItems.map((item, index) => {
+              const displayNum = getDisplayNumber(item.sermonNumber);
+              const isSelected = selectedItem?.id === item.id;
+
+              return (
+                <div
+                  key={item.id}
+                  className="timeline__point-wrapper timeline-item"
+                >
+                  {/* Number Label (top) */}
+                  <div className={`timeline__point-label ${
+                    isSelected ? 'timeline__point-label--selected' : 'timeline__point-label--default'
+                  }`}>
+                    {displayNum}
+                  </div>
+
+                  {/* Timeline Point */}
+                  <button
+                    onClick={() => handleItemClick(item)}
+                    className={`timeline__point-button ${
+                      isSelected
+                        ? 'timeline__point-button--selected'
+                        : 'timeline__point-button--default'
+                    }`}
+                    aria-label={`View ${contentTypeLabel} ${displayNum}`}
+                  >
+                    {isSelected && (
+                      <div className="timeline__point-ping" />
+                    )}
+                  </button>
+
+                  {/* Connector Line (bottom) */}
+                  <div className={`timeline__point-connector ${
+                    isSelected ? 'timeline__point-connector--selected' : 'timeline__point-connector--default'
+                  }`} />
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Selected Item Details */}

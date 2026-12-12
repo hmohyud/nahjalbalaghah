@@ -4,10 +4,11 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { orationsApi, lettersApi, sayingsApi, Post } from '@/api/posts';
 import { manuscriptsApi, Manuscript, getManuscriptImageUrl } from '@/api/manuscripts';
-import { ArrowLeft, BookOpen, Scroll, Mail, MessageSquare, Image as ImageIcon, Loader2 } from 'lucide-react';
+import { ArrowLeft, BookOpen, Scroll, Mail, MessageSquare, Image as ImageIcon } from 'lucide-react';
 import Link from 'next/link';
 import SourcesListContent from '@/app/components/sources/sources-list-content';
 import SourceDetailsContent from '@/app/components/sources/source-details-content';
+import { Skeleton, SkeletonRegion, SkeletonText } from '@/app/components/skeleton';
 import { notFound } from 'next/navigation';
 
 interface ContentSubPathDispatcherProps {
@@ -99,13 +100,111 @@ export default function ContentSubPathDispatcher({ type }: ContentSubPathDispatc
     }
 
     if (slug[0] === 'toc') {
+        // Back, and the page's name: the same while the entry loads
+        const subHeader = (
+            <div className="detail-toc__subheader">
+                <div className="detail-toc__subheader-inner">
+                    <div className="detail-toc__subheader-row">
+                        <button
+                            onClick={() => router.back()}
+                            className="detail-toc__back-btn"
+                        >
+                            <ArrowLeft className="w-5 h-5" />
+                            <span>Back</span>
+                        </button>
+                        <div className="detail-toc__subheader-title">
+                            <BookOpen className="w-5 h-5 detail-toc__subheader-icon" />
+                            <span className="detail-toc__subheader-label">Table of Contents</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+
         if (loading) {
             return (
-                <div className="detail-toc__loading">
-                    <div className="detail-toc__loading-center">
-                        <Loader2 className="w-12 h-12 detail-toc__loading-icon" />
-                        <p className="detail-toc__loading-text">Loading Table of Contents...</p>
-                    </div>
+                <div className="detail-toc">
+                    {subHeader}
+
+                    {/* The entry and its manuscripts as they will be, with placeholders for the words
+                        and the page's image. Their labels show as they are, but only the region's
+                        label is read out */}
+                    <SkeletonRegion label="Loading the table of contents entry" className="detail-toc__content">
+                        <div className="detail-toc__grid">
+                            <div className="detail-toc__main">
+                                <div className="detail-toc__card">
+                                    <div className="detail-toc__corner--top-left" />
+                                    <div className="detail-toc__corner--bottom-right" />
+
+                                    <div className="detail-toc__card-body" aria-hidden="true">
+                                        <div className="detail-toc__badge">
+                                            <span><Skeleton inline width="7em" /></span>
+                                        </div>
+
+                                        <div className="detail-toc__section">
+                                            <p className="detail-toc__section-label">Heading</p>
+                                            <div className="detail-toc__heading">
+                                                <Skeleton inline width="65%" height="0.75em" />
+                                            </div>
+                                        </div>
+
+                                        <div className="detail-toc__divider">
+                                            <div className="detail-toc__divider-line" />
+                                            <div className="detail-toc__divider-diamond" />
+                                            <div className="detail-toc__divider-line--reverse" />
+                                        </div>
+
+                                        <div className="detail-toc__section">
+                                            <p className="detail-toc__section-label">English Summary</p>
+                                            <div className="detail-toc__english-text">
+                                                <SkeletonText lines={3} />
+                                            </div>
+                                        </div>
+
+                                        <div className="detail-toc__section">
+                                            <p className="detail-toc__section-label">Arabic Summary</p>
+                                            <div className="detail-toc__arabic-text" dir="rtl">
+                                                <SkeletonText lines={2} lastLine="45%" />
+                                            </div>
+                                        </div>
+
+                                        <div className="detail-toc__read-full">
+                                            <Skeleton width="15rem" height="3rem" />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="detail-toc__sidebar">
+                                <div className="detail-toc__manuscripts-panel" aria-hidden="true">
+                                    <div className="detail-toc__manuscripts-header">
+                                        <div className="detail-toc__manuscripts-title-row">
+                                            <ImageIcon className="w-5 h-5 detail-toc__manuscripts-icon" />
+                                            <h2 className="detail-toc__manuscripts-title">
+                                                Manuscripts
+                                            </h2>
+                                        </div>
+                                    </div>
+
+                                    {/* A page's image, then its book, sigla, year and holding institution */}
+                                    <div className="detail-toc__manuscripts-body">
+                                        <div className="detail-toc__manuscript-images">
+                                            <div>
+                                                <Skeleton height="auto" style={{ aspectRatio: '3 / 4' }} />
+                                            </div>
+                                        </div>
+                                        <div className="detail-toc__manuscript-meta">
+                                            {['11rem', '7.5rem', '5.5rem', '12.5rem'].map((width) => (
+                                                <div key={width}>
+                                                    <Skeleton inline width={width} />
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </SkeletonRegion>
                 </div>
             );
         }
@@ -131,23 +230,7 @@ export default function ContentSubPathDispatcher({ type }: ContentSubPathDispatc
         return (
             <div className="detail-toc">
                 {/* Sub Header */}
-                <div className="detail-toc__subheader">
-                    <div className="detail-toc__subheader-inner">
-                        <div className="detail-toc__subheader-row">
-                            <button
-                                onClick={() => router.back()}
-                                className="detail-toc__back-btn"
-                            >
-                                <ArrowLeft className="w-5 h-5" />
-                                <span>Back</span>
-                            </button>
-                            <div className="detail-toc__subheader-title">
-                                <BookOpen className="w-5 h-5 detail-toc__subheader-icon" />
-                                <span className="detail-toc__subheader-label">Table of Contents</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                {subHeader}
 
                 {/* Main Content */}
                 <div className="detail-toc__content">

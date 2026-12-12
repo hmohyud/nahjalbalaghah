@@ -2060,10 +2060,6 @@ h6 {
   overflow: hidden;
 }
 
-.content-listing-skeleton__badge {
-  background-color: var(--color-parchment);
-}
-
 /* ── List View Item ── */
 .list-item {
   display: block; /* Not Tailwind's list-item utility, which would add a bullet */
@@ -2939,20 +2935,6 @@ h6 {
 
 .group:hover .manuscripts-view-all__arrow {
   transform: translateX(0.25rem);
-}
-
-.manuscripts-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 5rem 0;
-}
-
-.manuscripts-spinner {
-  width: 2rem;
-  height: 2rem;
-  color: #B8956B;
-  animation: spin 1s linear infinite;
 }
 
 .manuscripts-empty {
@@ -5550,49 +5532,16 @@ h6 {
 }
 
 /* Skeleton loading bar */
-.index-content__skeleton {
-  background-color: var(--color-stone);
-  opacity: 0.5;
-}
 
 /* Skeleton loading container for gap in refs */
-.index-content__skeleton-refs {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: center;
-}
 
 /* Skeleton refs with flex-wrap */
-.index-content__skeleton-refs--wrap {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  justify-content: center;
-}
 
 /* Loading skeleton mobile card */
-.index-content__skeleton-card {
-  position: relative;
-  background-color: white;
-  border: 1px solid var(--color-stone);
-  padding: 1rem;
-  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
 
 /* Loading skeleton mobile card inner with gap+mb */
-.index-content__skeleton-card-inner {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-}
 
 /* Loading skeleton mobile card simple inner */
-.index-content__skeleton-card-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
 
 /* Pagination wrapper */
 .index-content__pagination {
@@ -5621,9 +5570,6 @@ h6 {
 }
 
 /* Table row animation for loading */
-.index-content__tr--pulse {
-  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
 
 /* Inline badge for terms table (section) */
 .index-content__section-badge--inline {
@@ -6521,27 +6467,6 @@ h6 {
   color: var(--color-warm-gray);
 }
 
-.timeline__loading {
-  min-height: 400px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.timeline__loading-inner {
-  text-align: center;
-}
-
-.timeline__loading-spinner {
-  color: var(--color-primary);
-  margin: 0 auto 0.75rem;
-}
-
-.timeline__loading-text {
-  color: var(--color-warm-gray);
-  font-family: var(--font-body);
-}
-
 /* ── AlphabetChips ── */
 .alphabet-chips {
   display: flex;
@@ -6863,29 +6788,6 @@ h6 {
   .timeline-page__container {
     padding: 2rem 2rem;
   }
-}
-
-.timeline-page__skeleton {
-  animation: timeline-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-@keyframes timeline-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-
-.timeline-page__skeleton-title {
-  height: 2rem;
-  background: white;
-  border: 1px solid var(--color-stone);
-  width: 12rem;
-  margin-bottom: 1.5rem;
-}
-
-.timeline-page__skeleton-body {
-  height: 16rem;
-  background: white;
-  border: 1px solid var(--color-stone);
 }
 
 .timeline-page__header {
@@ -8454,21 +8356,6 @@ h6 {
    ══════════════════════════════════════════════════════════════════════════════ */
 
 /* ── Loading state ── */
-.index-detail__loading {
-  min-height: 100vh;
-  background: var(--color-parchment);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.index-detail__spinner {
-  animation: spin 1s linear infinite;
-  height: 3rem;
-  width: 3rem;
-  border-top: 2px solid var(--color-primary);
-  border-bottom: 2px solid var(--color-primary);
-}
 
 /* ── Error state ── */
 .index-detail__error-wrapper {
@@ -9419,54 +9306,6 @@ h6 {
    ══════════════════════════════════════════════════ */
 
 /* -- Loading skeleton ---------------------------------- */
-.content-details__skeleton {
-  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-.content-details__skeleton-back {
-  height: 1.5rem;
-  background: #ffffff;
-  border: 1px solid var(--color-stone);
-  width: 8rem;
-  margin-bottom: 1.5rem;
-}
-
-.content-details__skeleton-card {
-  background: #ffffff;
-  border: 1px solid var(--color-stone);
-  padding: 1.5rem;
-}
-
-@media (min-width: 1024px) {
-  .content-details__skeleton-card {
-    padding: 2rem;
-  }
-}
-
-.content-details__skeleton-title {
-  height: 2rem;
-  background-color: var(--color-parchment);
-  margin-bottom: 1.5rem;
-  width: 75%;
-}
-
-.content-details__skeleton-subtitle {
-  height: 1rem;
-  background-color: var(--color-parchment);
-  margin-bottom: 1rem;
-  width: 50%;
-}
-
-.content-details__skeleton-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.content-details__skeleton-line {
-  height: 1rem;
-  background-color: var(--color-parchment);
-}
 
 /* -- Error / Not found state --------------------------- */
 .content-details__error-wrapper {
@@ -9796,110 +9635,6 @@ h6 {
   .content-listing__infinite-loader {
     margin-top: 1.5rem;
     display: none;
-  }
-}
-
-.content-listing__infinite-skeleton {
-  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-.content-listing__infinite-card {
-  background: #ffffff;
-  border: 1px solid var(--color-stone);
-  overflow: hidden;
-}
-
-.content-listing__infinite-row {
-  display: flex;
-  align-items: center;
-  gap: 0;
-}
-
-.content-listing__infinite-badge {
-  width: 3rem;
-  height: 4rem;
-  background-color: var(--color-parchment);
-}
-
-@media (min-width: 640px) {
-  .content-listing__infinite-badge {
-    width: 3.5rem;
-  }
-}
-
-@media (min-width: 1024px) {
-  .content-listing__infinite-badge {
-    width: 5rem;
-    height: 5rem;
-  }
-}
-
-.content-listing__skeleton-row {
-  display: flex;
-  align-items: center;
-  gap: 0;
-}
-
-.content-listing__skeleton-body {
-  flex-grow: 1;
-  padding: 0.75rem 1rem 0.75rem 0.75rem;
-}
-
-@media (min-width: 1024px) {
-  .content-listing__skeleton-body {
-    padding: 1.25rem 1.5rem 1.25rem 1.5rem;
-  }
-}
-
-.content-listing__skeleton-body-inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.content-listing__skeleton-body-content {
-  flex-grow: 1;
-}
-
-.content-listing__skeleton-title {
-  height: 1rem;
-  background-color: var(--color-parchment);
-  margin-bottom: 0.5rem;
-  width: 75%;
-}
-
-@media (min-width: 1024px) {
-  .content-listing__skeleton-title {
-    height: 1.25rem;
-    margin-bottom: 0.75rem;
-  }
-}
-
-.content-listing__skeleton-tags {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.content-listing__skeleton-tag {
-  height: 0.75rem;
-  background-color: var(--color-parchment);
-  width: 3rem;
-}
-
-@media (min-width: 1024px) {
-  .content-listing__skeleton-tag {
-    height: 1.25rem;
-    width: 4rem;
-  }
-}
-
-.content-listing__skeleton-tag--wide {
-  width: 4rem;
-}
-
-@media (min-width: 1024px) {
-  .content-listing__skeleton-tag--wide {
-    width: 5rem;
   }
 }
 
@@ -11090,17 +10825,6 @@ h6 {
   text-align: center;
 }
 
-.detail-toc__loading-icon {
-  color: var(--color-primary);
-  animation: spin 1s linear infinite;
-  margin: 0 auto 1rem;
-}
-
-.detail-toc__loading-text {
-  color: var(--color-warm-gray);
-  font-family: var(--font-body);
-}
-
 .detail-toc__error-text {
   color: #dc2626;
   margin-bottom: 1rem;
@@ -12025,23 +11749,6 @@ h6 {
   padding-bottom: 3rem;
 }
 
-.static-index-details__loading {
-  min-height: 100vh;
-  background-color: #f9fafb;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.static-index-details__spinner {
-  animation: spin 1s linear infinite;
-  border-radius: 9999px;
-  height: 3rem;
-  width: 3rem;
-  border-top: 2px solid var(--color-legacy);
-  border-bottom: 2px solid var(--color-legacy);
-}
-
 .static-index-details__error {
   min-height: 100vh;
   background-color: #f9fafb;
@@ -12228,48 +11935,6 @@ h6 {
   gap: 2rem;
 }
 
-.content-page__fallback-pulse {
-  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-.content-page__fallback-skeleton-bar {
-  height: 3rem;
-  background: white;
-  border: 1px solid var(--color-stone);
-  margin-bottom: 1.5rem;
-}
-
-@media (min-width: 1024px) {
-  .content-page__fallback-skeleton-bar {
-    height: 3.5rem;
-    margin-bottom: 2rem;
-  }
-}
-
-.content-page__fallback-skeleton-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-@media (min-width: 1024px) {
-  .content-page__fallback-skeleton-list {
-    gap: 1rem;
-  }
-}
-
-.content-page__fallback-skeleton-item {
-  height: 5rem;
-  background: white;
-  border: 1px solid var(--color-stone);
-}
-
-@media (min-width: 1024px) {
-  .content-page__fallback-skeleton-item {
-    height: 6rem;
-  }
-}
-
 .content-page__error {
   display: flex;
   align-items: center;
@@ -12322,22 +11987,6 @@ h6 {
 
 .static-page__loading-inner {
   text-align: center;
-}
-
-.static-page__spinner {
-  animation: spin 1s linear infinite;
-  border-radius: 9999px;
-  height: 3rem;
-  width: 3rem;
-  border-bottom: 2px solid var(--color-primary);
-  margin-left: auto;
-  margin-right: auto;
-}
-
-.static-page__loading-text {
-  margin-top: 1rem;
-  color: var(--color-warm-gray);
-  font-family: var(--font-body);
 }
 
 /* ── Error State ── */
@@ -13113,13 +12762,6 @@ h6 {
 }
 
 /* ── Suspense fallback ── */
-.static-page__fallback {
-  min-height: 100vh;
-  background-color: var(--color-parchment);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
 
 /* ================================================================
    SCHOLARLY NOTES PAGE (green #43896B theme)
@@ -16457,18 +16099,6 @@ ul.about-prose__body {
   }
 }
 
-.ms-info__inner--centered {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 320px;
-}
-
-.ms-info__spinner {
-  color: var(--color-primary);
-  animation: spin 1s linear infinite;
-}
-
 .ms-info__error {
   text-align: center;
   padding: 4rem 0;
@@ -17496,11 +17126,6 @@ ul.about-prose__body {
 .sources-page__title {
   font-family: 'UthmanTaha', serif;
 }
-.sources-page__spinner {
-  color: var(--color-primary);
-  animation: merge-content-spin 1s linear infinite;
-  margin: 0 auto 1rem;
-}
 .sources-page__message {
   padding: 2rem;
   text-align: center;
@@ -17808,12 +17433,6 @@ ul.about-prose__body {
   font-size: 0.75rem;
   color: var(--color-warm-gray);
 }
-.toc-page__entry-skeleton {
-  height: 5.5rem;
-  background: var(--color-parchment);
-  border: 1px solid var(--color-stone);
-  animation: merge-content-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
 .toc-page__state {
   padding: 3rem 0;
   text-align: center;
@@ -17834,9 +17453,6 @@ ul.about-prose__body {
 
 @keyframes merge-content-pulse {
   50% { opacity: 0.5; }
-}
-@keyframes merge-content-spin {
-  to { transform: rotate(360deg); }
 }
 
 /* ================================================================
@@ -17929,14 +17545,6 @@ ul.about-prose__body {
   .mss-page {
     padding-top: calc(6rem + 2px);
   }
-}
-
-.mss-page__fallback {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 60vh;
-  color: var(--color-primary);
 }
 
 .mss {
@@ -18527,18 +18135,6 @@ ul.about-prose__body {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-warm-gray);
-}
-
-.mss-card--skeleton {
-  height: 8.75rem;
-  background: linear-gradient(90deg, #ffffff 0%, var(--color-parchment) 50%, #ffffff 100%);
-  background-size: 200% 100%;
-  animation: mss-shimmer 1.4s ease-in-out infinite;
-}
-
-@keyframes mss-shimmer {
-  from { background-position: 100% 0; }
-  to { background-position: -100% 0; }
 }
 
 /* ── Stage: columns of panes ── */
@@ -19629,19 +19225,6 @@ ul.about-prose__body {
   transform: translateX(3px);
 }
 
-.ms-col-card--skeleton .ms-col-card__cover {
-  background: linear-gradient(90deg, #ebe5da 0%, var(--color-parchment) 50%, #ebe5da 100%);
-  background-size: 200% 100%;
-  animation: mss-shimmer 1.4s ease-in-out infinite;
-}
-
-.ms-col-card--skeleton .ms-col-card__body {
-  align-items: center;
-  justify-content: center;
-  min-height: 6rem;
-  color: var(--color-stone);
-}
-
 .ms-hub-collection__also {
   margin-top: 2.5rem;
   padding-top: 1.5rem;
@@ -20142,12 +19725,6 @@ ul.about-prose__body {
 }
 
 /* The catalogue embedded in that section (the full page wraps it in .ms-info) */
-.ms-info__embedded--centered {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 10rem;
-}
 
 .ms-info__embedded .ms-info__error {
   padding: 2rem 0;
@@ -21136,13 +20713,6 @@ html[data-contrast="high"] .saying-day {
   color: rgba(245, 241, 235, 0.85);
 }
 
-.saying-day__spinner {
-  width: 1.75rem;
-  height: 1.75rem;
-  color: var(--saying-accent);
-  animation: saying-day-spin 1s linear infinite;
-}
-
 @keyframes saying-day-spin {
   to { transform: rotate(360deg); }
 }
@@ -21425,18 +20995,6 @@ html[data-contrast="high"] :is(.header__search-input, .search-page__input):focus
   line-height: 1.6;
   color: var(--color-text-muted);
   text-align: center;
-}
-
-.search-page__message--loading {
-  flex-direction: row;
-  justify-content: center;
-}
-
-.search-page__spinner {
-  width: 1.25rem;
-  height: 1.25rem;
-  color: var(--color-primary);
-  animation: saying-day-spin 1s linear infinite;
 }
 
 .search-page__retry,
@@ -23640,5 +23198,94 @@ html[data-contrast="high"] .hero-corners {
 @media print {
   .hero-corners {
     display: none;
+  }
+}
+
+/* ═══ SKELETONS
+   Placeholders shaped like the content a page is still fetching from the CMS
+   (app/components/skeleton.tsx), so it doesn't jump into place: blocks of a faint charcoal tint,
+   which shows on white and cream grounds alike, square like the rest of the site's controls, a soft
+   light passing over them. Still for reduced motion. ═══ */
+.skeleton {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  height: 1em;
+  background: rgb(44 40 37 / 0.1);
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  transform: translateX(-100%);
+  animation: skeleton-sheen 1.6s ease-in-out infinite;
+}
+
+@keyframes skeleton-sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* A count or a word, kept within its line */
+.skeleton--inline {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.skeleton-text {
+  display: block;
+}
+
+.skeleton-text__line {
+  height: 0.7em;
+  margin: 0.55em 0;
+}
+
+.skeleton-text__line:first-child {
+  margin-top: 0.3em;
+}
+
+/* A loading region takes no clicks or hovers: its placeholders borrow the classes of real cards and
+   rows, whose hover styles would otherwise answer the mouse */
+.skeleton-region {
+  pointer-events: none;
+}
+
+/* On the dark and green grounds (the saying for today, a source's header, the home page's featured
+   manuscripts, the green number badges), a faint light instead */
+.saying-day .skeleton,
+.source-detail__header .skeleton,
+.list-item__number-badge .skeleton,
+.static-page__card-number .skeleton,
+.skeleton--on-dark {
+  background: rgb(255 255 255 / 0.16);
+}
+
+.saying-day .skeleton::after,
+.source-detail__header .skeleton::after,
+.list-item__number-badge .skeleton::after,
+.static-page__card-number .skeleton::after,
+.skeleton--on-dark::after {
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.14), transparent);
+}
+
+/* The manuscript viewer's blank leaf: pale as a page, with a page's shadow */
+.mss-pane__stage > .skeleton {
+  background: rgb(255 255 255 / 0.6);
+  box-shadow: 0 2px 14px rgb(26 24 22 / 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .skeleton {
+    border: 1px solid GrayText;
   }
 }

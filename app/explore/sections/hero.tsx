@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { BookOpen, Users, Star, Heart, Globe, Award, ChevronRight, Search, Quote, ScrollText } from 'lucide-react';
 import { Button } from '@/app/components/ui';
+import { Skeleton, SkeletonRegion } from '@/app/components/skeleton';
 import { orationsApi, lettersApi, sayingsApi } from '@/api';
 
 interface ContentCounts {
@@ -54,23 +55,40 @@ const ExploreHero = () => {
     fetchContentCounts();
   }, []);
 
+  // A count, or a placeholder of about its width while the counts load
+  const count = (value: number) => (isLoadingCounts ? <Skeleton inline width="1.8em" height="0.75em" /> : value);
+
   const stats = [
     {
       icon: ScrollText,
       label: "Sermons",
-      value: isLoadingCounts ? "..." : contentCounts.orations.toString()
+      value: contentCounts.orations
     },
     {
       icon: Quote,
       label: "Letters",
-      value: isLoadingCounts ? "..." : contentCounts.letters.toString()
+      value: contentCounts.letters
     },
     {
       icon: BookOpen,
       label: "Sayings",
-      value: isLoadingCounts ? "..." : contentCounts.sayings.toString()
+      value: contentCounts.sayings
     },
   ];
+
+  const statCards = stats.map((stat) => (
+    <div
+      key={stat.label}
+      className="explore-hero__stat-card"
+      aria-hidden={isLoadingCounts || undefined}
+    >
+      <div className="explore-hero__stat-icon-box">
+        <stat.icon className="w-6 h-6 sm:w-8 sm:h-8 explore-hero__stat-icon" />
+      </div>
+      <div className="explore-hero__stat-value">{count(stat.value)}</div>
+      <div className="explore-hero__stat-label">{stat.label}</div>
+    </div>
+  ));
 
   const features = [
     {
@@ -116,7 +134,7 @@ const ExploreHero = () => {
                   <h2 className="explore-hero__about-title">About Nahj al-Balaghah</h2>
                   <div className="explore-hero__about-text">
                     <p>
-                      Nahj al-Balaghah (Peak of Eloquence) is a collection of {isLoadingCounts ? '...' : contentCounts.orations} sermons, {isLoadingCounts ? '...' : contentCounts.letters} letters, and {isLoadingCounts ? '...' : contentCounts.sayings} sayings attributed to Imam Ali ibn Abi Talib (AS), compiled by Sharif al-Radi in the 10th century.
+                      Nahj al-Balaghah (Peak of Eloquence) is a collection of {count(contentCounts.orations)} sermons, {count(contentCounts.letters)} letters, and {count(contentCounts.sayings)} sayings attributed to Imam Ali ibn Abi Talib (AS), compiled by Sharif al-Radi in the 10th century.
                     </p>
                     <p>
                       This monumental work represents the pinnacle of Islamic eloquence and wisdom, covering theology, philosophy, governance, ethics, and spirituality, and has inspired generations of scholars and seekers.
@@ -156,20 +174,13 @@ const ExploreHero = () => {
                 ))}
               </div>
             </div>
-            <div className="explore-hero__stats-grid">
-              {stats.map((stat, index) => (
-                <div
-                  key={stat.label}
-                  className="explore-hero__stat-card"
-                >
-                  <div className="explore-hero__stat-icon-box">
-                    <stat.icon className="w-6 h-6 sm:w-8 sm:h-8 explore-hero__stat-icon" />
-                  </div>
-                  <div className="explore-hero__stat-value">{stat.value}</div>
-                  <div className="explore-hero__stat-label">{stat.label}</div>
-                </div>
-              ))}
-            </div>
+            {isLoadingCounts ? (
+              <SkeletonRegion label="Loading the numbers of sermons, letters and sayings" className="explore-hero__stats-grid">
+                {statCards}
+              </SkeletonRegion>
+            ) : (
+              <div className="explore-hero__stats-grid">{statCards}</div>
+            )}
           </div>
         </div>
       </div>

@@ -8,6 +8,7 @@ import ParallelView from './parallel-view';
 import { ArrowLeft, Book, GitCompare, ChevronLeft, ChevronRight, ScrollText, Split } from 'lucide-react';
 import Link from 'next/link';
 import { Button, Select } from '../ui';
+import { Skeleton, SkeletonRegion, SkeletonText } from '../skeleton';
 import { ManuscriptComparisonModal, comparisonSection } from '../manuscripts';
 import { isSeparatelyNumbered } from '@/api/manuscripts';
 import AudioPlayer from './audio-player';
@@ -400,21 +401,82 @@ export default function ContentDetailsPage({ contentType, title, api, id: propId
   }, [content?.paragraphs]);
 
   if (loading) {
+    // The page as it will be, with placeholders for the text and the buttons that wait on it. Back
+    // needs nothing from the CMS, so it is there already
     return (
       <div className="content-details-page">
         <div className="content-details-container">
-          <div className="content-details__skeleton">
-            <div className="content-details__skeleton-back"></div>
-            <div className="content-details__skeleton-card">
-              <div className="content-details__skeleton-title"></div>
-              <div className="content-details__skeleton-subtitle"></div>
-              <div className="content-details__skeleton-lines">
-                {[...Array(5)].map((_, i) => (
-                  <div key={i} className="content-details__skeleton-line"></div>
-                ))}
-              </div>
+          <div className="content-details__header">
+            <button
+              onClick={handleBackNavigation}
+              className="content-back-button"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Back to {title}
+            </button>
+
+            {/* Prev, Go to #, Next */}
+            <div className="content-details__actions">
+              <Skeleton width="7rem" height="3.125rem" />
+              <Skeleton width="9rem" height="3.125rem" />
+              <Skeleton width="7rem" height="3.125rem" />
             </div>
           </div>
+
+          <SkeletonRegion label={`Loading the ${getContentTypeLabel().toLowerCase()}`}>
+            {/* Parallel View, Compare, Manuscripts */}
+            <div className="content-details__toolbar">
+              <div className="content-details__actions">
+                <Skeleton width="12rem" height="3.125rem" />
+                <Skeleton width="9rem" height="3.125rem" />
+                <Skeleton width="11rem" height="3.125rem" />
+              </div>
+            </div>
+
+            {/* The text: its heading and display menu, its number, then a passage or two of the
+                Arabic and the English, each under its number */}
+            <div className="content-panel">
+              <div className="content-panel__corner--tl" />
+              <div className="content-panel__corner--br" />
+
+              <div className="content-panel__inner">
+                <div className="content-panel__header">
+                  <div className="content-panel__title">
+                    <Skeleton inline width="55%" height="0.8em" />
+                  </div>
+                  <div className="content-desc__controls">
+                    <Skeleton height="3.125rem" className="content-desc__select" />
+                  </div>
+                </div>
+
+                <div className="content-desc__badge-wrapper">
+                  <Skeleton width="3.25rem" height="1.75rem" />
+                </div>
+
+                <div className="content-desc__paragraphs">
+                  {[0, 1].map((i) => (
+                    <div key={i} className="content-desc__paragraph">
+                      <div className="content-desc__para-badge">
+                        <Skeleton width="3.75rem" height="1.75rem" />
+                      </div>
+                      <div className="content-desc__arabic-wrapper">
+                        <div className="arabic-text-block">
+                          <div className="content-desc__arabic-line" dir="rtl">
+                            <SkeletonText lines={3} lastLine={i === 0 ? '45%' : '70%'} />
+                          </div>
+                        </div>
+                      </div>
+                      <div className="english-text-block">
+                        <div className="content-desc__english-text">
+                          <SkeletonText lines={4} lastLine={i === 0 ? '62%' : '38%'} />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </SkeletonRegion>
         </div>
       </div>
     );

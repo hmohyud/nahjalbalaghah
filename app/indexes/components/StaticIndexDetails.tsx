@@ -12,6 +12,7 @@ import {
 } from '@/api';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/app/components/ui';
+import { Skeleton, SkeletonRegion, SkeletonText } from '@/app/components/skeleton';
 import { parseTextReference } from '@/app/utils/text-reference';
 import { getCategoryBySlug } from '@/app/data/indexes';
 
@@ -208,10 +209,49 @@ export default function StaticIndexDetails({ categorySlug, termSlug }: StaticInd
         }
     }, [term, categorySlug]);
 
+    // The term comes from the address, so the header shows while its references load
+    const header = (
+        <div className="static-index-details__header">
+            <div className="static-index-details__header-inner">
+                <Button
+                    onClick={() => router.back()}
+                    variant="outlined"
+                    className="static-index-details__back-btn"
+                    icon={<ArrowLeft className="w-5 h-5" />}
+                >
+                    Back
+                </Button>
+                <h1 className="static-index-details__title">
+                    "{term}"
+                </h1>
+                <div className="static-index-details__spacer"></div>
+            </div>
+        </div>
+    );
+
     if (loading) {
+        // A few cards like the ones that will come: the type and number, the title, the passage
         return (
-            <div className="static-index-details__loading">
-                <div className="static-index-details__spinner"></div>
+            <div className="static-index-details">
+                {header}
+                <SkeletonRegion label="Loading the references" className="static-index-details__content">
+                    {['52%', '36%', '60%'].map((titleWidth) => (
+                        <div key={titleWidth} className="static-index-details__card">
+                            <div className="static-index-details__card-header">
+                                <div className="static-index-details__card-badges">
+                                    <Skeleton width="4.5rem" height="1.75rem" />
+                                    <Skeleton width="2.25rem" height="0.875rem" />
+                                </div>
+                            </div>
+                            <div className="static-index-details__card-title">
+                                <Skeleton inline width={titleWidth} height="1.3em" />
+                            </div>
+                            <div className="static-index-details__card-text">
+                                <SkeletonText lines={4} />
+                            </div>
+                        </div>
+                    ))}
+                </SkeletonRegion>
             </div>
         );
     }
@@ -228,22 +268,7 @@ export default function StaticIndexDetails({ categorySlug, termSlug }: StaticInd
     return (
         <div className="static-index-details">
             {/* Header */}
-            <div className="static-index-details__header">
-                <div className="static-index-details__header-inner">
-                    <Button
-                        onClick={() => router.back()}
-                        variant="outlined"
-                        className="static-index-details__back-btn"
-                        icon={<ArrowLeft className="w-5 h-5" />}
-                    >
-                        Back
-                    </Button>
-                    <h1 className="static-index-details__title">
-                        "{term}"
-                    </h1>
-                    <div className="static-index-details__spacer"></div>
-                </div>
-            </div>
+            {header}
 
             <div className="static-index-details__content">
                 {results.length === 0 ? (

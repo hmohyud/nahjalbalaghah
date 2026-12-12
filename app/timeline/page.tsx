@@ -15,6 +15,10 @@ import {
   Plus,
   RotateCcw
 } from 'lucide-react';
+import { Skeleton, SkeletonRegion } from '@/app/components/skeleton';
+
+// Points drawn on the track while the texts load: enough to fill it at the widest
+const SKELETON_POINTS = 20;
 
 interface TimelineItem {
   id: number;
@@ -200,19 +204,6 @@ export default function TimelinePage() {
     setShowLetters(true);
   };
 
-  if (loading) {
-    return (
-      <div className="timeline-page">
-        <div className="timeline-page__container">
-          <div className="timeline-page__skeleton">
-            <div className="timeline-page__skeleton-title"></div>
-            <div className="timeline-page__skeleton-body"></div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="timeline-page">
       <div className="timeline-page__container">
@@ -229,7 +220,7 @@ export default function TimelinePage() {
             </div>
             <div className="timeline-page__item-count">
               <span className="timeline-page__item-count-text">
-                {timelineItems.length} items
+                {loading ? <Skeleton inline width="4.5em" height="0.9em" /> : <>{timelineItems.length} items</>}
               </span>
             </div>
           </div>
@@ -345,57 +336,80 @@ export default function TimelinePage() {
             <div className="timeline-page__center-line" />
 
             {/* Timeline Points */}
-            <div
-              className="timeline-page__points-strip"
-              style={{
-                transform: `translateX(-${scrollPosition}px)`,
-                width: `${timelineItems.length * itemWidth}px`
-              }}
-            >
-              {timelineItems.map((item, index) => (
-                <button
-                  key={`${item.type}-${item.id}`}
-                  onClick={() => setSelectedItem(selectedItem?.id === item.id && selectedItem?.type === item.type ? null : item)}
-                  className="timeline-page__point-btn"
-                  style={{ width: `${itemWidth}px` }}
-                >
-                  {/* Number Label - Above */}
-                  <span className={`timeline-page__point-label ${
-                    selectedItem?.id === item.id && selectedItem?.type === item.type
-                      ? 'timeline-page__point-label--selected'
-                      : ''
-                  }`}>
-                    {item.displayNumber}
-                  </span>
-
-                  {/* Point */}
-                  <div className={`timeline-page__point-wrap ${
-                    selectedItem?.id === item.id && selectedItem?.type === item.type
-                      ? 'timeline-page__point-wrap--selected'
-                      : ''
-                  }`}>
-                    <div className={`timeline-page__point-diamond ${
-                      item.type === 'oration'
-                        ? selectedItem?.id === item.id && selectedItem?.type === item.type
-                          ? 'timeline-page__point-diamond--oration-selected'
-                          : 'timeline-page__point-diamond--oration'
-                        : selectedItem?.id === item.id && selectedItem?.type === item.type
-                          ? 'timeline-page__point-diamond--letter-selected'
-                          : 'timeline-page__point-diamond--letter'
-                    }`} />
+            {loading ? (
+              // Number, diamond and type letter of each point, still (no hover) until the texts arrive
+              <SkeletonRegion
+                label="Loading the timeline"
+                className="timeline-page__points-strip"
+                style={{ width: `${SKELETON_POINTS * itemWidth}px`, pointerEvents: 'none' }}
+              >
+                {Array.from({ length: SKELETON_POINTS }, (_, i) => (
+                  <div key={i} className="timeline-page__point-btn" style={{ width: `${itemWidth}px` }}>
+                    <span className="timeline-page__point-label">
+                      <Skeleton inline width="1.6em" height="0.8em" />
+                    </span>
+                    <div className="timeline-page__point-wrap">
+                      <Skeleton width="100%" height="100%" style={{ transform: 'rotate(45deg)' }} />
+                    </div>
+                    <span className="timeline-page__type-label">
+                      <Skeleton inline width="0.9em" height="0.9em" />
+                    </span>
                   </div>
+                ))}
+              </SkeletonRegion>
+            ) : (
+              <div
+                className="timeline-page__points-strip"
+                style={{
+                  transform: `translateX(-${scrollPosition}px)`,
+                  width: `${timelineItems.length * itemWidth}px`
+                }}
+              >
+                {timelineItems.map((item, index) => (
+                  <button
+                    key={`${item.type}-${item.id}`}
+                    onClick={() => setSelectedItem(selectedItem?.id === item.id && selectedItem?.type === item.type ? null : item)}
+                    className="timeline-page__point-btn"
+                    style={{ width: `${itemWidth}px` }}
+                  >
+                    {/* Number Label - Above */}
+                    <span className={`timeline-page__point-label ${
+                      selectedItem?.id === item.id && selectedItem?.type === item.type
+                        ? 'timeline-page__point-label--selected'
+                        : ''
+                    }`}>
+                      {item.displayNumber}
+                    </span>
 
-                  {/* Type Label - Below */}
-                  <span className={`timeline-page__type-label ${
-                    selectedItem?.id === item.id && selectedItem?.type === item.type
-                      ? item.type === 'oration' ? 'timeline-page__type-label--oration-selected' : 'timeline-page__type-label--letter-selected'
-                      : ''
-                  }`}>
-                    {item.type === 'oration' ? 'O' : 'L'}
-                  </span>
-                </button>
-              ))}
-            </div>
+                    {/* Point */}
+                    <div className={`timeline-page__point-wrap ${
+                      selectedItem?.id === item.id && selectedItem?.type === item.type
+                        ? 'timeline-page__point-wrap--selected'
+                        : ''
+                    }`}>
+                      <div className={`timeline-page__point-diamond ${
+                        item.type === 'oration'
+                          ? selectedItem?.id === item.id && selectedItem?.type === item.type
+                            ? 'timeline-page__point-diamond--oration-selected'
+                            : 'timeline-page__point-diamond--oration'
+                          : selectedItem?.id === item.id && selectedItem?.type === item.type
+                            ? 'timeline-page__point-diamond--letter-selected'
+                            : 'timeline-page__point-diamond--letter'
+                      }`} />
+                    </div>
+
+                    {/* Type Label - Below */}
+                    <span className={`timeline-page__type-label ${
+                      selectedItem?.id === item.id && selectedItem?.type === item.type
+                        ? item.type === 'oration' ? 'timeline-page__type-label--oration-selected' : 'timeline-page__type-label--letter-selected'
+                        : ''
+                    }`}>
+                      {item.type === 'oration' ? 'O' : 'L'}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Legend */}

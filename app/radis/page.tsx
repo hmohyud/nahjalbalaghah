@@ -5,8 +5,53 @@ import { Search, GitCompare, Book } from 'lucide-react';
 import { Button, Input } from '@/app/components/ui';
 import { useTextRefHighlight } from '@/app/hooks/useTextRefHighlight';
 import { ManuscriptComparisonModal } from '@/app/components/manuscripts';
+import { StaticPageSkeleton } from '@/app/components/content/content-skeletons';
 import Link from 'next/link';
 import Flourish from '@/app/components/flourish';
+
+// The page's heading, which needs nothing from the CMS
+function RadisHero() {
+  return (
+    <div className="static-page__hero flourish-host">
+      {/* The illuminated opening near the start of the Qurʾān Ibn al-Bawwāb copied, as the book lies open */}
+      <Flourish left="f9r" right="f8v" className="flourish--on-green" />
+
+      <div className="static-page__hero-inner">
+        {/* Arabic Title */}
+        <div className="static-page__arabic-title" dir="rtl">
+          مقدمة الرضي
+        </div>
+
+        {/* Decorative Ornament */}
+        <div className="static-page__ornament">
+          <div className="static-page__ornament-line--right" />
+          <div className="static-page__ornament-diamond" />
+          <div className="static-page__ornament-line--left" />
+        </div>
+
+        <h1 className="static-page__title">
+          Raḍī's Introduction
+        </h1>
+
+        <p className="static-page__subtitle static-page__subtitle--white">
+          The enlightening introduction by <span className="whitespace-nowrap">al-Sharīf al-Raḍī</span>, compiler
+          of <span className="whitespace-nowrap">Nahj al-Balaghah</span>, explaining his methodology and the
+          profound wisdom contained within.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// The page while the introduction loads, and before it can read its address: the heading, then
+// placeholders for the search bar and the first sections. The heading is where the loaded page has
+// it, so it stays (and its illumination doesn't fade in again) as they arrive
+const loadingPage = (
+  <div className="static-page">
+    <RadisHero />
+    <StaticPageSkeleton label="Loading Raḍī's introduction" cardActions="first" />
+  </div>
+);
 
 function RadisContent() {
   const [radisIntroductions, setRadisIntroductions] = useState<RadisIntroduction[]>([]);
@@ -127,16 +172,7 @@ function RadisContent() {
   };
 
   if (loading) {
-    return (
-      <div className="static-page">
-        <div className="static-page__loading">
-          <div className="static-page__loading-inner">
-            <div className="static-page__spinner"></div>
-            <p className="static-page__loading-text">Loading Radi's introductions...</p>
-          </div>
-        </div>
-      </div>
-    );
+    return loadingPage;
   }
 
   if (error) {
@@ -155,34 +191,7 @@ function RadisContent() {
   return (
     <div className="static-page">
       {/* Hero Section */}
-      <div className="static-page__hero flourish-host">
-        {/* The illuminated opening near the start of the Qurʾān Ibn al-Bawwāb copied, as the book lies open */}
-        <Flourish left="f9r" right="f8v" className="flourish--on-green" />
-
-        <div className="static-page__hero-inner">
-          {/* Arabic Title */}
-          <div className="static-page__arabic-title" dir="rtl">
-            مقدمة الرضي
-          </div>
-
-          {/* Decorative Ornament */}
-          <div className="static-page__ornament">
-            <div className="static-page__ornament-line--right" />
-            <div className="static-page__ornament-diamond" />
-            <div className="static-page__ornament-line--left" />
-          </div>
-
-          <h1 className="static-page__title">
-            Raḍī's Introduction
-          </h1>
-
-          <p className="static-page__subtitle static-page__subtitle--white">
-            The enlightening introduction by <span className="whitespace-nowrap">al-Sharīf al-Raḍī</span>, compiler
-            of <span className="whitespace-nowrap">Nahj al-Balaghah</span>, explaining his methodology and the
-            profound wisdom contained within.
-          </p>
-        </div>
-      </div>
+      <RadisHero />
 
       {/* Search Section */}
       <div className="static-page__search">
@@ -328,11 +337,7 @@ function RadisContent() {
 
 export default function RadisPage() {
   return (
-    <Suspense fallback={
-      <div className="static-page__fallback">
-        <div className="static-page__spinner"></div>
-      </div>
-    }>
+    <Suspense fallback={loadingPage}>
       <RadisContent />
     </Suspense>
   );

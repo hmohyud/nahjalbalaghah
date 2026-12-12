@@ -6,6 +6,7 @@ import { X, Book, ArrowRight, Scale } from 'lucide-react';
 import { religiousConceptsApi, ReligiousConcept, ReligiousConceptsFilters } from '@/api';
 import { Button, Input } from '@/app/components/ui';
 import { Pagination, AlphabetChips } from '@/app/components/content-widgets';
+import { IndexListingSkeleton } from '@/app/components/indexes/index-skeletons';
 import { normalizeForSort, normalizeArabic } from '@/app/utils/text-formatting';
 
 export default function ReligiousConceptsContent() {
@@ -140,6 +141,22 @@ export default function ReligiousConceptsContent() {
     handleApplyFilters(updatedFilters);
   };
 
+  // The table's columns and header, the same while the concepts load
+  const tableCols = (
+    <>
+      <col className="index-content__col-sm" />
+      <col className="index-content__col-fifth" />
+      <col />
+    </>
+  );
+  const tableHead = (
+    <>
+      <th className="index-content__th index-content__th--right">Section</th>
+      <th className="index-content__th index-content__th--right index-content__th--nowrap">Arabic</th>
+      <th className="index-content__th index-content__th--end">Text References</th>
+    </>
+  );
+
   return (
     <div className="index-content">
       {/* Hero Section */}
@@ -206,63 +223,13 @@ export default function ReligiousConceptsContent() {
         {/* Results */}
         <div>
           {loading ? (
-            <>
-              {/* Desktop Loading */}
-              <div className="index-content__desktop-only">
-                <div className="index-content__table-card">
-                  <div className="index-content__corner-tl" />
-                  <div className="index-content__corner-br" />
-                  <table className="index-content__table">
-                    <colgroup>
-                      <col className="index-content__col-sm" />
-                      <col className="index-content__col-fifth" />
-                      <col />
-                    </colgroup>
-                    <thead className="index-content__thead">
-                      <tr>
-                        <th className="index-content__th index-content__th--right">Section</th>
-                        <th className="index-content__th index-content__th--right index-content__th--nowrap">Arabic</th>
-                        <th className="index-content__th index-content__th--end">Text References</th>
-                      </tr>
-                    </thead>
-                    <tbody className="index-content__tbody">
-                      {[...Array(10)].map((_, index) => (
-                        <tr key={index} className="index-content__tr--pulse">
-                          <td className="index-content__td">
-                            <div className="index-content__skeleton" style={{ width: '2.5rem', height: '2.5rem' }}></div>
-                          </td>
-                          <td className="index-content__td">
-                            <div className="index-content__skeleton" style={{ height: '1rem', width: '75%' }}></div>
-                          </td>
-                          <td className="index-content__td">
-                            <div className="index-content__skeleton-refs--wrap">
-                              <div className="index-content__skeleton" style={{ height: '1.5rem', width: '3rem' }}></div>
-                              <div className="index-content__skeleton" style={{ height: '1.5rem', width: '3rem' }}></div>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-              {/* Mobile Loading */}
-              <div className="index-content__mobile-only">
-                {[...Array(5)].map((_, index) => (
-                  <div key={index} className="index-content__skeleton-card">
-                    <div className="index-content__corner-tl--sm" />
-                    <div className="index-content__corner-br--sm" />
-                    <div className="index-content__skeleton-card-row">
-                      <div className="index-content__mobile-card-content">
-                        <div className="index-content__skeleton" style={{ height: '1.25rem', width: '75%', marginBottom: '0.5rem' }}></div>
-                        <div className="index-content__skeleton" style={{ height: '1rem', width: '50%' }}></div>
-                      </div>
-                      <div className="index-content__skeleton" style={{ width: '2rem', height: '2rem' }}></div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
+            <IndexListingSkeleton
+              label="Loading the religious and ethical concepts"
+              cols={tableCols}
+              head={tableHead}
+              dir="rtl"
+              badge
+            />
           ) : error ? (
             <div className="index-content__state-wrapper">
               <div className="index-content__state-card">
@@ -312,17 +279,9 @@ export default function ReligiousConceptsContent() {
                   <div className="index-content__corner-br" />
                   <div className="index-content__table-scroll">
                     <table className="index-content__table" dir="rtl">
-                      <colgroup>
-                        <col className="index-content__col-sm" />
-                        <col className="index-content__col-fifth" />
-                        <col />
-                      </colgroup>
+                      <colgroup>{tableCols}</colgroup>
                       <thead className="index-content__thead">
-                        <tr>
-                          <th className="index-content__th index-content__th--right">Section</th>
-                          <th className="index-content__th index-content__th--right index-content__th--nowrap">Arabic</th>
-                          <th className="index-content__th index-content__th--end">Text References</th>
-                        </tr>
+                        <tr>{tableHead}</tr>
                       </thead>
                       <tbody className="index-content__tbody">
                         {items.map((item) => {

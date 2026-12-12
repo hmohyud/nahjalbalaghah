@@ -6,6 +6,7 @@ import { X, BookOpen, BookA, ArrowRight } from 'lucide-react';
 import { namePlacesApi, GlossaryItem } from '@/api';
 import { Button, Input } from '@/app/components/ui';
 import { Pagination } from '@/app/components/content-widgets';
+import { IndexListingSkeleton } from '@/app/components/indexes/index-skeletons';
 
 export default function GlossaryContent() {
   const router = useRouter();
@@ -93,6 +94,20 @@ export default function GlossaryContent() {
 
   const hasActiveFilters = !!appliedSearchWord;
 
+  // The table's columns and header, the same while the glossary loads
+  const tableCols = (
+    <>
+      <col className="index-content__col-quarter" />
+      <col />
+    </>
+  );
+  const tableHead = (
+    <>
+      <th className="index-content__th">Word</th>
+      <th className="index-content__th index-content__th--end">View Description</th>
+    </>
+  );
+
   return (
     <div className="index-content">
       {/* Hero Section */}
@@ -148,56 +163,7 @@ export default function GlossaryContent() {
         {/* Results */}
         <div>
           {loading ? (
-            <>
-              {/* Desktop Loading */}
-              <div className="index-content__desktop-only">
-                <div className="index-content__table-card">
-                  <div className="index-content__corner-tl" />
-                  <div className="index-content__corner-br" />
-                  <table className="index-content__table">
-                    <colgroup>
-                      <col className="index-content__col-quarter" />
-                      <col />
-                    </colgroup>
-                    <thead className="index-content__thead">
-                      <tr>
-                        <th className="index-content__th">Word</th>
-                        <th className="index-content__th index-content__th--end">View Description</th>
-                      </tr>
-                    </thead>
-                    <tbody className="index-content__tbody">
-                      {[...Array(10)].map((_, index) => (
-                        <tr key={index} className="index-content__tr--pulse">
-                          <td className="index-content__td">
-                            <div className="index-content__skeleton" style={{ height: '1.25rem', width: '8rem' }}></div>
-                          </td>
-                          <td className="index-content__td">
-                            <div className="index-content__arrow-cell">
-                              <div className="index-content__skeleton" style={{ height: '2rem', width: '2rem' }}></div>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-              {/* Mobile Loading */}
-              <div className="index-content__mobile-only">
-                {[...Array(6)].map((_, index) => (
-                  <div key={index} className="index-content__skeleton-card">
-                    <div className="index-content__corner-tl--sm" />
-                    <div className="index-content__corner-br--sm" />
-                    <div className="index-content__skeleton-card-row">
-                      <div className="index-content__mobile-card-content">
-                        <div className="index-content__skeleton" style={{ height: '1.25rem', width: '60%' }}></div>
-                      </div>
-                      <div className="index-content__skeleton" style={{ width: '2rem', height: '2rem' }}></div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
+            <IndexListingSkeleton label="Loading the glossary" cols={tableCols} head={tableHead} />
           ) : error ? (
             <div className="index-content__state-wrapper">
               <div className="index-content__state-card">
@@ -248,15 +214,9 @@ export default function GlossaryContent() {
                   <div className="index-content__corner-br" />
                   <div className="index-content__table-scroll">
                     <table className="index-content__table" dir="ltr">
-                      <colgroup>
-                        <col className="index-content__col-quarter" />
-                        <col />
-                      </colgroup>
+                      <colgroup>{tableCols}</colgroup>
                       <thead className="index-content__thead">
-                        <tr>
-                          <th className="index-content__th">Word</th>
-                          <th className="index-content__th index-content__th--end">View Description</th>
-                        </tr>
+                        <tr>{tableHead}</tr>
                       </thead>
                       <tbody className="index-content__tbody">
                         {items.map((item) => {
