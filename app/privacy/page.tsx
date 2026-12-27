@@ -73,6 +73,10 @@ export default function PrivacyPage() {
               If you change the display settings (text size, colour-blind friendly colours or high contrast), your choice is kept on your device in a cookie and in your browser’s storage, so the site looks the same on your next visit. It holds only those settings, and only this website reads it. Reset, in the display settings, returns them to the defaults.
             </p>
 
+            <p className="privacy-page__paragraph">
+              On your first visit the site plays its opening animation through once before showing the page, then notes in your browser’s storage that you have seen it, so later visits aren’t held up. The note holds nothing else, and only this website reads it.
+            </p>
+
             <h2 className="privacy-page__section-heading">Third-Party Links</h2>
             <p className="privacy-page__paragraph">
               This website may contain links to external sites. We are not responsible for the privacy practices or content of these external sites.

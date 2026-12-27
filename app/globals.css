@@ -23882,7 +23882,8 @@ html[data-contrast="high"] .hero-corners {
    do, until the page's images, fonts and styles have loaded. Its script sets html[data-loader] to "on"
    before the first paint, then "out" once the page has loaded (4s at most), which fades the screen
    away, then "gone". The book shows only after a quarter of a second, so a page that is ready at once
-   simply fades in.
+   simply fades in; but on a reader's first visit the screen stays until the book has played through
+   once.
    The book is a recording rather than live drawing, so it plays smoothly however busy the page is: a
    2.8s loop at 60 frames a second, 273 x 243px, recorded at twice that. Each browser downloads only the
    copies it uses: an AVIF (74 KB) wherever a browser can choose between copies by type. Safari draws a
@@ -23911,6 +23912,11 @@ html[data-loader="out"] .site-loader {
   pointer-events: none;
 }
 
+/* A book that hasn't started to show by the time the screen leaves doesn't appear while it goes */
+html[data-loader="out"] .site-loader__book {
+  animation-play-state: paused;
+}
+
 .site-loader__book {
   width: 273px;
   height: 243px;
@@ -23918,6 +23924,16 @@ html[data-loader="out"] .site-loader {
   background-image: var(--loader-moving), var(--loader-at-rest);
   opacity: 0;
   animation: site-loader-in 0.3s ease 0.25s forwards;
+}
+
+/* On a reader's first visit (the script marks it) the book fades in as soon as its recording has
+   arrived, so the loop is seen from its start */
+html[data-loader-first] .site-loader__book {
+  animation-delay: 0s;
+}
+
+html[data-loader-first]:not([data-loader-book]) .site-loader__book {
+  animation-play-state: paused;
 }
 
 /* The AVIF wherever a browser can choose between copies by type (the copies' addresses come from
