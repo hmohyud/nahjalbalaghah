@@ -5,15 +5,16 @@ import type { Metadata } from 'next';
 import { ArrowDown, ArrowRight } from 'lucide-react';
 import ManuscriptCollection from './sections/collection';
 import ManuscriptInformationSection from './sections/information-section';
+import { linkPreview } from '../utils/link-preview';
+import { requestOrigin } from '../utils/request-origin';
 
-export const metadata: Metadata = {
-  title: "Historical Manuscripts",
-  description: "Explore rare and ancient manuscripts of Nahj al-Balagha from renowned libraries across the Islamic world. Discover the rich history and preservation of this timeless text.",
-  openGraph: {
-    title: "Historical Manuscripts | Nahj al-Balaghah",
-    description: "Explore rare and ancient manuscripts of Nahj al-Balagha from renowned libraries across the Islamic world.",
-  }
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...linkPreview(await requestOrigin()),
+    title: "Historical Manuscripts",
+    description: "Explore rare and ancient manuscripts of Nahj al-Balaghah from renowned libraries across the Islamic world. Discover the rich history and preservation of this timeless text.",
+  };
+}
 
 const ways = [
   {

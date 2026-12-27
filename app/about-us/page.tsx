@@ -1,10 +1,6 @@
 export const metadata = {
   title: "About Us",
   description: "Learn about the mission, vision, and community impact of Nahj al-Balaghah. Discover our dedication to preserving and sharing the wisdom of Imam Ali (AS).",
-  openGraph: {
-    title: "About Us | Nahj al-Balaghah",
-    description: "Learn about the mission, vision, and community impact of Nahj al-Balaghah. Discover our dedication to preserving and sharing the wisdom of Imam Ali (AS).",
-  },
 };
 
 export default function Page() {

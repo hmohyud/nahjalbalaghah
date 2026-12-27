@@ -5,6 +5,11 @@ import Footer from "./components/ui/footer";
 import { DISPLAY_SETTINGS_SCRIPT } from "./utils/display-settings";
 import { AuthProvider } from "./components/auth/auth-provider";
 import SiteLoader, { SITE_LOADER_SCRIPT } from "./components/site-loader";
+import { linkPreview } from "./utils/link-preview";
+
+// Where this build will be served, as SITE_URL or Vercel says
+const SITE_URL = process.env.SITE_URL
+  || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined);
 
 export const metadata: Metadata = {
   title: {
@@ -26,22 +31,11 @@ export const metadata: Metadata = {
     "Letters",
     "Sayings"
   ],
-  // No address of the site's own is written into its metadata: the same pages are served from several
-  // (Vercel, the test server, and later nahjalbalaghah.org), so a fixed one would be wrong on the others.
-  // Link previews use the address of the page itself, and robots.txt and the sitemap (app/robots.ts,
-  // app/sitemap.ts) are built from whichever address was asked for
-  openGraph: {
-    title: "Nahj al-Balaghah | The Way of Eloquence",
-    description: "A scholarly digital archive of Nahj al-Balaghah: the sermons, letters, and sayings of Imam Ali ibn Abi Talib.",
-    siteName: "Nahj al-Balaghah",
-    locale: "en_US",
-    type: "website"
-  },
-  icons: {
-    icon: "/favicon.ico",
-    shortcut: "/favicon.ico",
-    apple: "/apple-touch-icon.png"
-  }
+  // No address of the site's own is written into the code: the same pages are served from several (Vercel,
+  // the test server, and later nahjalbalaghah.org), so a fixed one would be wrong on the others. A text's
+  // page, robots.txt and the sitemap (app/robots.ts, app/sitemap.ts) use whichever address was asked for;
+  // the pages made when the site is built, SITE_URL
+  ...linkPreview(SITE_URL),
 };
 
 export const viewport: Viewport = {
