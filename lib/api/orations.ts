@@ -78,6 +78,8 @@ export interface Post {
   footnotes: Footnote[];
   post_base_documentId?: string;
   editions?: any;
+  /** Only what a list shows of the text has been loaded, not its paragraphs (see postsApi.getTexts) */
+  outline?: boolean;
 }
 
 export interface Edition {

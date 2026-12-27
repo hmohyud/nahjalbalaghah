@@ -11,14 +11,12 @@ interface ContentListingProps {
   onPageChange?: (page: number) => void;
   onLoadMore?: () => void;
   loading?: boolean;
-  total?: number;
   currentPage?: number;
   totalPages?: number;
   title?: string;
-  subtitle?: string;
+  subtitle: string;
   contentType: 'orations' | 'letters' | 'sayings';
   hasNextPage?: boolean;
-  isInfiniteLoading?: boolean;
   isTransitioning?: boolean;
   displayMode?: 'both' | 'english-only' | 'arabic-only';
   listingParams?: {
@@ -36,14 +34,12 @@ export default function ContentListing({
   onPageChange,
   onLoadMore,
   loading = false,
-  total = 0,
   currentPage = 1,
   totalPages = 1,
   title = "Content",
   subtitle,
   contentType,
   hasNextPage = false,
-  isInfiniteLoading = false,
   isTransitioning = false,
   displayMode = 'both',
   listingParams,
@@ -77,7 +73,7 @@ export default function ContentListing({
 
   const { lastElementRef } = useInfiniteScroll({
     hasNextPage,
-    isLoading: isInfiniteLoading,
+    isLoading: false,
     loadMore: onLoadMore || (() => {}),
     threshold: 300
   });
@@ -109,7 +105,7 @@ export default function ContentListing({
     <div className="content-listing__wrapper">
       <div className="content-listing__header">
         <p className="content-listing__subtitle">
-          {showInitialSkeleton ? <Skeleton inline width="12em" /> : (subtitle || `Showing ${content.length} of ${total} results`)}
+          {showInitialSkeleton ? <Skeleton inline width="14em" /> : subtitle}
         </p>
 
         {/* Show pagination only on desktop at top */}
@@ -142,13 +138,6 @@ export default function ContentListing({
           )}
           {renderListView()}
 
-          {/* The next page's first row while it loads (infinite scroll, on phones) */}
-          {isInfiniteLoading && (
-            <SkeletonRegion label={`Loading more ${contentType}`} className="content-listing__infinite-loader">
-              <ListItemSkeletons rows={1} displayMode={displayMode} />
-            </SkeletonRegion>
-          )}
-
           {/* Show pagination at bottom on desktop only */}
           {totalPages > 1 && onPageChange && (
             <div className="content-listing__bottom-pagination">
@@ -158,6 +147,7 @@ export default function ContentListing({
                 onPageChange={onPageChange}
                 showRange={false}
                 loading={loading}
+                label="Pages, below the list"
               />
             </div>
           )}

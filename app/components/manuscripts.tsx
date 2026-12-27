@@ -175,11 +175,7 @@ async function fetchSectionTexts(section: string): Promise<SectionTexts> {
   const texts: SectionTexts = new Map();
   const type = sectionTypeOf(section);
   if (type === 'introduction') {
-    const response = await radisApi.getRadisIntroductions(1, 100);
-    // The collection holds the introduction three times (the 0.x paragraphs, a 00.xx copy and
-    // the whole Arabic text as 000.01); keep the 0.x paragraphs
-    const paragraphs = (response.data || []).filter(item => (item.number || '').split('.')[0] === '0');
-    texts.set(INTRO_TEXT, paragraphs as EditionTextSource[]);
+    texts.set(INTRO_TEXT, await radisApi.getIntroduction(DEFAULT_EDITION));
     return texts;
   }
   const postType = type === 'oration' ? 'Oration' : type === 'letter' ? 'Letter' : 'Saying';
@@ -216,8 +212,12 @@ type ZoomPanHandle = {
 };
 
 type ZoomPanImageProps = {
+  /** The rendition that fits the pane */
   src: string;
-  hiResSrc?: string;
+  /** What replaces it when it is zoomed past what it can show */
+  hiResSrc: string;
+  /** The scan itself, should either of them fail to load */
+  originalSrc: string;
   alt: string;
   onZoomChange: (percent: number) => void;
   onLoadingChange?: (loading: boolean) => void;
@@ -228,7 +228,7 @@ const MIN_SCALE = 0.5;
 const MAX_SCALE = 8;
 const ZOOM_STEP = 1.25;
 
-const ZoomPanImage = React.forwardRef<ZoomPanHandle, ZoomPanImageProps>(({ src, hiResSrc, alt, onZoomChange, onLoadingChange }, ref) => {
+const ZoomPanImage = React.forwardRef<ZoomPanHandle, ZoomPanImageProps>(({ src: rendition, hiResSrc, originalSrc, alt, onZoomChange, onLoadingChange }, ref) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
@@ -241,7 +241,9 @@ const ZoomPanImage = React.forwardRef<ZoomPanHandle, ZoomPanImageProps>(({ src, 
   const [baseScale, setBaseScale] = useState(1);
   const [scale, setScale] = useState(1);
   const [translate, setTranslate] = useState({ x: 0, y: 0 });
-  const [hiResReady, setHiResReady] = useState(false);
+  const [hiResLoaded, setHiResLoaded] = useState<string | null>(null);
+  const [showsOriginal, setShowsOriginal] = useState(false);
+  const src = showsOriginal ? originalSrc : rendition;
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const imageSize = imageSizeForSrc?.src === src ? imageSizeForSrc : null;
@@ -280,7 +282,7 @@ const ZoomPanImage = React.forwardRef<ZoomPanHandle, ZoomPanImageProps>(({ src, 
     setBaseScale(1);
     setScale(1);
     setTranslate({ x: 0, y: 0 });
-    setHiResReady(false);
+    setHiResLoaded(null);
     onLoadingChange?.(true);
     const img = imgRef.current;
     if (!img || !img.complete) return;
@@ -321,15 +323,19 @@ const ZoomPanImage = React.forwardRef<ZoomPanHandle, ZoomPanImageProps>(({ src, 
 
   // Swap in the original scan once the display rendition is being upscaled
   const devicePixelRatio = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
-  const needsHiRes = !!hiResSrc && hiResSrc !== src && !!imageSize && totalScale * devicePixelRatio > 1.05;
+  const needsHiRes = src !== originalSrc && !!imageSize && totalScale * devicePixelRatio > 1.05;
   useEffect(() => {
-    if (!needsHiRes || hiResReady || !hiResSrc) return;
+    if (!needsHiRes || hiResLoaded) return;
     let cancelled = false;
-    const loader = new window.Image();
-    loader.onload = () => { if (!cancelled) setHiResReady(true); };
-    loader.src = hiResSrc;
+    const load = (url: string) => {
+      const loader = new window.Image();
+      loader.onload = () => { if (!cancelled) setHiResLoaded(url); };
+      loader.onerror = () => { if (!cancelled && url !== originalSrc) load(originalSrc); };
+      loader.src = url;
+    };
+    load(hiResSrc);
     return () => { cancelled = true; };
-  }, [needsHiRes, hiResReady, hiResSrc]);
+  }, [needsHiRes, hiResLoaded, hiResSrc, originalSrc]);
 
   const setScaleAroundPoint = useCallback((clientX: number, clientY: number, nextScale: number) => {
     const el = containerRef.current;
@@ -479,7 +485,7 @@ const ZoomPanImage = React.forwardRef<ZoomPanHandle, ZoomPanImageProps>(({ src, 
         <img
           key={attempt}
           ref={imgRef}
-          src={hiResReady && hiResSrc ? hiResSrc : src}
+          src={hiResLoaded || src}
           alt={alt}
           className="mss-zoom__img"
           // Hidden until measured, so a half-loaded image never paints unscaled in the corner
@@ -494,6 +500,10 @@ const ZoomPanImage = React.forwardRef<ZoomPanHandle, ZoomPanImageProps>(({ src, 
           }}
           onError={() => {
             // A failed swap to the original scan keeps the page already shown
+            if (!imageSize && src !== originalSrc) {
+              setShowsOriginal(true);
+              return;
+            }
             if (!imageSize) setFailed(true);
             onLoadingChange?.(false);
           }}
@@ -698,7 +708,7 @@ const ManuscriptPane: React.FC<ManuscriptPaneProps> = ({
       <header className="mss-pane__header">
         {order !== undefined && <span className="mss-pane__order">{order}</span>}
         <div className="mss-pane__titles">
-          <h3 className="mss-pane__title" title={entry.name}>{entry.name}</h3>
+          <h2 className="mss-pane__title" title={entry.name}>{entry.name}</h2>
           <p className="mss-pane__meta">
             {[shortDate(entry), placeOf(entry)].filter(Boolean).join(' · ') || sectionText}
           </p>
@@ -761,7 +771,8 @@ const ManuscriptPane: React.FC<ManuscriptPaneProps> = ({
               key={current.id}
               ref={zoomRef}
               src={current.display}
-              hiResSrc={current.full}
+              hiResSrc={current.zoom}
+              originalSrc={current.full}
               alt={`${entry.name}, ${sectionText}, page ${index + 1}`}
               onZoomChange={setZoom}
               onLoadingChange={setLoading}
@@ -850,7 +861,7 @@ const EditionTextPane: React.FC<{
       <header className="mss-pane__header">
         {order !== undefined && <span className="mss-pane__order">{order}</span>}
         <div className="mss-pane__titles">
-          <h3 className="mss-pane__title" title={label}>{label}</h3>
+          <h2 className="mss-pane__title" title={label}>{label}</h2>
           <p className="mss-pane__meta">Edited text · {sectionText}</p>
         </div>
         <div className="mss-pane__actions">

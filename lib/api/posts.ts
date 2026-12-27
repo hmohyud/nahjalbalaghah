@@ -1,3 +1,4 @@
+import { respaced } from '@/app/utils/cms-text';
 import api from './api';
 import { Post, ApiResponse, Translation, Tag, Paragraph, Footnote, Source, Edition } from './orations';
 
@@ -21,6 +22,62 @@ export interface PostsApiOptions {
   sort?: string;
   fields?: string[];
 }
+
+export type TextType = 'Oration' | 'Letter' | 'Saying';
+
+// Most the CMS gives in one response
+const MAX_PAGE_SIZE = 100;
+// Texts asked for by number at a time: the CMS's server answers "502 Bad Gateway" to an address of
+// some 3,000 characters
+const MAX_NUMBERS = 25;
+
+/**
+ * A heading for a text the CMS has none for (two of the sayings): the first sentence of its
+ * translation, after a line that only introduces it ("ʿAlī said:"), or as much of that as reads
+ * whole in a heading.
+ */
+function headingFromText(post: { translations?: Translation[] | null }): string {
+  const text = post.translations?.find(t => t?.text?.trim())?.text || '';
+  const lines = text.split(/\n+/).map(line => line.trim()).filter(Boolean);
+  const line = lines.find(l => !l.endsWith(':')) || lines[0] || '';
+  const sentence = line.match(/^.*?[.!?](?=\s|$)/)?.[0] || line;
+  if (sentence.length <= 110) return sentence;
+  const clause = sentence.slice(0, 110).match(/^.*[,;](?=\s)/)?.[0];
+  return clause ? clause.slice(0, -1) : `${sentence.slice(0, 110).replace(/\s+\S*$/, '')}…`;
+}
+
+const respacedAll = (translations?: Translation[] | null) =>
+  translations?.map(translation => (translation?.text ? { ...translation, text: respaced(translation.text) } : translation));
+
+/** A post's translations, its own and its paragraphs', respaced */
+const respacedTexts = (post: any) => ({
+  translations: respacedAll(post.translations) || post.translations,
+  paragraphs: post.paragraphs?.map((paragraph: Paragraph) => ({
+    ...paragraph,
+    translations: respacedAll(paragraph.translations) || paragraph.translations,
+  })) || post.paragraphs,
+});
+
+/** A post, with what the CMS keeps in its post-base: the headings */
+export const toText = ({ post_base: base, ...post }: any): Post => ({
+  ...post,
+  sermonNumber: (post.sermonNumber || '').trim(),
+  heading: respaced(base?.heading?.trim() || base?.TocEnglish?.trim() || '') || headingFromText(post) || 'Untitled',
+  TocEnglish: base?.TocEnglish || '',
+  TocArabic: base?.TocArabic || '',
+  post_base_documentId: base?.documentId,
+  translations: respacedAll(post.translations) || [],
+  paragraphs: respacedTexts(post).paragraphs || [],
+});
+
+/**
+ * The CMS has al-Raḍī's introduction once for each edition, told apart by the noughts of its numbers:
+ * 0.1 is the first section in the lighter version of Qutbuddin's edition, 00.01 the same section in
+ * the full one, and 000.01 the whole of ʿAṭṭār's.
+ */
+const INTRODUCTION_NOUGHTS: Record<string, string> = { qutbuddin: '00', 'qutbuddin (minimal)': '0', attar: '000' };
+
+export const hasIntroduction = (edition: string) => edition.trim().toLowerCase() in INTRODUCTION_NOUGHTS;
 
 export const postsApi = {
   _extractPosts(responseData: any[], deduplicate = false, preferredEdition?: string): Post[] {
@@ -49,7 +106,8 @@ export const postsApi = {
         for (const post of postsToProcess) {
           posts.push({
             ...post,
-            heading: post.heading || base.heading || base.TocEnglish || 'Untitled',
+            ...respacedTexts(post),
+            heading: respaced(post.heading || base.heading || base.TocEnglish || '') || headingFromText(post) || 'Untitled',
             TocEnglish: post.TocEnglish || base.TocEnglish || '',
             TocArabic: post.TocArabic || base.TocArabic || '',
             post_base_documentId: base.documentId
@@ -259,6 +317,115 @@ export const postsApi = {
       console.error('Error fetching posts for listing:', error);
       throw error;
     }
+  },
+
+  /**
+   * Every text of one type, in an edition (or all of them), for the lists and the way from one text
+   * to the next. They are asked for one by one, not through their post-bases: a post-base can hold
+   * several texts (one holds six orations and two sayings), and a list of bases, which shows one
+   * text for each, leaves the others out.
+   *
+   * Each comes with its number, heading and opening words only, unless `full` asks for all of its
+   * text (to search in it). Of the sayings, which are little more than their opening words, the
+   * lists show the Arabic and the translation too. In no set order.
+   */
+  async getTexts(type: TextType, editionTitle?: string, { full = false } = {}): Promise<Post[]> {
+    const params: Record<string, string | number | boolean> = {
+      'filters[type][$eq]': type,
+      'pagination[pageSize]': MAX_PAGE_SIZE,
+      // A fixed order, so that no text falls between two pages
+      'sort[0]': 'sermonNumber:asc',
+      'sort[1]': 'id:asc',
+      'fields[0]': 'sermonNumber',
+      'fields[1]': 'type',
+      'populate[post_base][fields][0]': 'heading',
+      'populate[post_base][fields][1]': 'TocEnglish',
+      'populate[post_base][fields][2]': 'TocArabic',
+      'populate[editions][fields][0]': 'title',
+    };
+    if (editionTitle) params['filters[editions][title][$eqi]'] = editionTitle;
+    if (full || type === 'Saying') {
+      params['fields[2]'] = 'title';
+      params['populate[translations][fields][0]'] = 'type';
+      params['populate[translations][fields][1]'] = 'text';
+    }
+    if (full) {
+      params['populate[paragraphs][fields][0]'] = 'number';
+      params['populate[paragraphs][fields][1]'] = 'arabic';
+      params['populate[paragraphs][populate][translations][fields][0]'] = 'type';
+      params['populate[paragraphs][populate][translations][fields][1]'] = 'text';
+    }
+
+    const getPage = async (page: number) => {
+      const { data: body } = await api.get('/api/posts', { params: { ...params, 'pagination[page]': page } });
+      if (!body || !Array.isArray(body.data)) throw new Error('Invalid response format from API');
+      return body;
+    };
+    // The first page says how many there are; the rest are asked for together
+    const first = await getPage(1);
+    const pageCount = first.meta?.pagination?.pageCount || 1;
+    const rest = await Promise.all(Array.from({ length: pageCount - 1 }, (_, i) => getPage(i + 2)));
+
+    return [first, ...rest].flatMap(body => body.data).map(post => ({ ...toText(post), outline: !full }));
+  },
+
+  /**
+   * The texts with these numbers ("1.190"), by number, for the passages an index entry points to.
+   * The indexes give the numbers of Qutbuddin's edition; the sayings its full version doesn't have
+   * yet come from the lighter one. Only one language of the texts is asked for.
+   */
+  async getTextsByNumber(numbers: string[], language: 'english' | 'arabic'): Promise<Map<string, Post>> {
+    const inEnglish = language === 'english';
+    const texts = new Map<string, Post>();
+    for (const edition of ['Qutbuddin', 'Qutbuddin (Minimal)']) {
+      const missing = numbers.filter(number => !texts.has(number));
+      const groups = Array.from({ length: Math.ceil(missing.length / MAX_NUMBERS) }, (_, i) =>
+        missing.slice(i * MAX_NUMBERS, (i + 1) * MAX_NUMBERS));
+      const found = await Promise.all(groups.map(async group => {
+        const { data: body } = await api.get('/api/posts', {
+          params: {
+            'filters[editions][title][$eqi]': edition,
+            ...Object.fromEntries(group.map((number, i) => [`filters[sermonNumber][$in][${i}]`, number])),
+            'pagination[pageSize]': MAX_PAGE_SIZE,
+            'fields[0]': 'sermonNumber',
+            'fields[1]': 'type',
+            'populate[post_base][fields][0]': 'heading',
+            'populate[post_base][fields][1]': 'TocEnglish',
+            'populate[post_base][fields][2]': 'TocArabic',
+            'populate[paragraphs][fields][0]': 'number',
+            ...(inEnglish
+              ? {
+                  'populate[translations][fields][0]': 'type',
+                  'populate[translations][fields][1]': 'text',
+                  'populate[paragraphs][populate][translations][fields][0]': 'type',
+                  'populate[paragraphs][populate][translations][fields][1]': 'text',
+                }
+              : { 'fields[2]': 'title', 'populate[paragraphs][fields][1]': 'arabic' }),
+          },
+        });
+        if (!body || !Array.isArray(body.data)) throw new Error('Invalid response format from API');
+        return body.data.map(toText) as Post[];
+      }));
+      for (const text of found.flat()) {
+        const number = text.sermonNumber || '';
+        if (!texts.has(number)) texts.set(number, text);
+      }
+    }
+    return texts;
+  },
+
+  /** How many texts of one type an edition has */
+  async countTexts(type: TextType, editionTitle?: string): Promise<number> {
+    const params: Record<string, string | number> = {
+      'filters[type][$eq]': type,
+      'pagination[pageSize]': 1,
+      'fields[0]': 'sermonNumber',
+    };
+    if (editionTitle) params['filters[editions][title][$eqi]'] = editionTitle;
+    const { data: body } = await api.get('/api/posts', { params });
+    const total = body?.meta?.pagination?.total;
+    if (typeof total !== 'number') throw new Error('Invalid response format from API');
+    return total;
   },
 
   /**
@@ -949,6 +1116,18 @@ export const radisApi = {
       console.error('Error fetching radis introductions:', error);
       throw error;
     }
+  },
+
+  /** The sections of the introduction in an edition, numbered as they are cited: 0.1, 0.2 … */
+  async getIntroduction(edition: string): Promise<RadisIntroduction[]> {
+    const noughts = INTRODUCTION_NOUGHTS[edition.trim().toLowerCase()];
+    const { data: body } = await api.get('/api/radis-introductions', {
+      params: { 'filters[number][$startsWith]': `${noughts}.`, 'pagination[pageSize]': MAX_PAGE_SIZE },
+    });
+    if (!Array.isArray(body?.data)) throw new Error('Invalid response format from API');
+    return (body.data as RadisIntroduction[])
+      .map(section => ({ ...section, number: `0.${Number(section.number.split('.')[1])}` }))
+      .sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }));
   },
 
   async getRadisIntroductionByNumber(number: string): Promise<RadisIntroduction | null> {

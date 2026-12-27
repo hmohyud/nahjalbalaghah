@@ -7,6 +7,7 @@ import { namePlacesApi, GlossaryItem } from '@/api';
 import { Button, Input } from '@/app/components/ui';
 import { Pagination } from '@/app/components/content-widgets';
 import { IndexListingSkeleton } from '@/app/components/indexes/index-skeletons';
+import { Showing } from '@/app/components/indexes/index-row';
 
 export default function GlossaryContent() {
   const router = useRouter();
@@ -97,14 +98,14 @@ export default function GlossaryContent() {
   // The table's columns and header, the same while the glossary loads
   const tableCols = (
     <>
-      <col className="index-content__col-quarter" />
       <col />
+      <col className="index-content__col-numbers" />
     </>
   );
   const tableHead = (
     <>
       <th className="index-content__th">Word</th>
-      <th className="index-content__th index-content__th--end">View Description</th>
+      <th className="index-content__th index-content__th--end">Description</th>
     </>
   );
 
@@ -142,7 +143,8 @@ export default function GlossaryContent() {
                 {hasActiveFilters && (
                   <Button
                     onClick={handleClearFilters}
-                    variant='danger'
+                    variant='outlined'
+                    size='sm'
                     icon={<X className="w-4 h-4" />}
                   >
                     Clear Filters
@@ -153,7 +155,7 @@ export default function GlossaryContent() {
               <div className="index-content__filter-grid-2">
                 <Input
                   label="Search Word or Description"
-                  placeholder="Search..."
+                  placeholder="Search…"
                   value={searchWord}
                   onChange={(e) => setSearchWord(e.target.value)}
                 />
@@ -197,7 +199,7 @@ export default function GlossaryContent() {
             <>
               <div className="index-content__results-bar">
                 <div className="index-content__results-count">
-                  Showing <span className="index-content__results-count-bold">{(page - 1) * pageSize + 1}</span>-<span className="index-content__results-count-bold">{Math.min(page * pageSize, total)}</span> of <span className="index-content__results-count-bold">{total}</span> items
+                  <Showing page={page} pageSize={pageSize} total={total} of={['entry', 'entries']} />
                 </div>
                 {totalPages > 1 && (
                   <Pagination
@@ -205,6 +207,7 @@ export default function GlossaryContent() {
                     totalPages={totalPages}
                     onPageChange={handlePageChange}
                     loading={loading}
+                    showRange={false}
                   />
                 )}
               </div>
@@ -228,10 +231,12 @@ export default function GlossaryContent() {
                               <tr
                                 className={`index-content__tr ${isExpanded ? 'index-content__tr--expanded' : ''}`}
                                 onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                                aria-expanded={isExpanded}
                               >
-                                <td className="index-content__td--hoverable">
-                                  {item.word}
+                                <td className="index-content__td">
+                                  {/* The row answers a click anywhere; this is for the keyboard and screen readers */}
+                                  <button type="button" aria-expanded={isExpanded} className="index-content__cell-word">
+                                    {item.word}
+                                  </button>
                                 </td>
                                 <td className="index-content__td">
                                   <div className="index-content__arrow-cell">
@@ -269,15 +274,14 @@ export default function GlossaryContent() {
                       className={`index-content__mobile-card ${isExpanded ? 'index-content__mobile-card--expanded' : ''}`}
                       dir="ltr"
                       onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                      aria-expanded={isExpanded}
                     >
                       <div className="index-content__corner-tl--hover" />
                       <div className="index-content__corner-br--hover" />
                       <div className="index-content__mobile-card-inner">
                         <div className="index-content__mobile-card-content">
-                          <div className="index-content__mobile-card-word">
+                          <button type="button" aria-expanded={isExpanded} className="index-content__mobile-card-word">
                             {item.word}
-                          </div>
+                          </button>
                         </div>
                         <div className={`index-content__arrow-btn ${isExpanded ? 'index-content__arrow-btn--expanded' : ''}`}>
                           <ArrowRight className="w-4 h-4" />
@@ -299,6 +303,8 @@ export default function GlossaryContent() {
                     totalPages={totalPages}
                     onPageChange={handlePageChange}
                     loading={loading}
+                    showRange={false}
+                    label="Pages, below the list"
                   />
                 </div>
               )}

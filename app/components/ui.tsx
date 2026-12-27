@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useRef, useEffect } from 'react';
+import Link from 'next/link';
 import { motion, AnimatePresence, Variants } from 'framer-motion';
 import { X, ChevronDown, Check, Grid3X3, List } from 'lucide-react';
 
@@ -7,25 +8,17 @@ import { X, ChevronDown, Check, Grid3X3, List } from 'lucide-react';
 // Button
 // ============================================================================
 
-type ButtonProps = {
+type ButtonLook = {
   children: React.ReactNode;
   variant?: "primary" | "solid" | "outline" | "outlined" | "ghost" | "accent" | "secondary" | "danger";
   size?: "sm" | "md" | "lg";
   className?: string;
-  isLoading?: boolean;
   icon?: React.ReactNode;
-} & React.ButtonHTMLAttributes<HTMLButtonElement>;
+};
 
-export const Button: React.FC<ButtonProps> = ({
-  children,
-  variant = "primary",
-  size = "md",
-  className = "",
-  isLoading = false,
-  disabled,
-  icon,
-  ...props
-}) => {
+type ButtonProps = ButtonLook & { isLoading?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>;
+
+const buttonClass = ({ variant = "primary", size = "md", className = "" }: Omit<ButtonLook, 'children' | 'icon'>) => {
   const sizes: Record<string, string> = {
     sm: "ui-button--sm",
     md: "ui-button--md",
@@ -47,9 +40,30 @@ export const Button: React.FC<ButtonProps> = ({
     danger: "ui-button--danger",
   };
 
+  return `ui-button ${variantClasses[normalizedVariant] || variantClasses.primary} ${sizes[size]} ${className}`;
+};
+
+/** A link that looks like a button (a button inside a link would be two stops for the keyboard) */
+export const ButtonLink: React.FC<ButtonLook & { href: string }> = ({ children, href, icon, ...look }) => (
+  <Link href={href} className={buttonClass(look)}>
+    {icon && <span className="ui-button__icon">{icon}</span>}
+    <span>{children}</span>
+  </Link>
+);
+
+export const Button: React.FC<ButtonProps> = ({
+  children,
+  variant,
+  size,
+  className,
+  isLoading = false,
+  disabled,
+  icon,
+  ...props
+}) => {
   return (
     <button
-      className={`ui-button ${variantClasses[normalizedVariant] || variantClasses.primary} ${sizes[size]} ${className}`}
+      className={buttonClass({ variant, size, className })}
       disabled={isLoading || disabled}
       {...props}
     >
@@ -114,6 +128,8 @@ interface SelectProps {
   options: SelectOption[];
   value: string | undefined;
   onChange: (value: string) => void;
+  /** What is being chosen, for screen readers */
+  label?: string;
   placeholder?: string;
   className?: string;
   disabled?: boolean;
@@ -123,12 +139,16 @@ export const Select: React.FC<SelectProps> = ({
   options,
   value,
   onChange,
+  label,
   placeholder = 'Select...',
   className = '',
   disabled = false
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const selectRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const typed = useRef({ text: '', at: 0 });
 
   const selectedOption = options.find(opt => opt.value === value);
 
@@ -143,12 +163,60 @@ export const Select: React.FC<SelectProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // The list opens at the option chosen (Oration 190 is far down its list)
+  useEffect(() => {
+    const list = listRef.current;
+    const current = list?.querySelector<HTMLElement>('[aria-selected="true"]') || list?.querySelector<HTMLElement>('[role="option"]');
+    if (!isOpen || !list || !current) return;
+    typed.current.text = '';
+    list.scrollTop = current.offsetTop - (list.clientHeight - current.offsetHeight) / 2;
+    current.focus({ preventScroll: true });
+  }, [isOpen]);
+
+  const close = () => {
+    setIsOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  const handleListKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]'));
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const moves: Record<string, number> = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 };
+    if (event.key in moves) {
+      event.preventDefault();
+      items[Math.min(items.length - 1, Math.max(0, moves[event.key]))]?.focus();
+    } else if (event.key === 'Escape') {
+      // Only the list: a panel it stands in stays open
+      event.stopPropagation();
+      close();
+    } else if (event.key === 'Tab') {
+      setIsOpen(false);
+    } else if (event.key.length === 1 && event.key !== ' ') {
+      // Typing goes to the option with a word that begins so: "190" to Oration 190
+      const now = Date.now();
+      const text = (now - typed.current.at < 800 ? typed.current.text : '') + event.key.toLowerCase();
+      typed.current = { text, at: now };
+      const found = options.findIndex(option => option.label.toLowerCase().split(/\s+/).some(word => word.startsWith(text)));
+      items[found]?.focus();
+    }
+  };
+
   return (
     <div ref={selectRef} className={`ui-select ${className}`}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => !disabled && setIsOpen(!isOpen)}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            setIsOpen(true);
+          }
+        }}
         disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        aria-label={label && `${label}: ${selectedOption?.label || placeholder}`}
         className={`ui-select__trigger ${disabled ? 'ui-select__trigger--disabled' : ''} ${isOpen ? 'ui-select__trigger--open' : ''}`}
       >
         <span className={selectedOption ? 'ui-select__value' : 'ui-select__placeholder'}>
@@ -160,14 +228,17 @@ export const Select: React.FC<SelectProps> = ({
       </button>
 
       {isOpen && (
-        <div className="ui-select__dropdown">
+        <div ref={listRef} className="ui-select__dropdown" role="listbox" aria-label={label} onKeyDown={handleListKey}>
           {options.map((option) => (
             <button
               key={option.value}
               type="button"
+              role="option"
+              tabIndex={-1}
+              aria-selected={option.value === value}
               onClick={() => {
                 onChange(option.value);
-                setIsOpen(false);
+                close();
               }}
               className={`ui-select__option ${
                 option.value === value

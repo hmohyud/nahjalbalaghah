@@ -322,7 +322,8 @@ export function getContentTypeFromSection(section: string): 'oration' | 'letter'
  * Helper function to format manuscript image URL
  */
 export function getManuscriptImageUrl(url: string, baseUrl = 'https://cms.nahjalbalaghah.org'): string {
-  if (url.startsWith('http')) {
+  // The site's own addresses (its image service) stay as they are too
+  if (url.startsWith('http') || url.startsWith('/_next/')) {
     return url;
   }
   return `${baseUrl}${url}`;
@@ -481,11 +482,21 @@ export interface ManuscriptPageImage {
   preview: string;
   /** ~1000px wide: the normal fit-to-pane view */
   display: string;
-  /** Original scan: loaded only when zooming in past the display rendition */
+  /** Loaded when zooming in past the display rendition: the original, or a lighter copy of the largest scans */
+  zoom: string;
+  /** Original scan */
   full: string;
   width?: number;
   height?: number;
 }
+
+/**
+ * A smaller copy from the site's own image service, for a scan the CMS has made none of beyond the
+ * thumbnail. That is so for three of the manuscripts, one of them with pages of 12 to 20 MB. The widths
+ * are among those next/image allows. Where the copy can't be had, the original is shown instead.
+ */
+const scaledTo = (width: 640 | 1080 | 3840, file: ManuscriptFile) =>
+  `/_next/image?url=${encodeURIComponent(getManuscriptImageUrl(file.url))}&w=${width}&q=75`;
 
 export function toPageImage(file: ManuscriptFile): ManuscriptPageImage {
   const formats = file.formats || {};
@@ -494,13 +505,19 @@ export function toPageImage(file: ManuscriptFile): ManuscriptPageImage {
     id: file.id,
     name: file.name,
     thumb: getManuscriptImageUrl(pick('thumbnail', 'small', 'medium', 'large') || file.url),
-    preview: getManuscriptImageUrl(pick('small', 'medium', 'large') || file.url),
-    display: getManuscriptImageUrl(pick('large', 'medium') || file.url),
+    preview: getManuscriptImageUrl(pick('small', 'medium', 'large') || scaledTo(640, file)),
+    display: getManuscriptImageUrl(pick('large', 'medium') || scaledTo(1080, file)),
+    zoom: (file.width || 0) > 5000 ? scaledTo(3840, file) : getManuscriptImageUrl(file.url),
     full: getManuscriptImageUrl(file.url),
     width: file.width,
     height: file.height,
   };
 }
+
+/** For a page image's onError: the original in place of a smaller copy that can't be had */
+export const showOriginal = (page: ManuscriptPageImage) => ({ currentTarget: image }: { currentTarget: HTMLImageElement }) => {
+  if (image.src !== page.full) image.src = page.full;
+};
 
 /** A physical manuscript ("library" in the CMS) with whatever catalogue details exist. */
 export interface ManuscriptCatalogEntry {

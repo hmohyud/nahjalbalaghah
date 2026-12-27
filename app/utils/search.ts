@@ -11,6 +11,8 @@
 // ("warned") count where it has none. Arabic is matched anywhere in a word, as و, ب, ال and the like
 // are written joined to it.
 
+import { textAfter } from './cms-text';
+
 export type SearchType = 'orations' | 'letters' | 'sayings';
 
 export interface SearchField {
@@ -388,15 +390,56 @@ export interface SnippetPart {
   mark: boolean;
 }
 
+/** Every place the query occurs in `text`, whole or, failing that, word by word */
+function matchesIn(text: string, query: string): [number, number][] {
+  const phrase = findMatches(text, query);
+  if (phrase.length) return phrase;
+  return wordsApart(query).flatMap(word => findMatches(text, word)).sort((a, b) => a[0] - b[0]);
+}
+
+export interface ResultLines {
+  heading: SnippetPart[];
+  /** A line of the text, and the field it is from; none when there is nothing to add to the heading */
+  line: SnippetPart[];
+  field?: Pick<SearchField, 'lang' | 'paragraph'>;
+}
+
+/**
+ * A result as it is listed. Where the words are in the heading itself, they are marked there, and the
+ * line under it is from the text: what it goes on to say, when it opens with the heading, as nearly
+ * every saying does, or the same in the other language when it says no more.
+ */
+export function resultLines(hit: SearchHit, query: string): ResultLines {
+  const { heading, fields } = hit.doc;
+  if (!hit.field.heading || hit.field.text !== heading) {
+    return { heading: [{ text: heading, mark: false }], line: snippet(hit.field, hit.ranges, hit.focus), field: hit.field };
+  }
+  const marked = snippet(hit.field, hit.ranges, hit.focus, heading.length);
+  const body = fields.filter(field => !field.heading);
+  const field = hit.link?.field ?? body.find(({ lang }) => lang === hit.field.lang) ?? body[0];
+  if (!field) return { heading: marked, line: [] };
+
+  const rest = textAfter(field.text, heading);
+  if (rest === field.text) {
+    return { heading: marked, line: snippet(field, matchesIn(rest, query), hit.link?.focus), field };
+  }
+  if (/\p{L}/u.test(rest)) return { heading: marked, line: snippet({ text: rest }, matchesIn(rest, query)), field };
+  const other = body.find(({ lang }) => lang !== field.lang);
+  return { heading: marked, line: other ? snippet({ text: textAfter(other.text, heading) }, []) : [], field: other };
+}
+
 /** A window of the field's text around a match (the first, unless another is given), with the matches marked */
 export function snippet(
-  field: IndexedField,
+  field: { text: string },
   ranges: [number, number][],
   focus: [number, number] | undefined = ranges[0],
   radius = 110
 ): SnippetPart[] {
   const text = field.text;
-  if (!ranges.length || !focus) return [{ text: text.slice(0, radius * 2), mark: false }];
+  if (!ranges.length || !focus) {
+    const opening = text.length <= radius * 2 ? text : `${text.slice(0, radius * 2).replace(/\s+\S*$/, '')} …`;
+    return [{ text: opening, mark: false }];
+  }
   const [firstStart] = focus;
   let start = Math.max(0, firstStart - radius);
   let end = Math.min(text.length, firstStart + radius);

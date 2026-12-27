@@ -17,8 +17,9 @@ import {
   getContentTypeName,
   getTextRefTypeColor,
 } from '@/app/utils/text-reference';
-import { orationsApi, lettersApi, sayingsApi, conclusionsApi } from '@/api/posts';
-import { Skeleton, SkeletonRegion } from '@/app/components/skeleton';
+import { orationsApi, lettersApi, sayingsApi, conclusionsApi, postsApi } from '@/api/posts';
+import { textPreview } from '@/app/utils/cms-text';
+import { Skeleton, SkeletonRegion, SkeletonText } from '@/app/components/skeleton';
 
 // ============================================================================
 // 1. ListViewItem (from app/components/list-view-item/index.tsx)
@@ -172,52 +173,28 @@ export const ListViewItem: React.FC<ListViewItemProps> = ({
   const contentTypeLabel = contentType === 'orations' ? 'Oration' :
                            contentType === 'letters' ? 'Letter' : 'Saying';
 
-  // Get first translation text for preview
-  const getEnglishPreview = () => {
-    if (item.translations && item.translations.length > 0) {
-      const enTranslation = item.translations.find(t => t.type === 'en');
-      if (enTranslation?.text) {
-        // Shorter preview on mobile
-        const maxLength = typeof window !== 'undefined' && window.innerWidth < 640 ? 60 : 100;
-        return enTranslation.text.slice(0, maxLength) + (enTranslation.text.length > maxLength ? '...' : '');
-      }
-    }
-    return null;
-  };
+  const { heading, english: englishPreview, arabic: arabicPreview } = textPreview(item);
 
-  // Get Arabic preview from title or first paragraph
-  const getArabicPreview = () => {
-    if (item.title) {
-      const cleanTitle = item.title
-        .replace(/<[^>]*>/g, '')
-        .replace(/&nbsp;/g, ' ')
-        .trim();
-      const maxLength = typeof window !== 'undefined' && window.innerWidth < 640 ? 50 : 80;
-      return cleanTitle.slice(0, maxLength) + (cleanTitle.length > maxLength ? '...' : '');
-    }
-    if (item.paragraphs && item.paragraphs.length > 0 && item.paragraphs[0].arabic) {
-      const cleanArabic = item.paragraphs[0].arabic
-        .replace(/<[^>]*>/g, '')
-        .replace(/&nbsp;/g, ' ')
-        .trim();
-      const maxLength = typeof window !== 'undefined' && window.innerWidth < 640 ? 50 : 80;
-      return cleanArabic.slice(0, maxLength) + (cleanArabic.length > maxLength ? '...' : '');
-    }
-    return null;
-  };
-
-  // Arabic-only editions (e.g. Attar) have the Arabic heading in `heading` -- show it once, as Arabic
-  const rawHeading = item.heading || item.TocEnglish || '';
-  const headingIsArabic = !!rawHeading && /[؀-ۿ]/.test(rawHeading) && !/[A-Za-z]/.test(rawHeading);
-  const englishHeading = headingIsArabic ? '' : rawHeading;
-
-  const englishPreview = item.TocEnglish && item.TocEnglish !== englishHeading
-    ? item.TocEnglish.replace(/\[\d+\]/g, '').replace(/\n/g, ' ').trim()
-    : getEnglishPreview();
-  const arabicPreview = item.TocArabic || (headingIsArabic ? rawHeading : '') || getArabicPreview();
+  // A list has only the opening words of its texts: the whole of one comes when it is first shown
+  const [loadedText, setLoadedText] = useState<Post | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const text = item.outline ? loadedText : item;
+  useEffect(() => {
+    if (!isExpanded || text) return;
+    let cancelled = false;
+    setLoadFailed(false);
+    postsApi.getPostById(item.id, item.type)
+      .then(post => {
+        if (cancelled) return;
+        if (post) setLoadedText(post);
+        else setLoadFailed(true);
+      })
+      .catch(() => { if (!cancelled) setLoadFailed(true); });
+    return () => { cancelled = true; };
+  }, [isExpanded, text, item.id, item.type]);
 
   // Get interleaved paragraphs (Arabic + English together for each section)
-  const getInterleavedParagraphs = (): { number: string; arabic: string; english: string }[] => {
+  const getInterleavedParagraphs = (item: Post): { number: string; arabic: string; english: string }[] => {
     const results: { number: string; arabic: string; english: string }[] = [];
 
     // First add item-level content if exists
@@ -267,7 +244,7 @@ export const ListViewItem: React.FC<ListViewItemProps> = ({
     return results;
   };
 
-  const interleavedParagraphs = isExpanded ? getInterleavedParagraphs() : [];
+  const interleavedParagraphs = isExpanded && text ? getInterleavedParagraphs(text) : [];
 
   return (
     <div
@@ -294,10 +271,8 @@ export const ListViewItem: React.FC<ListViewItemProps> = ({
             href={detailUrl}
             className="list-item__content-link"
           >
-            {/* Heading */}
-            <h3 className="list-item__heading line-clamp-2">
-              {englishHeading || (headingIsArabic ? '' : 'Untitled')}
-            </h3>
+            {/* Heading (an edition in Arabic alone has none in English) */}
+            {heading && <h3 className="list-item__heading">{heading}</h3>}
 
             {/* English Preview */}
             {(displayMode === 'both' || displayMode === 'english-only') && englishPreview && (
@@ -378,28 +353,9 @@ export const ListViewItem: React.FC<ListViewItemProps> = ({
         {/* Expanded Content */}
         {isExpanded && (
           <div className="list-item__expanded-content">
-            {/* English Summary */}
-            {(displayMode === 'both' || displayMode === 'english-only') && item.TocEnglish && (
-              <div className="list-item__summary-wrapper">
-                <h4 className="list-item__summary-label">Summary</h4>
-                <div className="list-item__summary-box">
-                  <p className="list-item__summary-text">
-                    {item.TocEnglish}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* Arabic Summary */}
-            {(displayMode === 'both' || displayMode === 'arabic-only') && item.TocArabic && (
-              <div className="list-item__summary-wrapper">
-                <h4 className="list-item__summary-label">ملخص</h4>
-                <div className="list-item__arabic-summary-box">
-                  <p className="list-item__arabic-summary-text" dir="rtl">
-                    {item.TocArabic}
-                  </p>
-                </div>
-              </div>
+            {!text && (loadFailed
+              ? <p className="list-item__load-note">The text couldn’t be loaded here. Open it instead.</p>
+              : <SkeletonRegion label={`Loading the ${contentTypeLabel.toLowerCase()}`} className="list-item__loading"><SkeletonText lines={4} lastLine="60%" /></SkeletonRegion>
             )}
 
             {/* Full Text - Interleaved Arabic & English */}
@@ -475,6 +431,8 @@ interface PaginationProps {
   onPageChange: (page: number) => void;
   showRange?: boolean;
   loading?: boolean;
+  /** What the row is called to screen readers, where a page has two */
+  label?: string;
 }
 
 // Page numbers and gaps for a row with room for `slots` of them (the arrows not counted), used
@@ -501,7 +459,8 @@ export const Pagination: React.FC<PaginationProps> = ({
   totalPages,
   onPageChange,
   showRange = true,
-  loading = false
+  loading = false,
+  label = 'Pages'
 }) => {
   // How many buttons fit on one row, measured before the row is first painted (pagination only
   // renders in the browser, once the results are in). On phones and at large text sizes the page
@@ -597,7 +556,7 @@ export const Pagination: React.FC<PaginationProps> = ({
       )}
 
       {/* Pagination controls */}
-      <nav className="pagination__nav">
+      <nav className="pagination__nav" aria-label={label}>
         {/* Previous Button */}
         <button
           onClick={() => onPageChange(currentPage - 1)}
@@ -1082,6 +1041,8 @@ interface AlphabetChipsProps {
     selectedLetter: string;
     onSelectLetter: (letter: string) => void;
     language: 'English' | 'Arabic';
+    /** Whether any entry begins with a letter; those with none can't be chosen */
+    hasLetter?: (letter: string) => boolean;
 }
 
 const ENGLISH_ALPHABET = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
@@ -1090,13 +1051,14 @@ const ARABIC_ALPHABET = [
     'ص', 'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ك', 'ل', 'م', 'ن', 'ه', 'و', 'ي'
 ];
 
-export function AlphabetChips({ selectedLetter, onSelectLetter, language }: AlphabetChipsProps) {
+export function AlphabetChips({ selectedLetter, onSelectLetter, language, hasLetter = () => true }: AlphabetChipsProps) {
     const letters = language === 'English' ? ENGLISH_ALPHABET : ARABIC_ALPHABET;
 
     return (
         <div className="alphabet-chips" dir={language === 'Arabic' ? 'rtl' : 'ltr'}>
             <button
                 onClick={() => onSelectLetter('')}
+                aria-pressed={!selectedLetter}
                 className={`alphabet-chip alphabet-chip--all ${!selectedLetter
                         ? "alphabet-chip--active"
                         : "alphabet-chip--inactive"
@@ -1108,6 +1070,8 @@ export function AlphabetChips({ selectedLetter, onSelectLetter, language }: Alph
                 <button
                     key={letter}
                     onClick={() => onSelectLetter(letter)}
+                    disabled={!hasLetter(letter) && selectedLetter !== letter}
+                    aria-pressed={selectedLetter === letter}
                     className={`alphabet-chip alphabet-chip--letter ${language === 'Arabic' ? 'text-sm font-taha' : ''} ${selectedLetter === letter
                             ? "alphabet-chip--active"
                             : "alphabet-chip--inactive"
@@ -1147,41 +1111,11 @@ export const FootnoteTooltip: React.FC<FootnoteTooltipProps> = ({
   const triggerRef = useRef<HTMLSpanElement>(null);
   const hideTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  console.log(`FootnoteTooltip created for footnote ${footnote.number}:`, {
-    english_word: footnote.english_word,
-    arabic_word: footnote.arabic_word,
-    section: footnote.section,
-    uniqueZIndex: uniqueZIndex,
-    hasTranslation: !!footnote.english_translation,
-    hasInterpretation: !!footnote.arabic_interpretation
-  });
-
   const updatePosition = () => {
     if (triggerRef.current) {
       const triggerRect = triggerRef.current.getBoundingClientRect();
 
-      console.log(`Footnote ${footnote.number} positioning debug:`, {
-        triggerRect: {
-          top: triggerRect.top,
-          left: triggerRect.left,
-          bottom: triggerRect.bottom,
-          right: triggerRect.right,
-          width: triggerRect.width,
-          height: triggerRect.height
-        },
-        windowScroll: {
-          scrollX: window.scrollX,
-          scrollY: window.scrollY
-        },
-        viewport: {
-          width: window.innerWidth,
-          height: window.innerHeight
-        },
-        word: footnote.english_word
-      });
-
       if (triggerRect.width === 0 && triggerRect.height === 0) {
-        console.warn(`Footnote ${footnote.number}: Invalid triggerRect`);
         return;
       }
 
@@ -1205,7 +1139,6 @@ export const FootnoteTooltip: React.FC<FootnoteTooltipProps> = ({
         top = 16;
       }
 
-      console.log(`Footnote ${footnote.number} final viewport position:`, { top, left });
       setPosition({ top, left });
     }
   };

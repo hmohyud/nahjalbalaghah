@@ -56,46 +56,44 @@ export function ListItemSkeletons({ rows = 6, displayMode = 'both' }: {
 /** The search bar and the first sections of al-Raḍī's introduction or of his conclusion (app/radis,
  *  app/conclusions), as their cards: the number and the title, the buttons to the manuscripts (on
  *  every card of the conclusion, on the introduction's first), the Arabic, and the translation */
-export function StaticPageSkeleton({ label, cardActions, cards = 2 }: {
+export function StaticPageSkeleton({ label, alone = false }: {
   /** What is loading, read once to screen readers: "Loading the conclusion" */
   label: string;
-  /** The cards with the manuscript buttons */
-  cardActions: 'first' | 'every';
-  cards?: number;
+  /** One text, without a search bar or a heading of its own */
+  alone?: boolean;
 }) {
   return (
     <SkeletonRegion label={label}>
-      <div className="static-page__search">
-        <div className="static-page__search-form">
-          <div className="static-page__search-input">
-            <Skeleton height="3.125rem" />
-          </div>
-          {/* The Search button: the form's width on a phone, its own beside the box */}
-          <Skeleton height="3.125rem" style={{ minWidth: '8.5rem' }} />
+      {!alone && (
+        <div className="static-page__search">
+          <Skeleton height="3.125rem" />
+          <div className="static-page__search-status" />
         </div>
-      </div>
+      )}
 
-      <div className="static-page__content">
+      <div className={`static-page__content ${alone ? 'static-page__content--alone' : ''}`}>
         <div className="static-page__content-list">
-          {Array.from({ length: cards }, (_, i) => (
+          {Array.from({ length: alone ? 1 : 2 }, (_, i) => (
             <div key={i} className="static-page__card">
               <div className="static-page__card-inner">
-                <div className="static-page__card-header">
-                  <div className="static-page__card-title-group">
-                    <div className="static-page__card-number">
-                      <Skeleton width="1.2em" height="0.8em" />
+                {!alone && (
+                  <div className="static-page__card-header">
+                    <div className="static-page__card-title-group">
+                      <div className="static-page__card-number">
+                        <Skeleton width="1.2em" height="0.8em" />
+                      </div>
+                      <div className="static-page__card-title">
+                        <Skeleton width="7em" height="0.9em" />
+                      </div>
                     </div>
-                    <div className="static-page__card-title">
-                      <Skeleton width="7em" height="0.9em" />
-                    </div>
+                    {i === 0 && (
+                      <div className="static-page__card-actions">
+                        <Skeleton width="14.5rem" height="2.4rem" />
+                        <Skeleton width="13rem" height="2.4rem" />
+                      </div>
+                    )}
                   </div>
-                  {(cardActions === 'every' || i === 0) && (
-                    <div className="static-page__card-actions">
-                      <Skeleton width="14.5rem" height="2.4rem" />
-                      <Skeleton width="13rem" height="2.4rem" />
-                    </div>
-                  )}
-                </div>
+                )}
 
                 <div className="static-page__card-arabic">
                   <div className="static-page__card-arabic-text" dir="rtl">

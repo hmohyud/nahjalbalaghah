@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Shuffle } from 'lucide-react';
 import { postsApi, type Post } from '@/api/posts';
+import { cleanText } from '@/app/utils/cms-text';
 import { postHasEdition } from '@/app/utils/preferences';
 import { isSeparatelyNumbered } from '@/api/manuscripts';
 import { DEFAULT_EDITION, editionInfo } from '@/app/utils/editions';
@@ -28,18 +29,10 @@ const localDay = () => {
   return Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / 86_400_000);
 };
 
-// The texts mark quotations with <…>; these are not HTML. Only real (lower-case) markup such as
-// <center> or <span class="…"> is dropped, so a quotation like "<I beg God’s forgiveness!>" survives.
-const HTML_TAG = /<\/?(?:center|span|p|div|br|b|i|em|strong|u)(?:\s+[a-z-]+=(?:\"[^\"]*\"|'[^']*'))*\s*\/?>/g;
-const cleanArabic = (text: string) =>
-  text.replace(HTML_TAG, ' ').replace(/&nbsp;/g, ' ').replace(/</g, '«').replace(/>/g, '»').replace(/[ \t]+/g, ' ').trim();
-const cleanEnglish = (text: string) =>
-  text.replace(HTML_TAG, ' ').replace(/&nbsp;/g, ' ').replace(/\[\d+\]/g, '').replace(/</g, '“').replace(/>/g, '”').replace(/[ \t]+/g, ' ').trim();
-
 function toSaying(post: Post, edition: string): Saying | null {
-  const arabic = cleanArabic(post.title || '');
+  const arabic = cleanText(post.title);
   if (!arabic) return null;
-  const english = cleanEnglish(post.translations?.find(t => t.type === 'en')?.text || '');
+  const english = cleanText(post.translations?.find(t => t.type === 'en')?.text);
   const section = post.sermonNumber || '';
   return { id: post.id, number: section.split('.')[1] || '', section, arabic, english, edition };
 }

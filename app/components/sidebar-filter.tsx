@@ -100,6 +100,7 @@ export default function SidebarFilter({
                     onEditionChange?.(value);
                     setIsOpen(false);
                   }}
+                  label="Edition"
                   placeholder="Select edition"
                   className="w-full"
                 />
@@ -115,6 +116,7 @@ export default function SidebarFilter({
                 options={displayOptions}
                 value={displayMode}
                 onChange={(value) => setDisplayMode(value as 'both' | 'english-only' | 'arabic-only')}
+                label="Display"
                 placeholder="Select display mode"
                 className="w-full"
               />
@@ -129,6 +131,7 @@ export default function SidebarFilter({
                 options={sortOptions}
                 value={sortBy}
                 onChange={setSortBy}
+                label="Sort by"
                 placeholder="Select sort order"
                 className="w-full"
               />

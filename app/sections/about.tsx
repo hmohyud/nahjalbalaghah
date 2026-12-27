@@ -1,10 +1,8 @@
 'use client'
 import React, { useState, useEffect, useRef } from 'react'
-import { orationsApi, lettersApi, sayingsApi } from '@/api'
 
 const AboutSection = () => {
   const [isVisible, setIsVisible] = useState(false)
-  const [counts, setCounts] = useState({ orations: 241, letters: 79, sayings: 489 })
   const sectionRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -22,26 +20,6 @@ const AboutSection = () => {
     }
 
     return () => observer.disconnect()
-  }, [])
-
-  useEffect(() => {
-    const fetchCounts = async () => {
-      try {
-        const [orationsRes, lettersRes, sayingsRes] = await Promise.all([
-          orationsApi.getOrations(1, 1),
-          lettersApi.getLetters(1, 1),
-          sayingsApi.getSayings(1, 1)
-        ])
-        setCounts({
-          orations: orationsRes.meta.pagination.total,
-          letters: lettersRes.meta.pagination.total,
-          sayings: sayingsRes.meta.pagination.total
-        })
-      } catch (error) {
-        console.error('Error fetching counts:', error)
-      }
-    }
-    fetchCounts()
   }, [])
 
   return (
@@ -78,8 +56,8 @@ const AboutSection = () => {
             >
               <p>
                 <span className="about-lead-text">Nahj al-Balaghah</span>,
-                meaning "Way of Eloquence," is a collection of sermons, letters, and sayings attributed
-                to Imam Ali ibn Abi Talib, compiled by Sharif al-Radi in the 10th century CE.
+                meaning “Way of Eloquence,” is a collection of sermons, letters, and sayings attributed
+                to Imam Ali ibn Abi Talib, compiled by Sharif al-Radi, who completed it in 1010 CE (400 AH).
               </p>
               <p className="about-secondary-text">
                 This masterwork addresses themes of governance, justice, spirituality, and ethics
@@ -96,10 +74,10 @@ const AboutSection = () => {
           >
             <blockquote>
               <p className="about-quote-arabic-text" lang="ar" dir="rtl">
-                قِيمَةُ كُلِّ امْرِئٍ مَا يُحْسِنُهُ
+                قِيمَةُ كُلِّ ٱمْرِئٍ مَا يُحْسِنُ
               </p>
               <p className="about-quote-text">
-                "The worth of a man lies in what he does well."
+                “The measure of a man is the good he does.”
               </p>
             </blockquote>
 
@@ -109,7 +87,7 @@ const AboutSection = () => {
                 Imam Ali ibn Abi Talib
               </p>
               <p className="about-attribution-source">
-                Nahj al-Balaghah, Saying 81
+                Nahj al-Balaghah, Saying 72
               </p>
             </figcaption>
           </figure>

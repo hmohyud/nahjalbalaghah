@@ -105,7 +105,8 @@ export default function SourcesListContent({ contentTypeLabel, itemNumber }: Sou
                                 {hasActiveFilters && (
                                     <Button
                                         onClick={handleClearFilters}
-                                        variant='danger'
+                                        variant='outlined'
+                                        size='sm'
                                         icon={<X className="w-4 h-4" />}
                                     >
                                         مسح الفلاتر

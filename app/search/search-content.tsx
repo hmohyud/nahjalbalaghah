@@ -6,7 +6,7 @@ import { ArrowRight, Search as SearchIcon } from 'lucide-react';
 import { postsApi } from '@/api';
 import { getPreference, setPreference } from '@/app/utils/preferences';
 import { DEFAULT_EDITION, editionInfo } from '@/app/utils/editions';
-import { isArabicQuery, searchDocs, snippet, type IndexedDoc, type SearchHit, type SearchType } from '@/app/utils/search';
+import { isArabicQuery, resultLines, searchDocs, type IndexedDoc, type SearchHit, type SearchType } from '@/app/utils/search';
 import {
   cachedIndexEntries,
   cachedSearchCorpus,
@@ -17,6 +17,7 @@ import {
   type IndexEntry,
 } from '@/app/utils/search-corpus';
 import EditionPicker from '@/app/components/edition-picker';
+import { MarkedParts } from '@/app/components/marked';
 import { StarGlyph } from '@/app/components/ornaments';
 import { Skeleton, SkeletonText } from '@/app/components/skeleton';
 
@@ -29,6 +30,11 @@ const TYPE_LABELS: Record<SearchType, { one: string; many: string }> = {
 type Tab = 'all' | SearchType | 'indexes';
 const TABS: Tab[] = ['all', ...SEARCH_TYPES, 'indexes'];
 const PAGE = 20;
+// Words to begin with, each in a good many of the texts
+const BEGINNINGS = {
+  en: ['justice', 'knowledge', 'friend', 'patience', 'this world'],
+  ar: ['العدل', 'العلم', 'الصبر', 'التقوى', 'الدنيا'],
+};
 // Index entries shown above the texts; the Indexes filter lists them all
 const INDEX_PREVIEW = 8;
 
@@ -286,7 +292,7 @@ export default function SearchContent() {
             className="search-page__input"
             value={input}
             onChange={e => setInput(e.target.value)}
-            placeholder="Search in English or Arabic, e.g. justice, الصبر"
+            placeholder="In English or Arabic"
             aria-label="Search the orations, letters and sayings"
             dir="auto"
           />
@@ -302,9 +308,26 @@ export default function SearchContent() {
 
       <section className="search-page__results">
         {!query ? (
-          <p className="search-page__message">
-            Type a word or phrase. Arabic is matched with or without vowel marks, and English without accents.
-          </p>
+          <div className="search-page__begin">
+            <p className="search-page__group-label" id="search-beginnings">Words to begin with</p>
+            {/* An edition without a translation has only the Arabic */}
+            {(['en', 'ar'] as const).filter(lang => lang === 'ar' || !edition || editionInfo(edition).english).map(lang => (
+              <ul
+                key={lang}
+                className={`search-page__words ${lang === 'ar' ? 'search-page__words--ar' : ''}`}
+                aria-labelledby="search-beginnings"
+                lang={lang}
+                dir={lang === 'ar' ? 'rtl' : 'ltr'}
+              >
+                {BEGINNINGS[lang].map(word => (
+                  <li key={word}><Link href={`/search?q=${encodeURIComponent(word)}`} className="search-page__word">{word}</Link></li>
+                ))}
+              </ul>
+            ))}
+            <p className="search-page__note">
+              Arabic is matched with or without vowel marks, and English without accents.
+            </p>
+          </div>
         ) : corpusError ? (
           <div className="search-page__message">
             <p>The texts couldn’t be loaded for searching.</p>
@@ -318,7 +341,7 @@ export default function SearchContent() {
               {tabs.map(t => (
                 <span key={t.key} className={`search-page__tab ${tab === t.key ? 'search-page__tab--active' : ''}`}>
                   {t.label} {t.count !== null && (
-                    <span className="search-page__tab-count"><Skeleton inline width="1.5em" height="0.9em" /></span>
+                    <span className="search-page__tab-count"><Skeleton inline width="1.1em" height="0.9em" /></span>
                   )}
                 </span>
               ))}
@@ -412,23 +435,24 @@ export default function SearchContent() {
                     {listed.slice(0, shown).map(hit => {
                       const label = TYPE_LABELS[hit.doc.type].one;
                       const number = hit.doc.number.split('.').slice(1).join('.') || hit.doc.number;
+                      const { heading, line, field } = resultLines(hit, query);
                       return (
                         <li key={`${hit.doc.type}-${hit.doc.id}`} className="search-hit">
                           <Link href={resultHref(hit, edition)} className="search-hit__link">
                             <span className="search-hit__meta">
                               {label} {number}
-                              {hit.field.paragraph && <span className="search-hit__para"> · ¶ {hit.field.paragraph}</span>}
+                              {field?.paragraph && <span className="search-hit__para"> · ¶ {field.paragraph}</span>}
                             </span>
-                            {hit.doc.heading && <span className="search-hit__heading">{hit.doc.heading}</span>}
-                            <span
-                              className={`search-hit__snippet ${hit.field.lang === 'ar' ? 'search-hit__snippet--ar' : ''}`}
-                              lang={hit.field.lang}
-                              dir={hit.field.lang === 'ar' ? 'rtl' : 'ltr'}
-                            >
-                              {snippet(hit.field, hit.ranges, hit.focus).map((part, i) =>
-                                part.mark ? <mark key={i}>{part.text}</mark> : <React.Fragment key={i}>{part.text}</React.Fragment>
-                              )}
-                            </span>
+                            {hit.doc.heading && <span className="search-hit__heading"><MarkedParts parts={heading} /></span>}
+                            {line.length > 0 && (
+                              <span
+                                className={`search-hit__snippet ${field?.lang === 'ar' ? 'search-hit__snippet--ar' : ''}`}
+                                lang={field?.lang}
+                                dir={field?.lang === 'ar' ? 'rtl' : 'ltr'}
+                              >
+                                <MarkedParts parts={line} />
+                              </span>
+                            )}
                             <span className="search-hit__go">Read <ArrowRight aria-hidden="true" /></span>
                           </Link>
                         </li>

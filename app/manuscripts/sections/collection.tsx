@@ -5,6 +5,7 @@ import { ArrowRight } from 'lucide-react';
 import {
   manuscriptCatalogApi,
   getManuscriptOpenings,
+  showOriginal,
   type ManuscriptCatalogEntry,
   type ManuscriptOpening,
 } from '@/api/manuscripts';
@@ -81,8 +82,14 @@ export default function ManuscriptCollection() {
               className="ms-col-card group"
             >
               <span className="ms-col-card__cover">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {opening!.cover && <img src={opening!.cover.preview} alt={`First page of ${entry.name}`} loading="lazy" />}
+                {opening!.cover && (
+                  <img
+                    src={opening!.cover.preview}
+                    onError={showOriginal(opening!.cover)}
+                    alt={`First page of ${entry.name}`}
+                    loading="lazy"
+                  />
+                )}
               </span>
               <span className="ms-col-card__body">
                 <span className="ms-col-card__title">

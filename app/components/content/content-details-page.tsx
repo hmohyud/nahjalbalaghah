@@ -1,17 +1,19 @@
 'use client';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
-import { type Post, postsApi } from '@/api/posts';
+import { type Post, type TextType, postsApi } from '@/api/posts';
 import { audioApi } from '@/api/audio';
 import ContentDescription from './content-description';
 import ParallelView from './parallel-view';
-import { ArrowLeft, Book, GitCompare, ChevronLeft, ChevronRight, ScrollText, Split } from 'lucide-react';
-import Link from 'next/link';
-import { Button, Select } from '../ui';
+import { ArrowLeft, Book, GitCompare, ChevronLeft, ChevronRight, Split } from 'lucide-react';
+import { Button, ButtonLink, Select } from '../ui';
+import AdjacentCard from './adjacent-card';
+import TextDrawing from './text-drawing';
 import { Skeleton, SkeletonRegion, SkeletonText } from '../skeleton';
 import { ManuscriptComparisonModal, comparisonSection } from '../manuscripts';
 import { isSeparatelyNumbered } from '@/api/manuscripts';
 import AudioPlayer from './audio-player';
+import { editionInfo } from '@/app/utils/editions';
 import { getPostEditionTitles, postHasEdition } from '@/app/utils/preferences';
 import { NotesButton, TextNotes } from '../notes/notes-ui';
 import { noteDocKey, type NoteDoc } from '../notes/notes-store';
@@ -24,6 +26,8 @@ interface ContentDetailsPageProps {
   };
   id?: number;
 }
+
+const TEXT_TYPES: Record<ContentDetailsPageProps['contentType'], TextType> = { orations: 'Oration', letters: 'Letter', sayings: 'Saying' };
 
 export default function ContentDetailsPage({ contentType, title, api, id: propId }: ContentDetailsPageProps) {
   const params = useParams();
@@ -108,85 +112,28 @@ export default function ContentDetailsPage({ contentType, title, api, id: propId
     });
   };
 
+  // The edition's other texts of this kind, for Prev, Next and the number to go to
   useEffect(() => {
-    const fetchAllNumbers = async () => {
-      try {
-        let allPosts: any[] = [];
-        let currentPage = 1;
-        let hasMore = true;
-        const pageSize = 100;
-
-        const typeMapping = {
-          'orations': 'Oration',
-          'letters': 'Letter',
-          'sayings': 'Saying'
-        };
-
-        const editionTitle = contentEditionTitle || undefined;
-        const editionPrefix = !editionTitle ? getEditionPrefix(content?.sermonNumber) : '';
-
-        while (hasMore) {
-          const response = await postsApi.getPosts({
-            page: currentPage,
-            pageSize: pageSize,
-            filters: { type: typeMapping[contentType], ...(editionTitle ? { editionTitle } : {}) },
-            fields: ['id', 'sermonNumber'],
-            populate: [], // Optimize: we only need ID and number for the dropdown
-            sort: 'id:asc'
-          });
-
-          if (response?.data && Array.isArray(response.data) && response.data.length > 0) {
-            allPosts.push(...response.data);
-            const totalPages = response.meta?.pagination?.pageCount || 1;
-            hasMore = currentPage < totalPages;
-            currentPage++;
-          } else {
-            hasMore = false;
-          }
-        }
-
-        if (allPosts.length > 0) {
-          // A post-base holds every edition of an item, so the API filter alone
-          // returns posts from other editions too; keep only the current one.
-          const scopedPosts = editionTitle
-            ? allPosts.filter((post) => postHasEdition(post, editionTitle))
-            : editionPrefix
-              ? allPosts.filter((post) => getEditionPrefix(post?.sermonNumber) === editionPrefix)
-              : allPosts;
-          const sortedPosts = sortPostsByDisplayNumber(
-            scopedPosts.filter((post): post is Post => !!post?.id)
-          );
-          setNavigationPosts(sortedPosts);
-
-          const numbers = sortedPosts
-            .map(p => {
-              const numStr = getDisplayNumber(p.sermonNumber);
-              return {
-                id: p.id,
-                number: numStr || p.id.toString()
-              };
-            })
-            .filter(item => item.number)
-            .filter((item, index, arr) => arr.findIndex(x => x.number === item.number) === index)
-            .sort((a, b) => {
-              const numA = parseInt(a.number);
-              const numB = parseInt(b.number);
-              if (isNaN(numA) || isNaN(numB)) return a.number.localeCompare(b.number);
-              return numA - numB;
-            });
-          setAllItemNumbers(numbers);
-        } else {
-          setNavigationPosts([]);
-          setAllItemNumbers([]);
-        }
-      } catch (error) {
-        console.error('Failed to fetch item numbers:', error);
+    if (!content) return;
+    let cancelled = false;
+    // A text with no edition named goes with those numbered as it is ("1." or "4.")
+    const editionPrefix = contentEditionTitle ? '' : getEditionPrefix(content.sermonNumber);
+    postsApi.getTexts(TEXT_TYPES[contentType], contentEditionTitle || undefined)
+      .then(texts => {
+        if (cancelled) return;
+        const scoped = editionPrefix ? texts.filter(text => getEditionPrefix(text.sermonNumber) === editionPrefix) : texts;
+        const sorted = sortPostsByDisplayNumber(scoped);
+        setNavigationPosts(sorted);
+        const numbers = sorted.map(text => ({ id: text.id, number: getDisplayNumber(text.sermonNumber) || text.id.toString() }));
+        setAllItemNumbers(numbers.filter((item, index) => numbers.findIndex(other => other.number === item.number) === index));
+      })
+      .catch(err => {
+        console.error('Failed to fetch item numbers:', err);
+        if (cancelled) return;
         setNavigationPosts([]);
         setAllItemNumbers([]);
-      }
-    };
-    if (!content) return;
-    fetchAllNumbers();
+      });
+    return () => { cancelled = true; };
     // Only refetch when the edition scope changes, not on every item change
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contentEditionTitle, contentEditionTitle ? '' : getEditionPrefix(content?.sermonNumber), contentType, !!content]);
@@ -359,12 +306,6 @@ export default function ContentDetailsPage({ contentType, title, api, id: propId
     }
   };
 
-  const truncateText = (text: string | undefined, maxLength: number = 60) => {
-    if (!text) return '';
-    if (text.length <= maxLength) return text;
-    return text.slice(0, maxLength) + '...';
-  };
-
   const navigateToPost = (post: Post) => {
     router.push(buildDetailsUrl(post.id));
   };
@@ -404,8 +345,7 @@ export default function ContentDetailsPage({ contentType, title, api, id: propId
     // The page as it will be, with placeholders for the text and the buttons that wait on it. Back
     // needs nothing from the CMS, so it is there already
     return (
-      <div className="content-details-page goldwork-host">
-        <span className="goldwork goldwork--censer" aria-hidden="true" />
+      <div className="content-details-page">
         <div className="content-details-container">
           <div className="content-details__header">
             <button
@@ -417,7 +357,7 @@ export default function ContentDetailsPage({ contentType, title, api, id: propId
             </button>
 
             {/* Prev, Go to #, Next */}
-            <div className="content-details__actions">
+            <div className="content-details__actions content-details__actions--pager">
               <Skeleton width="7rem" height="3.125rem" />
               <Skeleton width="9rem" height="3.125rem" />
               <Skeleton width="7rem" height="3.125rem" />
@@ -526,9 +466,13 @@ export default function ContentDetailsPage({ contentType, title, api, id: propId
     // Pinned paragraphs are renumbered between this edition's numbers (sermonNumber) and the notes'
     <TextNotes doc={noteDoc} textNumber={sermonNumber} paragraphs={noteParagraphs}>
     <div className="content-details-page goldwork-host">
-      {/* "His words were anointed with divine knowledge and perfumed by prophetic discourse" (Raḍī, 0.3) */}
-      <span className="goldwork goldwork--censer" aria-hidden="true" />
+      <TextDrawing section={manuscriptSection} edition={currentEditionTitle} />
       <div className="content-details-container">
+        {/* On paper, in place of the buttons and menus: which text this is, and whose edition */}
+        <p className="content-details__printed">
+          <strong>{getContentTypeLabel()} {getDisplayNumber(sermonNumber)}</strong>
+          {currentEditionTitle && <> · {editionInfo(currentEditionTitle).summary}</>}
+        </p>
         {/* Header with back button and action buttons */}
         <div className="content-details__header">
           <button
@@ -540,7 +484,7 @@ export default function ContentDetailsPage({ contentType, title, api, id: propId
           </button>
 
           {/* Prev / jump-to / Next */}
-          <div className="content-details__actions">
+          <div className="content-details__actions content-details__actions--pager">
             <Button
               variant='outlined'
               disabled={!adjacentPosts.previous}
@@ -555,6 +499,7 @@ export default function ContentDetailsPage({ contentType, title, api, id: propId
                 value={id.toString()}
                 onChange={(value: string) => router.push(buildDetailsUrl(value))}
                 options={allItemNumbers.map(item => ({ value: item.id.toString(), label: `${getContentTypeLabel()} ${item.number}` }))}
+                label="Go to"
                 placeholder="Go to #"
               />
             </div>
@@ -596,11 +541,14 @@ export default function ContentDetailsPage({ contentType, title, api, id: propId
                 Compare
               </Button>
             )}
-            <Link href={hasManuscriptSection ? `/manuscripts/view?section=${manuscriptSection}` : '/manuscripts'}>
-              <Button variant='outlined' icon={<Book className='w-4 h-4' />} className="content-details__action-btn">
-                Manuscripts
-              </Button>
-            </Link>
+            <ButtonLink
+              href={hasManuscriptSection ? `/manuscripts/view?section=${manuscriptSection}` : '/manuscripts'}
+              variant='outlined'
+              icon={<Book className='w-4 h-4' />}
+              className="content-details__action-btn"
+            >
+              Manuscripts
+            </ButtonLink>
             <NotesButton className="content-details__action-btn" />
           </div>
         </div>
@@ -629,109 +577,8 @@ export default function ContentDetailsPage({ contentType, title, api, id: propId
         {/* Next/Previous Navigation */}
         <div className="adjacent-post-nav">
           <div className="content-details__nav-grid">
-            {/* Previous Post */}
-            <div className="content-details__nav-col">
-              {adjacentPosts.previous ? (
-                <button
-                  onClick={() => navigateToPost(adjacentPosts.previous!)}
-                  className="adjacent-post-card group"
-                >
-                  {/* Hover corners */}
-                  <div className="corner-accent-hover corner-accent-hover--top-left" />
-
-                  <div className="adjacent-post-label">
-                    <ChevronLeft className="w-3 h-3 lg:w-4 lg:h-4" />
-                    <span className="adjacent-post-label__text">Previous</span>
-                  </div>
-
-                  {/* Heading/Title */}
-                  <div className="adjacent-post-heading">
-                    {truncateText(adjacentPosts.previous.heading, 60) || `${getContentTypeLabel()} ${getDisplayNumber(adjacentPosts.previous.sermonNumber)}`}
-                  </div>
-
-                  {/* English Summary (TocEnglish) */}
-                  {adjacentPosts.previous.TocEnglish && (
-                    <div className="content-details__adj-english">
-                      {truncateText(adjacentPosts.previous.TocEnglish, 80)}
-                    </div>
-                  )}
-
-                  {/* Arabic Summary (TocArabic) */}
-                  {adjacentPosts.previous.TocArabic && (
-                    <div className="content-details__adj-arabic" dir="rtl">
-                      {truncateText(adjacentPosts.previous.TocArabic, 60)}
-                    </div>
-                  )}
-
-                  {/* Section Number */}
-                  {adjacentPosts.previous.sermonNumber && (
-                    <div className="content-details__adj-section">
-                      {adjacentPosts.previous.sermonNumber}
-                    </div>
-                  )}
-                </button>
-              ) : (
-                <div className="adjacent-post-card adjacent-post-card--disabled">
-                  <div className="content-details__adj-disabled-label">
-                    <ChevronLeft className="w-3 h-3 lg:w-4 lg:h-4" />
-                    <span className="adjacent-post-label__text">Previous</span>
-                  </div>
-                  <div className="content-details__adj-disabled-text">No previous {getContentTypeLabel().toLowerCase()}</div>
-                </div>
-              )}
-            </div>
-
-            {/* Next Post */}
-            <div className="content-details__nav-col">
-              {adjacentPosts.next ? (
-                <button
-                  onClick={() => navigateToPost(adjacentPosts.next!)}
-                  className="adjacent-post-card adjacent-post-card--next group"
-                >
-                  {/* Hover corners */}
-                  <div className="corner-accent-hover corner-accent-hover--bottom-right" />
-
-                  <div className="content-details__next-label">
-                    <span className="content-details__next-label-text">Next</span>
-                    <ChevronRight className="w-3 h-3 lg:w-4 lg:h-4" />
-                  </div>
-
-                  {/* Heading/Title */}
-                  <div className="adjacent-post-heading">
-                    {truncateText(adjacentPosts.next.heading, 60) || `${getContentTypeLabel()} ${getDisplayNumber(adjacentPosts.next.sermonNumber)}`}
-                  </div>
-
-                  {/* English Summary (TocEnglish) */}
-                  {adjacentPosts.next.TocEnglish && (
-                    <div className="content-details__adj-english">
-                      {truncateText(adjacentPosts.next.TocEnglish, 80)}
-                    </div>
-                  )}
-
-                  {/* Arabic Summary (TocArabic) */}
-                  {adjacentPosts.next.TocArabic && (
-                    <div className="content-details__adj-arabic" dir="rtl">
-                      {truncateText(adjacentPosts.next.TocArabic, 60)}
-                    </div>
-                  )}
-
-                  {/* Section Number */}
-                  {adjacentPosts.next.sermonNumber && (
-                    <div className="content-details__adj-section">
-                      {adjacentPosts.next.sermonNumber}
-                    </div>
-                  )}
-                </button>
-              ) : (
-                <div className="adjacent-post-card adjacent-post-card--disabled adjacent-post-card--next">
-                  <div className="content-details__adj-disabled-label content-details__adj-disabled-label--next">
-                    <span className="adjacent-post-label__text">Next</span>
-                    <ChevronRight className="w-3 h-3 lg:w-4 lg:h-4" />
-                  </div>
-                  <div className="content-details__adj-disabled-text">No next {getContentTypeLabel().toLowerCase()}</div>
-                </div>
-              )}
-            </div>
+            <AdjacentCard direction="previous" post={adjacentPosts.previous} label={getContentTypeLabel()} href={adjacentPosts.previous ? buildDetailsUrl(adjacentPosts.previous.id) : undefined} />
+            <AdjacentCard direction="next" post={adjacentPosts.next} label={getContentTypeLabel()} href={adjacentPosts.next ? buildDetailsUrl(adjacentPosts.next.id) : undefined} />
           </div>
         </div>
       </div>
