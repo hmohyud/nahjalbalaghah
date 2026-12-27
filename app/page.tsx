@@ -11,15 +11,6 @@ export const metadata = {
   openGraph: {
     title: "Nahj al-Balaghah | The Way of Eloquence",
     description: "A scholarly digital archive of Nahj al-Balaghah: the sermons, letters, and sayings of Imam Ali ibn Abi Talib.",
-    url: "https://nahj-al-balagha.com",
-    images: [
-      {
-        url: "/og-image.jpg",
-        width: 1200,
-        height: 630,
-        alt: "Nahj al-Balaghah - The Way of Eloquence"
-      }
-    ]
   }
 };
 

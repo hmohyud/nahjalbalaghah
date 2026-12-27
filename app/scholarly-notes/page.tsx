@@ -9,27 +9,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Scholarly Notes on Edition and Translation | Nahj al-Balaghah",
     description: "Explore detailed scholarly notes on Tahera Qutbuddin's edition and translation of Nahj al-Balaghah.",
-    url: "https://nahj-al-balagha.com/scholarly-notes",
-    images: [
-      {
-        url: "/globe.svg",
-        width: 1200,
-        height: 630,
-        alt: "Nahj al-Balaghah Logo"
-      }
-    ]
   },
-  twitter: {
-    card: "summary_large_image",
-    title: "Scholarly Notes on Edition and Translation | Nahj al-Balaghah",
-    description: "Explore detailed scholarly notes on Tahera Qutbuddin's edition and translation of Nahj al-Balaghah.",
-    images: [
-      {
-        url: "/globe.svg",
-        alt: "Nahj al-Balaghah Logo"
-      }
-    ]
-  }
 }
 
 export default function ScholarlyNotesPage() {

@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://nahj-al-balagha.com/sitemap.xml 

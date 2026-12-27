@@ -12,7 +12,6 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Historical Manuscripts | Nahj al-Balaghah",
     description: "Explore rare and ancient manuscripts of Nahj al-Balagha from renowned libraries across the Islamic world.",
-    url: "https://nahj-al-balagha.com/manuscripts",
   }
 };
 
