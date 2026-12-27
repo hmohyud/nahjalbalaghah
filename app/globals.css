@@ -9970,6 +9970,16 @@ h6 {
   min-width: 0;
 }
 
+/* The email address, which opens the reader's mail app: coloured and underlined on hover like the
+   page's other links */
+a.contact-form__detail-value {
+  color: var(--color-primary);
+}
+
+a.contact-form__detail-value:hover {
+  text-decoration: underline;
+}
+
 .contact-form__why-title {
   font-family: var(--font-display);
   font-size: 1.25rem;
@@ -10199,9 +10209,23 @@ h6 {
   font-family: var(--font-body);
 }
 
+/* The address offered when a message couldn't be sent, which opens the reader's mail app with it written out */
+.contact-form__error-link {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .contact-form__submit {
   width: 100%;
   justify-content: center;
+}
+
+/* While a message is being sent the button holds still, rather than lifting on hover */
+.contact-form__submit:disabled {
+  cursor: progress;
+  transform: none;
+  background: var(--color-primary);
+  border-color: var(--color-primary);
 }
 
 /* ================================================================
