@@ -12,10 +12,10 @@ import { turned } from './vessel.mjs';
 let id = 0;
 /**
  * One vessel, its foot's middle at 0, 0. `knots`: [height above the foot, radius] from the rim down; `dress(v)`: what
- * is on it; `behind` and `before`: its handles and spout; `inside`: how dark its mouth is, and `water`, how far below
- * the rim it stands; `light`: how much of it is drawn, for the ones that are going.
+ * is on it; `behind` and `before`: its handles and spout; `water`: how far below the rim it is filled, and `full`, how
+ * dark that is; `light`: how much of it is drawn, for the ones that are going.
  */
-function vessel({ knots, k = 0.15, line = 1.1, tone = 0.12, behind = () => [], before = () => [], dress = () => '', water, light = 1 }) {
+export function vessel({ knots, k = 0.15, line = 1.1, tone = 0.12, behind = () => [], before = () => [], dress = () => '', water, full = 0.03, light = 1 }) {
   const v = turned(knots.map(([h, r]) => [-h, r]), k);
   const thin = line * 0.72;
   const clip = `v${(id += 1)}`;
@@ -41,14 +41,14 @@ function vessel({ knots, k = 0.15, line = 1.1, tone = 0.12, behind = () => [], b
       group(`clip-path='url(#${clip})'`, dress({ v, band, ruled, petals, sprig, put, thin })),
       draw(out, line),
       cell(shapes([mouth]), 0.5, thin), cell(shapes([within]), 0.2, thin),
-      level ? `<clipPath id='${clip}w'><path d='${shapes([within])}'/></clipPath>` + group(`clip-path='url(#${clip}w)'`, fill(shapes([level]), 0.03), draw([0.9, 0.62, 0.34].map((q) => shapes([level.map(([x, y]) => [x * q, v.top + water + (y - v.top - water) * q])])).join(''), thin * 0.8)) : '',
+      level ? `<clipPath id='${clip}w'><path d='${shapes([within])}'/></clipPath>` + group(`clip-path='url(#${clip}w)'`, fill(shapes([level]), full), draw([0.9, 0.62, 0.34].map((q) => shapes([level.map(([x, y]) => [x * q, v.top + water + (y - v.top - water) * q])])).join(''), thin * 0.8)) : '',
       front.map((q) => q.paint).join(''),
     ),
   };
 }
 
 /** A handle or a spout: a line that narrows from w to w1 */
-const arm = (points, w, w1, line, gold = 0.4) => { const d = shapes([ribbon(trace(points, 2), (s) => mix(w, w1, ease(0, 1, s)))]); return { d, paint: cell(d, gold, line) }; };
+export const arm = (points, w, w1, line, gold = 0.4) => { const d = shapes([ribbon(trace(points, 2), (s) => mix(w, w1, ease(0, 1, s)))]); return { d, paint: cell(d, gold, line) }; };
 
 const jar = (z, line) => vessel({
   line, k: 0.16, water: 3.4 * z,

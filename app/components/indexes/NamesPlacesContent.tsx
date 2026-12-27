@@ -193,7 +193,9 @@ export default function NamesPlacesContent() {
   );
 
   return (
-    <div className="index-content">
+    <div className="index-content goldwork-host">
+      {/* "Live in large towns, for that is where Muslims gather" (Letter 69) */}
+      <span className="goldwork goldwork--town" aria-hidden="true" />
       {/* Hero Section */}
       <div className="index-content__hero">
         <div className="index-content__container">

@@ -158,7 +158,9 @@ export default function ReligiousConceptsContent() {
   );
 
   return (
-    <div className="index-content">
+    <div className="index-content goldwork-host">
+      {/* "Justice means balanced behavior" (Saying 216) */}
+      <span className="goldwork goldwork--balance" aria-hidden="true" />
       {/* Hero Section */}
       <div className="index-content__hero">
         <div className="index-content__container">

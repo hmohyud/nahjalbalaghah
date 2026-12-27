@@ -1,5 +1,5 @@
 /** What the buildings share: boxes, pointed arches, columns and merlons. Up is negative, and a building stands on y = 0 */
-import { RAD, arc, between, cell, mix, shapes, straight, times, trace } from './tools.mjs';
+import { RAD, arc, between, cell, f, mix, shapes, straight, times, trace } from './tools.mjs';
 
 export const mirror = (points) => points.map(([x, y]) => [-x, y]);
 export const box = (x0, y0, x1, y1) => straight([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], true);
@@ -52,3 +52,11 @@ export const rock = (l, r, b, t, any, put) => {
   const edge = [[j(l, 0.4), b], [l - 0.12 * (t - b), mix(b, t, 0.45 + 0.2 * any())], [j(l + 0.3 * (t - b), 0.5), t], [j(mix(l, r, 0.55), 1), t + 0.08 * (t - b)], [j(r - 0.35 * (t - b), 0.5), t - 0.06 * (t - b)], [r + 0.1 * (t - b), mix(b, t, 0.4 + 0.2 * any())], [j(r, 0.4), b]];
   return shapes([edge.map(put)], { corner: 12 });
 };
+/** What is painted round 0, 0 as seen from above, laid flat on the ground: `k`, how much of its round is seen. The lines
+ *  keep their breadth */
+export const flatten = (paint, k) =>
+  paint.replace(/ d='([^']+)'/g, (_, d) => {
+    let i = 0;
+    // a space before every number: one that comes to nothing loses the minus that kept it apart from the last
+    return ` d='${d.replace(/ ?-?\d*\.?\d+/g, (n) => ((i += 1) % 2 ? ` ${n.trim()}` : ` ${f(n * k)}`)).replace(/ -/g, '-').replace(/([a-zA-Z]) /g, '$1')}'`;
+  });

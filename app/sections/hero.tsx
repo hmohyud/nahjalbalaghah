@@ -240,6 +240,8 @@ const HeroSection = () => {
 
         {/* Radi's Introduction & Conclusion */}
         <div className="hero-radi-section">
+          {/* "His tree is the best tree, its branches straight and tall, its fruits hanging low" (Oration 159) */}
+          <span className="goldwork goldwork--bough" aria-hidden="true" />
           {/* Decorative top line */}
           <div className="hero-radi-divider" />
 

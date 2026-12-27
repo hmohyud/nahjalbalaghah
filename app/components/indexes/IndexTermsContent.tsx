@@ -157,7 +157,9 @@ export default function IndexTermsContent() {
   );
 
   return (
-    <div className="index-content">
+    <div className="index-content goldwork-host">
+      {/* "A bottomless ocean" (Raḍī, 0.4), and "a Dārī sail hoisted by a boatman" (Oration 163) */}
+      <span className="goldwork goldwork--dhow" aria-hidden="true" />
       {/* Hero Section */}
       <div className="index-content__hero">
         <div className="index-content__container">

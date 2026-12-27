@@ -13,6 +13,8 @@ export default function Page() {
       <section className="about-us-hero goldwork-host">
         {/* "Wealth decreases with spending, whereas knowledge increases when you distribute it" (Saying 133) */}
         <span className="goldwork goldwork--palm" aria-hidden="true" />
+        {/* "As you sow, so shall you reap" (Oration 151) */}
+        <span className="goldwork goldwork--barley" aria-hidden="true" />
         <div className="about-us-hero__container">
           <div className="about-us-hero__header">
             <p className="about-us-hero__subtitle">Our Mission &amp; Team</p>

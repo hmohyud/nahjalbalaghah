@@ -254,7 +254,9 @@ export default function QuranHadithContent() {
   );
 
   return (
-    <div className="index-content">
+    <div className="index-content goldwork-host">
+      {/* "This Qurʾan is a set of written lines enclosed by two covers ... and thus has need of an interpreter" (Oration 123) */}
+      <span className="goldwork goldwork--rahl" aria-hidden="true" />
       {/* Hero Section */}
       <div className="index-content__hero">
         <div className="index-content__container">

@@ -44,6 +44,15 @@ export const chance = (seed) => () => {
 
 /* ------------------------------------------------------------------ lines */
 
+/** A way made of its turning: from p, setting out towards `deg`; `bends`: [how far along, degrees it turns per 100] */
+export function way(p, deg, bends, step = 2) {
+  const turn = through(bends);
+  const long = bends.at(-1)[0];
+  const out = [p];
+  for (let [s, a] = [0, deg]; s < long; s += step) { a += (turn(s) * step) / 100; out.push(go(out.at(-1), a, step)); }
+  return out;
+}
+
 /** The smooth function through some [x, y] (a natural cubic spline) */
 export function through(knots) {
   const n = knots.length - 1;
