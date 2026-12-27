@@ -266,7 +266,10 @@ export default function SearchContent() {
   ];
 
   return (
-    <div className="search-page">
+    <div className="search-page goldwork-host">
+      {/* "God has placed in your hands the keys to his treasury" (Letter 31); "knowledge is treasuries, and its
+          keys are questions" (hadith) */}
+      <span className="goldwork goldwork--keys" aria-hidden="true" />
       <section className="search-page__hero">
         <p className="search-page__eyebrow">Search</p>
         <h1 className="search-page__title">

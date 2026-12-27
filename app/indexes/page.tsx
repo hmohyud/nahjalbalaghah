@@ -90,7 +90,9 @@ export default function IndexesPage() {
       </section>
 
       {/* Index Cards Section */}
-      <section className="indexes-page__cards-section">
+      <section className="indexes-page__cards-section goldwork-host">
+        {/* "the vessels of his knowledge, the harbors for his wisdom, the havens for his scriptures" (Oration 2) */}
+        <span className="goldwork goldwork--shelf" aria-hidden="true" />
         <div className="indexes-page__cards-inner">
           <div className="indexes-page__cards-grid">
             {indexes.map((index, i) => (

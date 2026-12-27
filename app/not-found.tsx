@@ -8,7 +8,9 @@ export const metadata: Metadata = {
 /** Unmatched addresses, and pages that call notFound(), inside the site's own header and footer */
 export default function NotFound() {
   return (
-    <div className="not-found-page">
+    <div className="not-found-page goldwork-host">
+      {/* "He made its stars waymarks through which those lost ... are guided" (Oration 180) */}
+      <span className="goldwork goldwork--stars" aria-hidden="true" />
       <div className="not-found-page__layout">
         <p className="not-found-page__eyebrow">Page not found</p>
         <h1 className="not-found-page__title">This page isn&rsquo;t here</h1>

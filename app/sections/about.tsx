@@ -1,8 +1,6 @@
 'use client'
 import React, { useState, useEffect, useRef } from 'react'
-import { Quote } from 'lucide-react'
 import { orationsApi, lettersApi, sayingsApi } from '@/api'
-import { OrnamentDivider } from '@/app/components/ornaments'
 
 const AboutSection = () => {
   const [isVisible, setIsVisible] = useState(false)
@@ -48,7 +46,8 @@ const AboutSection = () => {
 
   return (
     <section ref={sectionRef} className="section-parchment about-section">
-      <OrnamentDivider className="about-divider" />
+      {/* The gate: "I am the city of knowledge and Ali is its gate" (hadith) */}
+      <span className="goldwork goldwork--gate" aria-hidden="true" />
 
       <div className="section-container section-container--relative">
         <div className="about-content-grid">
@@ -91,48 +90,29 @@ const AboutSection = () => {
             </div>
           </div>
 
-          {/* Right Column - Quote Card with corner framing */}
-          <div
-            className={`fade-in-up--slow fade-delay-400 ${isVisible ? 'fade-in-right--visible' : 'fade-in-right--hidden'}`}
+          {/* Right Column - A saying, beside the gate */}
+          <figure
+            className={`about-quote fade-in-up--slow fade-delay-400 ${isVisible ? 'fade-in-right--visible' : 'fade-in-right--hidden'}`}
           >
-            {/* Outer wrapper for corner brackets */}
-            <div className="relative-wrapper">
-              {/* Corner brackets - positioned outside the card */}
-              <div className="about-quote-bracket about-quote-bracket--top-left" />
-              <div className="about-quote-bracket about-quote-bracket--bottom-right" />
+            <blockquote>
+              <p className="about-quote-arabic-text" lang="ar" dir="rtl">
+                قِيمَةُ كُلِّ امْرِئٍ مَا يُحْسِنُهُ
+              </p>
+              <p className="about-quote-text">
+                "The worth of a man lies in what he does well."
+              </p>
+            </blockquote>
 
-              {/* The card itself */}
-              <div className="about-quote-card">
-                {/* Quote Icon */}
-                <Quote className="about-quote-icon" strokeWidth={1} />
-
-                {/* Quote Text */}
-                <blockquote className="about-quote-text">
-                  "The worth of a man lies in what he does well."
-                </blockquote>
-
-                {/* Attribution */}
-                <div className="about-quote-attribution">
-                  <div className="about-quote-attribution__line" />
-                  <div>
-                    <p className="about-attribution-name">
-                      Imam Ali ibn Abi Talib
-                    </p>
-                    <p className="about-attribution-source">
-                      Nahj al-Balaghah, Saying 81
-                    </p>
-                  </div>
-                </div>
-
-                {/* Arabic text */}
-                <div className="about-quote-arabic">
-                  <p className="about-quote-arabic-text">
-                    قِيمَةُ كُلِّ امْرِئٍ مَا يُحْسِنُهُ
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
+            {/* Attribution */}
+            <figcaption className="about-quote-attribution">
+              <p className="about-attribution-name">
+                Imam Ali ibn Abi Talib
+              </p>
+              <p className="about-attribution-source">
+                Nahj al-Balaghah, Saying 81
+              </p>
+            </figcaption>
+          </figure>
         </div>
       </div>
     </section>

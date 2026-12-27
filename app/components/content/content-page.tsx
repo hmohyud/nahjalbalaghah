@@ -30,12 +30,18 @@ interface ContentPageProps {
   config: ContentPageConfig;
 }
 
+// What is drawn beside each title, from what the Imam says of it (Nahj al-Balaghah, Sayings 351, 287 and 133):
+// the pulpit he "rarely ascended ... without opening with these lines"; "your letter your most effective
+// spokesman"; "these hearts are like vessels, and the best are those that best receive and store"
+const DRAWINGS = { orations: 'minbar', letters: 'letter', sayings: 'vessels' };
+
 // The page's title and the chapter heading it opens with, which need nothing from the CMS, so the
 // page has them while it loads too
 function ContentPageIntro({ config }: ContentPageProps) {
   return (
     <>
       <div className="content-page__header">
+        <span className={`goldwork goldwork--heading goldwork--${DRAWINGS[config.contentType]}`} aria-hidden="true" />
         <h1 className="content-page__title">{config.title}</h1>
         <p className="content-page__subtitle">
           {config.subtitle}

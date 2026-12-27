@@ -600,7 +600,7 @@ h6 {
   font-size: 0.75rem;
   letter-spacing: 0.25em;
   text-transform: uppercase;
-  color: var(--color-accent);
+  color: var(--color-label);
   font-weight: 500;
 }
 
@@ -1031,73 +1031,103 @@ h6 {
   text-decoration-thickness: 2px;
 }
 
-/* ── About Section ── */
-.about-quote-card {
-  position: relative;
-  background: #ffffff;
-  padding: 2.5rem;
-  border: 1px solid var(--color-stone);
+/* ── About Section ──
+   The gate stands at the section's right edge, and its road runs along the foot (GOLDWORK): the text
+   keeps to the left of the one and above the other. --about-gate is the room the gate takes. */
+.about-section {
+  container: about / inline-size;
+  isolation: isolate;
+  padding: 0;
 }
 
-@media (min-width: 1024px) {
-  .about-quote-card {
-    padding: 3rem;
-  }
+/* A touch darker than other labels, to keep 4.5:1 where they cross the backdrop's lines */
+.about-section .section-label,
+.about-section .section-label-ar {
+  color: color-mix(in srgb, var(--color-label) 85%, var(--color-ink));
 }
 
-.about-quote-bracket {
-  position: absolute;
-  width: 4rem;
-  height: 4rem;
+.about-content-grid {
+  --about-gate: min(50cqi, 12.125rem);
+  display: grid;
+  gap: 2rem;
+  padding-block: 3rem 4.25rem;
 }
 
-.about-quote-bracket--top-left {
-  top: -0.75rem;
-  left: -0.75rem;
-  border-left: 2px solid var(--color-accent);
-  border-top: 2px solid var(--color-accent);
+/* No single word left over on a last line */
+.about-section .about-body-text p {
+  text-wrap: pretty;
 }
 
-.about-quote-bracket--bottom-right {
-  bottom: -0.75rem;
-  right: -0.75rem;
-  border-right: 2px solid var(--color-accent);
-  border-bottom: 2px solid var(--color-accent);
+.about-quote {
+  margin: 0;
+}
+
+/* On a narrow phone the Arabic runs above the gate, and the English beside it */
+.about-quote-arabic-text {
+  font-family: 'UthmanTaha', sans-serif;
+  font-size: 1.75rem;
+  color: var(--color-primary);
+  line-height: 1.8;
 }
 
 .about-quote-text {
+  max-width: calc(100% - var(--about-gate));
+  margin-top: 0.75rem;
   font-family: var(--font-display);
-  font-size: clamp(1.5rem, 3vw, 1.875rem);
+  font-size: clamp(1.25rem, 6.1cqi, 1.625rem);
   color: var(--color-ink);
-  line-height: 1.4;
+  line-height: 1.35;
   font-style: italic;
-  margin-bottom: 2rem;
+  text-wrap: balance;
 }
 
 .about-quote-attribution {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
+  max-width: calc(100% - var(--about-gate));
+  margin-top: 1.25rem;
 }
 
-.about-quote-attribution__line {
-  width: 2.5rem;
-  height: 1px;
-  background-color: var(--color-accent);
+/* On a wider one the English is shorter than the gate is high, so the Arabic comes beside it too */
+@container about (min-width: 27.5rem) {
+  .about-quote-arabic-text {
+    font-size: min(1.75rem, (100cqi - 15.25rem) / 7.7);
+    text-align: left;
+  }
 }
 
-.about-quote-arabic {
-  margin-top: 2.5rem;
-  padding-top: 2rem;
-  border-top: 1px solid var(--color-stone);
+@container about (min-width: 44rem) {
+  .about-content-grid {
+    --about-gate: 19.875rem;
+    max-width: calc(36rem + var(--about-gate));
+    padding-block: 3.5rem 6rem;
+    padding-right: var(--about-gate);
+  }
+
+  .about-quote :is(.about-quote-text, .about-quote-attribution) {
+    max-width: none;
+  }
+
+  .about-quote-text {
+    font-size: clamp(1.5rem, 3cqi, 1.875rem);
+  }
 }
 
-.about-quote-arabic-text {
-  font-family: 'UthmanTaha', sans-serif;
-  font-size: 1.5rem;
-  color: var(--color-primary);
-  text-align: right;
-  line-height: 2;
+/* The text, the saying before the wall, and the gate */
+@container about (min-width: 70rem) {
+  .about-content-grid {
+    grid-template-columns: minmax(0, 29rem) minmax(0, 17.5rem);
+    align-items: center;
+    max-width: none;
+    column-gap: 3rem;
+    padding-right: 0;
+  }
+}
+
+@container about (min-width: 80rem) {
+  .about-content-grid {
+    grid-template-columns: minmax(0, clamp(31rem, 3rem + 35cqi, 33rem)) minmax(0, 19rem);
+    column-gap: clamp(3rem, 45cqi - 35.1rem, 7rem);
+    padding-block: 4rem 6.5rem;
+  }
 }
 
 /* ── Main Cards Section ── */
@@ -1990,12 +2020,16 @@ h6 {
 }
 
 .content-page__header {
-  margin-bottom: 1.5rem;
+  --content-page-gap: 1.5rem;
+  position: relative;
+  isolation: isolate;
+  container: content-head / inline-size;
+  margin-bottom: var(--content-page-gap);
 }
 
 @media (min-width: 1024px) {
   .content-page__header {
-    margin-bottom: 2.5rem;
+    --content-page-gap: 2.5rem;
   }
 }
 
@@ -2012,10 +2046,11 @@ h6 {
   }
 }
 
+/* A little darker than other notes: a drawing (GOLDWORK) goes on behind it */
 .content-page__subtitle {
   font-family: var(--font-body);
   font-size: 0.875rem;
-  color: var(--color-text-muted);
+  color: color-mix(in srgb, var(--color-text-muted) 72%, var(--color-ink));
   max-width: 42rem;
 }
 
@@ -2809,19 +2844,6 @@ h6 {
 }
 
 /* ── About Section Additional ── */
-.about-content-grid {
-  display: grid;
-  gap: 4rem;
-}
-
-@media (min-width: 1024px) {
-  .about-content-grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 6rem;
-    align-items: center;
-  }
-}
-
 .about-body-text {
   display: flex;
   flex-direction: column;
@@ -2849,14 +2871,7 @@ h6 {
 
 .about-attribution-source {
   font-size: 0.875rem;
-  color: var(--color-warm-gray);
-}
-
-.about-quote-icon {
-  width: 2.5rem;
-  height: 2.5rem;
-  color: rgba(184, 149, 107, 0.3);
-  margin-bottom: 1.5rem;
+  color: var(--color-text-muted);
 }
 
 /* ── Main Cards Additional ── */
@@ -12594,6 +12609,8 @@ h6 {
   max-width: 32rem;
   margin-left: auto;
   margin-right: auto;
+  /* Even lines, clear of the beacon at the edge of a phone (GOLDWORK) */
+  text-wrap: balance;
 }
 
 .static-page__nav-links {
@@ -18865,12 +18882,15 @@ ul.about-prose__body {
 
 /* Head: the title, with the ways into the viewer beside it, so the collection starts high on the page */
 .ms-hub-head {
-  padding: calc(5rem + 2px + 2rem) 0 1.5rem;
+  --ms-hub-top: calc(5rem + 2px + 2rem);
+  position: relative;
+  isolation: isolate;
+  padding: var(--ms-hub-top) 0 1.5rem;
 }
 
 @media (min-width: 1024px) {
   .ms-hub-head {
-    padding-top: calc(6rem + 2px + 2.5rem);
+    --ms-hub-top: calc(6rem + 2px + 2.5rem);
     padding-bottom: 2rem;
   }
 }
@@ -18894,12 +18914,22 @@ ul.about-prose__body {
   }
 }
 
+/* The narrower paddings of a small window leave the book (GOLDWORK) too little room above the collection */
+@media (max-width: 1023.98px) {
+  @container ms-hub-head (min-width: 62.5rem) {
+    .ms-hub-head__layout {
+      padding-bottom: 1rem;
+    }
+  }
+}
+
 .ms-hub-head__eyebrow {
   margin-bottom: 0.75rem;
   font-size: 0.75rem;
   letter-spacing: 0.3em;
   text-transform: uppercase;
-  color: var(--color-label);
+  /* A touch darker than other labels, to keep 4.5:1 where it crosses the backdrop's lines */
+  color: color-mix(in srgb, var(--color-label) 85%, var(--color-ink));
 }
 
 .ms-hub-head__title {
@@ -18910,6 +18940,20 @@ ul.about-prose__body {
   color: var(--color-ink);
 }
 
+/* The title stands in the opening of the book (GOLDWORK): on a phone always in two lines, with the book
+   beside them, and in the narrowest two columns still in one, a little smaller if it must be */
+@container ms-hub-head (max-width: 39.99rem) {
+  .ms-hub-head__title {
+    max-width: 8em;
+  }
+}
+
+@container ms-hub-head (min-width: 62.5rem) {
+  .ms-hub-head__title {
+    font-size: min(clamp(2.125rem, 4.5vw, 3.25rem), (100cqi - 34.625rem) / 10.7);
+  }
+}
+
 .ms-hub-head__lead {
   max-width: 34rem;
   margin-top: 1rem;
@@ -18917,6 +18961,13 @@ ul.about-prose__body {
   line-height: 1.7;
   color: var(--color-charcoal);
   text-wrap: balance;
+}
+
+/* Three lines in any reader's font, clear of the book's pages and of the pen */
+@container ms-hub-head (min-width: 40rem) {
+  .ms-hub-head__lead {
+    max-width: 26rem;
+  }
 }
 
 /* Ways to study: a compact row each. Measured in rem at the reader's text size: below 20rem (a
@@ -20717,15 +20768,7 @@ html[data-contrast="high"] .saying-day {
   to { transform: rotate(360deg); }
 }
 
-/* About: a border band across the top and an Arabic label */
-.about-divider {
-  position: absolute;
-  top: 1.75rem;
-  left: 0;
-  right: 0;
-  --ornament-bg: var(--color-parchment);
-}
-
+/* About: an Arabic label */
 .section-label-ar {
   margin-left: 0.875rem;
   font-family: 'UthmanTaha', serif;
@@ -22807,23 +22850,6 @@ html[data-contrast="high"] {
   --flourish-ground: var(--color-cream);
 }
 
-/* A saying for today: the pages take the room beside the text column (50rem) and reach only a little
-   way into it, so on wide screens each shows whole and the text lies over no more than a page's
-   faded edge. Their clearings take the band's lattice out from under them. */
-.saying-day > .flourish {
-  --flourish-width: clamp(260px, 34vw, 560px);
-  --flourish-reach: 2.5rem;
-  --flourish-offset: min(0px, max(0px, (100% - 50rem) / 2) + var(--flourish-reach) - var(--flourish-width));
-  --flourish-ground: var(--color-primary-dark);
-}
-
-/* Phones have no room beside the text, so a little more of each page's faded edge */
-@media (max-width: 639px) {
-  .saying-day > .flourish {
-    --flourish-reach: 4.5rem;
-  }
-}
-
 .flourish__page,
 .flourish__clearing {
   position: absolute;
@@ -22963,6 +22989,655 @@ html[data-contrast="high"] .flourish {
   /* The fixed header would print over the top of every page; on paper it heads the first only */
   .header {
     position: absolute;
+  }
+}
+
+/* ================================================================
+   GOLDWORK (goldwork)
+   Line drawings in gold, each made for one place and used nowhere else (scripts/goldwork.mjs draws
+   them into /public/goldwork, for a wide window, a tablet and a phone). Each shows what the words
+   beside it speak of, from the hadith or the Nahj itself:
+   - A saying for today: a mosque lamp, for "light your lamp from the flame of one who gives counsel
+     and heeds it" (Oration 102). It hangs beside the words, and its light goes out towards them.
+   - About the text: an open gate and its way, for "I am the city of knowledge and Ali is its gate"
+     (hadith), "homes should be entered only through doors" (Oration 152), and nahj, an open way.
+   - The manuscript tradition: a codex whose leaves are turning, its reed pen and inkpot, for "thicken
+     the ink in your inkpot, lengthen the nib of your reed pen, keep spaces between the lines"
+     (Saying 301, to his scribe). The title stands in the opening of the book.
+   - Orations: a minbar, for the pulpit he "rarely ascended ... without opening with these lines"
+     (Saying 351). Letters: a sealed letter, for "your letter your most effective spokesman" (Saying
+     287). Sayings: vessels, for "these hearts are like vessels, and the best are those that best
+     receive and store" (Saying 133). They stand on the box the chapter's heading is in.
+   - The timeline: an astrolabe and the tracks of the sun and the moon, for "by their measure, he showed
+     the reckoning and calculation of years" (Oration 88).
+   - "Begin your journey": a beacon by the road, for "when banners are raised, waymarks are clear, and
+     beacons are lit" (Oration 84). About us: a date palm with its offshoots, for "knowledge increases
+     when you distribute it" (Saying 133). The indexes: a library's shelves, for "the havens for his
+     scriptures" (Oration 2). Search: keys, for "God has placed in your hands the keys to his treasury"
+     by letting you ask (Letter 31), and "knowledge is treasuries, and its keys are questions" (hadith).
+   - Page not found: the stars that show the north, for "he made its stars waymarks" (Oration 180). My
+     notes: a locked casket, for "a wise man's heart is a vault for his secrets" (Saying 2). Raḍī's
+     introduction: a spring, for "the fountainhead of elocution and its wellspring". His conclusion: the
+     book, closed.
+   A drawing takes no room of its own. It lies behind the content, heavy at the section's edge and
+   faint where words stand on it. Its file holds only transparency, a mask over a gold made of the
+   theme's colours, so the display settings reach it; a second file, its silhouette, lays the
+   section's ground under it, so that what is behind the drawing does not show through. The section is
+   its stacking context, as with the flourishes.
+   ================================================================ */
+.goldwork {
+  --goldwork-ground: var(--color-parchment);
+  --goldwork-gold: linear-gradient(
+    250deg,
+    var(--color-accent-dark) 10%,
+    color-mix(in srgb, var(--color-accent) 65%, var(--color-accent-dark)) 34%,
+    var(--color-accent-dark) 58%,
+    var(--color-accent)
+  );
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.goldwork::before,
+.goldwork::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  /* The empty layer last: a drawing that doesn't load then leaves nothing, not a sheet of gold */
+  -webkit-mask: var(--goldwork-mask) var(--goldwork-fit, center / 100% 100%) no-repeat, linear-gradient(transparent 0 0);
+  mask: var(--goldwork-mask) var(--goldwork-fit, center / 100% 100%) no-repeat, linear-gradient(transparent 0 0);
+}
+
+.goldwork::before {
+  --goldwork-mask: var(--goldwork-silhouette, linear-gradient(transparent 0 0));
+  background: var(--goldwork-ground, none);
+}
+
+.goldwork::after {
+  --goldwork-mask: var(--goldwork-lines);
+  background: var(--goldwork-gold);
+}
+
+/* A saying for today. The gold is brightest at the flame */
+.saying-day {
+  container: saying-day / inline-size;
+}
+
+.goldwork--lamp {
+  --goldwork-lines: url("/goldwork/lamp-small.svg");
+  --goldwork-silhouette: url("/goldwork/lamp-small-ground.svg");
+  --goldwork-ground: var(--color-primary-dark);
+  --goldwork-flame: 14% 38%;
+  --goldwork-gold: radial-gradient(
+    circle at var(--goldwork-flame),
+    color-mix(in srgb, var(--color-accent-light) 30%, #ffe7a6),
+    color-mix(in srgb, var(--color-accent-light) 52%, #f5cf7d) 24%,
+    color-mix(in srgb, var(--color-accent) 70%, #f5cf7d)
+  );
+  top: max(-60px, -3.75rem);
+  left: 0;
+  width: min(390px, 24.375rem, 122cqi);
+  aspect-ratio: 390 / 240;
+}
+
+/* On a phone the lamp hangs where the heading's stars and rules would be */
+@container saying-day (max-width: 39.99rem) {
+  html:not([data-contrast="high"]) :is(.saying-day__rule, .saying-day__star) {
+    display: none;
+  }
+
+  html:not([data-contrast="high"]) .saying-day__title {
+    max-width: 7.5rem;
+  }
+}
+
+@container saying-day (min-width: 40rem) {
+  .goldwork--lamp {
+    --goldwork-lines: url("/goldwork/lamp-middle.svg");
+    --goldwork-silhouette: url("/goldwork/lamp-middle-ground.svg");
+    --goldwork-flame: 22% 38%;
+    top: max(-68px, -4.25rem);
+    width: min(460px, 28.75rem);
+    aspect-ratio: 460 / 260;
+  }
+}
+
+/* On a wide window it hangs whole in the margin beside the text column (50rem), nearer the window's edge
+   than the words */
+@container saying-day (min-width: 76rem) {
+  .goldwork--lamp {
+    --goldwork-lines: url("/goldwork/lamp-wide.svg");
+    --goldwork-silhouette: url("/goldwork/lamp-wide-ground.svg");
+    --goldwork-flame: 30.7% 45.4%;
+    top: 50%;
+    left: calc((100% - 50rem) * 0.19);
+    width: min(55.5cqi, 57rem);
+    aspect-ratio: 800 / 1686;
+    /* the middle of the lamp to that point */
+    translate: -30.7% -50%;
+  }
+}
+
+/* About the text: the gate at the right edge and the road along the foot. A little of the drawing
+   lies past the edge, and in a very wide window the gate stands further in, its wall going on. It is
+   measured in rem, so that it grows with the words beside it */
+.goldwork--gate {
+  --goldwork-lines: url("/goldwork/gate-small.svg");
+  --goldwork-silhouette: url("/goldwork/gate-small-ground.svg");
+  --goldwork-ground: var(--color-parchment);
+  --goldwork-gold: linear-gradient(
+    112deg,
+    var(--color-accent) 36%,
+    var(--color-accent-dark) 50%,
+    color-mix(in srgb, var(--color-accent) 70%, var(--color-accent-dark)) 58%,
+    var(--color-accent-dark) 68%
+  );
+  right: max(0px, (100% - 120rem) / 2);
+  bottom: 0;
+  width: min(200cqi, 49rem);
+  aspect-ratio: 720 / 267.4;
+  translate: 45% 0;
+}
+
+@container about (min-width: 44rem) {
+  .goldwork--gate {
+    --goldwork-lines: url("/goldwork/gate-middle.svg");
+    --goldwork-silhouette: url("/goldwork/gate-middle-ground.svg");
+    width: 66.25rem;
+    aspect-ratio: 1060 / 410.9;
+    translate: 24.53% 0;
+  }
+}
+
+@container about (min-width: 80rem) {
+  .goldwork--gate {
+    --goldwork-lines: url("/goldwork/gate-wide.svg");
+    --goldwork-silhouette: url("/goldwork/gate-wide-ground.svg");
+    width: 96.875rem;
+    aspect-ratio: 1550 / 476;
+    translate: 28.06% 0;
+  }
+}
+
+/* The manuscripts: the book at the window's edge. It is measured in rem and laid by the text, which stands
+   in its opening, so that both grow together; what doesn't fit goes past the edge. Its top lies under the
+   header. */
+.goldwork--leaves {
+  --goldwork-lines: url("/goldwork/leaves-small.svg");
+  --goldwork-silhouette: url("/goldwork/leaves-small-ground.svg");
+  --goldwork-ground: var(--color-parchment);
+  --goldwork-gold: linear-gradient(
+    250deg,
+    var(--color-accent-dark) 4%,
+    var(--color-accent) 24%,
+    var(--color-accent-dark) 46%,
+    color-mix(in srgb, var(--color-accent) 60%, var(--color-accent-dark)) 70%,
+    var(--color-accent-dark)
+  );
+  --goldwork-fit: left top / 15.25rem 12.75rem;
+  top: calc(var(--ms-hub-top) - 4.5rem);
+  right: 0;
+  left: max(9.125rem, 100% - 15.25rem);
+  height: 12.75rem;
+}
+
+/* With the largest text on a small phone the title needs three lines, and leaves no room */
+@container ms-hub-head (max-width: 17.49rem) {
+  .goldwork--leaves {
+    display: none;
+  }
+}
+
+@container ms-hub-head (min-width: 40rem) {
+  .goldwork--leaves {
+    --goldwork-lines: url("/goldwork/leaves-middle.svg");
+    --goldwork-silhouette: url("/goldwork/leaves-middle-ground.svg");
+    --goldwork-fit: left top / 26.25rem 17.25rem;
+    left: max(26rem, 100% - 26.25rem);
+    height: 17.25rem;
+  }
+}
+
+@container ms-hub-head (min-width: 62.5rem) {
+  .goldwork--leaves {
+    --goldwork-lines: url("/goldwork/leaves-wide.svg");
+    --goldwork-silhouette: url("/goldwork/leaves-wide-ground.svg");
+    --goldwork-gold: linear-gradient(
+      100deg,
+      var(--color-accent-dark) 41%,
+      var(--color-accent) 47%,
+      var(--color-accent-dark) 54%,
+      color-mix(in srgb, var(--color-accent) 60%, var(--color-accent-dark)) 66%,
+      var(--color-accent-dark) 80%
+    );
+    --goldwork-fit: left top / 95.625rem 30.375rem;
+    top: calc(var(--ms-hub-top) - 5rem);
+    left: calc(max(0px, (100% - 72rem) / 2) - 50.25rem);
+    width: 95.625rem;
+    height: 30.375rem;
+  }
+}
+
+/* Where the ways leave no room for the inkpot, it stays away, not half behind a card */
+@container ms-hub-head (min-width: 62.5rem) and (max-width: 70.5rem) {
+  .goldwork--leaves {
+    clip-path: polygon(0 0, 100% 0, 100% 66%, 85% 66%, 85% 100%, 0 100%);
+  }
+}
+
+/* The headings of the orations, letters and sayings: in the room beside the title, from the window's edge
+   inwards, on the line where the box with the chapter's heading begins. Measured in rem, like the words.
+   On narrow windows it goes further out, so that it keeps its place beside them */
+.content-wrapper {
+  overflow-x: clip;
+}
+
+.goldwork--heading {
+  --goldwork-lines: var(--goldwork-small);
+  --goldwork-silhouette: var(--goldwork-small-ground);
+  --goldwork-fit: right bottom / 15.625rem auto;
+  top: -6.5rem;
+  right: calc(50% - 50vw - clamp(0rem, 22.375rem - 100cqi, 2.25rem));
+  bottom: calc(-0.125rem - var(--content-page-gap));
+  width: 15.625rem;
+  /* Faint from the end of the title down, however many lines the words under it take */
+  -webkit-mask: linear-gradient(#000 7.6rem, rgb(0 0 0 / 0.24) 8.85rem);
+  mask: linear-gradient(#000 7.6rem, rgb(0 0 0 / 0.24) 8.85rem);
+}
+
+@container content-head (min-width: 44rem) {
+  .goldwork--heading {
+    --goldwork-lines: var(--goldwork-middle);
+    --goldwork-silhouette: var(--goldwork-middle-ground);
+    --goldwork-fit: center / 100% 100%;
+    top: auto;
+    right: calc(50% - 50vw - max(0rem, 48.25rem - 100cqi));
+    width: 28.75rem;
+    aspect-ratio: 460 / 232;
+    -webkit-mask: none;
+    mask: none;
+  }
+}
+
+@container content-head (min-width: 68rem) {
+  .goldwork--heading {
+    --goldwork-lines: var(--goldwork-wide);
+    --goldwork-silhouette: var(--goldwork-wide-ground);
+    right: calc(50% - 50vw);
+    width: 40rem;
+    aspect-ratio: 640 / 302;
+  }
+}
+
+.goldwork--minbar {
+  --goldwork-small: url("/goldwork/minbar-small.svg");
+  --goldwork-small-ground: url("/goldwork/minbar-small-ground.svg");
+  --goldwork-middle: url("/goldwork/minbar-middle.svg");
+  --goldwork-middle-ground: url("/goldwork/minbar-middle-ground.svg");
+  --goldwork-wide: url("/goldwork/minbar-wide.svg");
+  --goldwork-wide-ground: url("/goldwork/minbar-wide-ground.svg");
+}
+
+.goldwork--letter {
+  --goldwork-small: url("/goldwork/letter-small.svg");
+  --goldwork-small-ground: url("/goldwork/letter-small-ground.svg");
+  --goldwork-middle: url("/goldwork/letter-middle.svg");
+  --goldwork-middle-ground: url("/goldwork/letter-middle-ground.svg");
+  --goldwork-wide: url("/goldwork/letter-wide.svg");
+  --goldwork-wide-ground: url("/goldwork/letter-wide-ground.svg");
+}
+
+.goldwork--vessels {
+  --goldwork-small: url("/goldwork/vessels-small.svg");
+  --goldwork-small-ground: url("/goldwork/vessels-small-ground.svg");
+  --goldwork-middle: url("/goldwork/vessels-middle.svg");
+  --goldwork-middle-ground: url("/goldwork/vessels-middle-ground.svg");
+  --goldwork-wide: url("/goldwork/vessels-wide.svg");
+  --goldwork-wide-ground: url("/goldwork/vessels-wide-ground.svg");
+}
+
+/* What the drawings from here on lie in: a layer of its own, whose width decides which of the three is shown.
+   Those that stand at the foot of a section or at the window's edge reach a hair past it */
+.goldwork-host {
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+  container: goldwork / inline-size;
+}
+
+/* The timeline: at the foot of the page, in the room the timeline leaves, and going on behind it. However
+   short the window, it ends below the heading */
+.goldwork--astrolabe {
+  --goldwork-lines: url("/goldwork/astrolabe-small.svg");
+  --goldwork-silhouette: url("/goldwork/astrolabe-small-ground.svg");
+  --goldwork-fit: right bottom / 24.375rem auto;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 24.375rem;
+  -webkit-mask: linear-gradient(transparent 17rem, #000 20.5rem);
+  mask: linear-gradient(transparent 17rem, #000 20.5rem);
+}
+
+@container goldwork (min-width: 44rem) {
+  .goldwork--astrolabe {
+    --goldwork-lines: url("/goldwork/astrolabe-middle.svg");
+    --goldwork-silhouette: url("/goldwork/astrolabe-middle-ground.svg");
+    --goldwork-fit: right bottom / 51.25rem auto;
+    width: 51.25rem;
+  }
+}
+
+@container goldwork (min-width: 64rem) {
+  .goldwork--astrolabe {
+    --goldwork-lines: url("/goldwork/astrolabe-wide.svg");
+    --goldwork-silhouette: url("/goldwork/astrolabe-wide-ground.svg");
+    --goldwork-fit: right bottom / 56.25rem auto;
+    width: 56.25rem;
+  }
+}
+
+/* "Begin your journey": on the section's foot, the road going on under the words */
+.goldwork--beacon {
+  --goldwork-lines: url("/goldwork/beacon-small.svg");
+  --goldwork-silhouette: url("/goldwork/beacon-small-ground.svg");
+  right: 0;
+  bottom: -0.125rem;
+  width: 24.375rem;
+  aspect-ratio: 390 / 372;
+}
+
+/* With large letters on a phone the words reach as far as the tower: then only its foot is left */
+@container goldwork (max-width: 18.75rem) {
+  .goldwork--beacon {
+    -webkit-mask: linear-gradient(to top, #000 4.5rem, transparent 8.5rem);
+    mask: linear-gradient(to top, #000 4.5rem, transparent 8.5rem);
+  }
+}
+
+@container goldwork (min-width: 44rem) {
+  .goldwork--beacon {
+    --goldwork-lines: url("/goldwork/beacon-middle.svg");
+    --goldwork-silhouette: url("/goldwork/beacon-middle-ground.svg");
+    width: 45rem;
+    aspect-ratio: 720 / 378;
+  }
+}
+
+@container goldwork (min-width: 64rem) {
+  .goldwork--beacon {
+    --goldwork-lines: url("/goldwork/beacon-wide.svg");
+    --goldwork-silhouette: url("/goldwork/beacon-wide-ground.svg");
+    width: 62.5rem;
+    aspect-ratio: 1000 / 452;
+  }
+}
+
+/* About us: from the site's header down, its trunk in the margin beside the page or behind it */
+.goldwork--palm {
+  --goldwork-lines: url("/goldwork/palm-small.svg");
+  --goldwork-silhouette: url("/goldwork/palm-small-ground.svg");
+  top: 5.125rem;
+  /* Further out where the title, which is centred, comes near it; so at the widths below too */
+  right: min(0rem, 50cqi - 12.1875rem);
+  width: 12.5rem;
+  aspect-ratio: 200 / 270;
+}
+
+@container goldwork (min-width: 44rem) {
+  .goldwork--palm {
+    --goldwork-lines: url("/goldwork/palm-middle.svg");
+    --goldwork-silhouette: url("/goldwork/palm-middle-ground.svg");
+    right: clamp(-4rem, 50cqi - 26rem, 0rem);
+    width: 18.75rem;
+    aspect-ratio: 300 / 300;
+  }
+}
+
+/* The title is larger from here on */
+@media (min-width: 1024px) {
+  .goldwork--palm {
+    right: clamp(-4rem, 50cqi - 34.5rem, 0rem);
+  }
+}
+
+@container goldwork (min-width: 80rem) {
+  .goldwork--palm {
+    --goldwork-lines: url("/goldwork/palm-wide.svg");
+    --goldwork-silhouette: url("/goldwork/palm-wide-ground.svg");
+    right: 0;
+    width: 28.75rem;
+    aspect-ratio: 460 / 960;
+  }
+}
+
+/* The indexes: in the place that is empty beside the last card. On a phone it stands behind the cards, seen between
+   the last one and the box that follows, and is gone by the window's left edge however narrow that is */
+.goldwork--shelf {
+  --goldwork-lines: url("/goldwork/shelf-small.svg");
+  --goldwork-silhouette: url("/goldwork/shelf-small-ground.svg");
+  right: 0;
+  bottom: -8.125rem;
+  width: 24.375rem;
+  aspect-ratio: 390 / 302;
+  mask: linear-gradient(to left, #000 calc(100cqi - 6rem), transparent 100cqi);
+}
+
+@container goldwork (min-width: 48rem) {
+  .goldwork--shelf {
+    --goldwork-lines: url("/goldwork/shelf-middle.svg");
+    --goldwork-silhouette: url("/goldwork/shelf-middle-ground.svg");
+    bottom: 2.875rem;
+    width: 25rem;
+    aspect-ratio: 400 / 312;
+    mask: none;
+  }
+}
+
+@container goldwork (min-width: 80rem) {
+  .goldwork--shelf {
+    --goldwork-lines: url("/goldwork/shelf-wide.svg");
+    --goldwork-silhouette: url("/goldwork/shelf-wide-ground.svg");
+    bottom: 4.875rem;
+    width: 47.5rem;
+    aspect-ratio: 760 / 602;
+  }
+}
+
+/* Search: hanging beside the title. On smaller windows a title with the words searched for lies over it */
+.goldwork--keys {
+  --goldwork-lines: url("/goldwork/keys-small.svg");
+  --goldwork-silhouette: url("/goldwork/keys-small-ground.svg");
+  --goldwork-ground: var(--color-cream);
+  top: 5.125rem;
+  right: 0;
+  width: 8.125rem;
+  aspect-ratio: 130 / 172;
+}
+
+@container goldwork (min-width: 44rem) {
+  .goldwork--keys {
+    --goldwork-lines: url("/goldwork/keys-middle.svg");
+    --goldwork-silhouette: url("/goldwork/keys-middle-ground.svg");
+    width: 18.75rem;
+    aspect-ratio: 300 / 172;
+  }
+}
+
+@container goldwork (min-width: 75rem) {
+  .goldwork--keys {
+    --goldwork-lines: url("/goldwork/keys-wide.svg");
+    --goldwork-silhouette: url("/goldwork/keys-wide-ground.svg");
+    width: 26.45rem;
+    aspect-ratio: 460 / 480;
+  }
+}
+
+@container goldwork (max-width: 74.99rem) {
+  .search-page:has(.search-page__query) .goldwork--keys {
+    opacity: 0.3;
+  }
+}
+
+@media (min-width: 1024px) {
+  .goldwork--palm,
+  .goldwork--keys {
+    top: 6.125rem;
+  }
+}
+
+/* Page not found: the stars over the way back, and the sands at the page's foot. On a phone the words
+   between them take more lines or fewer, so there the Pole Star keeps to the top and the rest to the foot */
+.goldwork--stars {
+  --goldwork-lines: url("/goldwork/stars-small.svg");
+  --goldwork-silhouette: url("/goldwork/stars-foot-ground.svg");
+  --goldwork-fit: right bottom / 24.375rem auto;
+  top: 5.125rem;
+  right: 0;
+  bottom: -0.125rem;
+  width: 24.375rem;
+}
+
+/* With large letters the Pole Star goes further out, clear of the first line */
+.goldwork--stars::after {
+  --goldwork-fit: right min(0rem, 100cqi - 19.5rem) top 0 / 24.375rem auto no-repeat, url("/goldwork/stars-foot.svg") right bottom / 24.375rem auto;
+}
+
+@container goldwork (min-width: 44rem) {
+  .goldwork--stars {
+    --goldwork-lines: url("/goldwork/stars-middle.svg");
+    --goldwork-silhouette: url("/goldwork/stars-middle-ground.svg");
+    --goldwork-fit: center / 100% 100%;
+    top: auto;
+    width: 51.25rem;
+    aspect-ratio: 820 / 402;
+  }
+
+  .goldwork--stars::after {
+    --goldwork-fit: center / 100% 100%;
+  }
+}
+
+@container goldwork (min-width: 84rem) {
+  .goldwork--stars {
+    --goldwork-lines: url("/goldwork/stars-wide.svg");
+    --goldwork-silhouette: url("/goldwork/stars-wide-ground.svg");
+    width: 68.75rem;
+    aspect-ratio: 1100 / 460;
+  }
+}
+
+/* My notes: at the page's foot. For someone signed in there is more there, so then only where it has a margin */
+.goldwork--casket {
+  --goldwork-lines: url("/goldwork/casket-small.svg");
+  --goldwork-silhouette: url("/goldwork/casket-small-ground.svg");
+  --goldwork-ground: var(--color-cream);
+  right: 0;
+  bottom: -0.125rem;
+  width: 24.375rem;
+  aspect-ratio: 390 / 142;
+}
+
+@container goldwork (min-width: 44rem) {
+  .goldwork--casket {
+    --goldwork-lines: url("/goldwork/casket-middle.svg");
+    --goldwork-silhouette: url("/goldwork/casket-middle-ground.svg");
+    width: 30rem;
+    aspect-ratio: 480 / 232;
+  }
+}
+
+@container goldwork (min-width: 88rem) {
+  .goldwork--casket {
+    --goldwork-lines: url("/goldwork/casket-wide.svg");
+    --goldwork-silhouette: url("/goldwork/casket-wide-ground.svg");
+    width: 40rem;
+    aspect-ratio: 640 / 262;
+  }
+}
+
+@container goldwork (max-width: 79.99rem) {
+  .my-notes:has(.my-notes__account) .goldwork--casket {
+    display: none;
+  }
+}
+
+/* Raḍī's introduction: in the margin beside its third section, on windows that have one */
+.goldwork--spring {
+  display: none;
+  --goldwork-lines: url("/goldwork/spring-wide.svg");
+  --goldwork-silhouette: url("/goldwork/spring-wide-ground.svg");
+  top: -1rem;
+  right: calc(50% - 50cqi);
+  width: 27.5rem;
+  aspect-ratio: 440 / 940;
+}
+
+@container goldwork (min-width: 78rem) {
+  .goldwork--spring {
+    display: block;
+  }
+}
+
+/* Raḍī's conclusion: under its last words */
+.goldwork--book {
+  --goldwork-lines: url("/goldwork/book-small.svg");
+  --goldwork-silhouette: url("/goldwork/book-small-ground.svg");
+  right: 0;
+  bottom: -0.125rem;
+  width: 24.375rem;
+  aspect-ratio: 390 / 80;
+}
+
+@container goldwork (min-width: 75rem) {
+  .goldwork--book {
+    --goldwork-lines: url("/goldwork/book-wide.svg");
+    --goldwork-silhouette: url("/goldwork/book-wide-ground.svg");
+    width: 35rem;
+    aspect-ratio: 560 / 162;
+  }
+}
+
+/* None in high contrast, in forced colours or on paper, like the flourishes; the text then takes the room
+   that was the gate's */
+html[data-contrast="high"] .goldwork {
+  display: none;
+}
+
+html[data-contrast="high"] .about-content-grid {
+  --about-gate: 0px;
+  padding-bottom: 3.5rem;
+}
+
+@container about (min-width: 44rem) {
+  html[data-contrast="high"] .about-content-grid {
+    grid-template-columns: minmax(0, 36rem) minmax(0, 40%);
+    justify-content: space-between;
+    align-items: center;
+    max-width: none;
+    column-gap: 3rem;
+  }
+}
+
+@media (forced-colors: active), print {
+  .goldwork {
+    display: none;
+  }
+
+  html .about-content-grid {
+    --about-gate: 0px;
+    padding-bottom: 3.5rem;
+  }
+
+  @container about (min-width: 44rem) {
+    html .about-content-grid {
+      grid-template-columns: minmax(0, 36rem) minmax(0, 40%);
+      justify-content: space-between;
+      align-items: center;
+      max-width: none;
+      column-gap: 3rem;
+    }
   }
 }
 

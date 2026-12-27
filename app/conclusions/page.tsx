@@ -215,97 +215,101 @@ function ConclusionsContent() {
       </div>
 
       {/* Content Section */}
-      <div className="static-page__content">
-        {conclusions.length === 0 ? (
-          <div className="static-page__content-empty">
-            <p className="static-page__content-empty-text">
-              {searchQuery ? 'No results found for your search.' : 'No conclusions available.'}
-            </p>
-          </div>
-        ) : (
-          <div className="static-page__content-list">
-            {conclusions.map((conclusion) => (
-              <div
-                key={conclusion.id}
-                id={`conclusion-${conclusion.number}`}
-                data-text-ref={conclusion.number}
-                className="group static-page__card"
-              >
-                {/* Corner accents on hover */}
-                <div className="static-page__card-corner static-page__card-corner--tl" />
-                <div className="static-page__card-corner static-page__card-corner--br" />
+      <div className="goldwork-host">
+        {/* "I come here to the end of my selection from the words of the Commander of the Faithful" */}
+        <span className="goldwork goldwork--book" aria-hidden="true" />
+        <div className="static-page__content">
+          {conclusions.length === 0 ? (
+            <div className="static-page__content-empty">
+              <p className="static-page__content-empty-text">
+                {searchQuery ? 'No results found for your search.' : 'No conclusions available.'}
+              </p>
+            </div>
+          ) : (
+            <div className="static-page__content-list">
+              {conclusions.map((conclusion) => (
+                <div
+                  key={conclusion.id}
+                  id={`conclusion-${conclusion.number}`}
+                  data-text-ref={conclusion.number}
+                  className="group static-page__card"
+                >
+                  {/* Corner accents on hover */}
+                  <div className="static-page__card-corner static-page__card-corner--tl" />
+                  <div className="static-page__card-corner static-page__card-corner--br" />
 
-                <div className="static-page__card-inner">
-                  {/* Header */}
-                  <div className="static-page__card-header">
-                    <div className="static-page__card-title-group">
-                      <div className="static-page__card-number">
-                        {conclusion.number}
-                      </div>
-                      <h3 className="static-page__card-title">
-                        Conclusion {conclusion.number}
-                      </h3>
-                    </div>
-                    <div className="static-page__card-actions">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        icon={<GitCompare className="w-4 h-4" />}
-                        onClick={() => {
-                          setSelectedConclusionForComparison(conclusion);
-                          setIsComparisonModalOpen(true);
-                        }}
-                      >
-                        Compare Manuscripts
-                      </Button>
-                      <Link href={`/manuscripts/view?section=${conclusion.number.startsWith('0.') ? conclusion.number : `0.${conclusion.number}`}`}>
-                        <Button variant="outline" size="sm" icon={<Book className="w-4 h-4" />}>
-                          View Manuscripts
-                        </Button>
-                      </Link>
-                    </div>
-                  </div>
-
-                  {/* Arabic Text */}
-                  <div className="static-page__card-arabic">
-                    <div
-                      className="static-page__card-arabic-text"
-                      dir="rtl"
-                    >
-                      {conclusion.arabic.split('\n').map((line, idx) => (
-                        <div key={idx} className={idx > 0 ? 'static-page__card-paragraph' : ''}>
-                          {line}
+                  <div className="static-page__card-inner">
+                    {/* Header */}
+                    <div className="static-page__card-header">
+                      <div className="static-page__card-title-group">
+                        <div className="static-page__card-number">
+                          {conclusion.number}
                         </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Translation */}
-                  {conclusion.translation && (
-                    <div className="static-page__card-translation">
-                      <div className="static-page__card-translation-text">
-                        {conclusion.translation.split('\n').map((line, idx) => {
-                          // Closing invocation lines are rendered with a hanging indent
-                          const isIndentedText = line.includes('I seek my direction from God') ||
-                            line.includes('I write this in the month of Rajab');
-                          return (
-                            <div
-                              key={idx}
-                              className={idx > 0 ? 'static-page__card-paragraph' : ''}
-                              style={isIndentedText ? { marginLeft: '2rem', textIndent: '-2rem' } : undefined}
-                            >
-                              {line}
-                            </div>
-                          );
-                        })}
+                        <h3 className="static-page__card-title">
+                          Conclusion {conclusion.number}
+                        </h3>
+                      </div>
+                      <div className="static-page__card-actions">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          icon={<GitCompare className="w-4 h-4" />}
+                          onClick={() => {
+                            setSelectedConclusionForComparison(conclusion);
+                            setIsComparisonModalOpen(true);
+                          }}
+                        >
+                          Compare Manuscripts
+                        </Button>
+                        <Link href={`/manuscripts/view?section=${conclusion.number.startsWith('0.') ? conclusion.number : `0.${conclusion.number}`}`}>
+                          <Button variant="outline" size="sm" icon={<Book className="w-4 h-4" />}>
+                            View Manuscripts
+                          </Button>
+                        </Link>
                       </div>
                     </div>
-                  )}
+
+                    {/* Arabic Text */}
+                    <div className="static-page__card-arabic">
+                      <div
+                        className="static-page__card-arabic-text"
+                        dir="rtl"
+                      >
+                        {conclusion.arabic.split('\n').map((line, idx) => (
+                          <div key={idx} className={idx > 0 ? 'static-page__card-paragraph' : ''}>
+                            {line}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Translation */}
+                    {conclusion.translation && (
+                      <div className="static-page__card-translation">
+                        <div className="static-page__card-translation-text">
+                          {conclusion.translation.split('\n').map((line, idx) => {
+                            // Closing invocation lines are rendered with a hanging indent
+                            const isIndentedText = line.includes('I seek my direction from God') ||
+                              line.includes('I write this in the month of Rajab');
+                            return (
+                              <div
+                                key={idx}
+                                className={idx > 0 ? 'static-page__card-paragraph' : ''}
+                                style={isIndentedText ? { marginLeft: '2rem', textIndent: '-2rem' } : undefined}
+                              >
+                                {line}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Manuscript Comparison Modal */}
