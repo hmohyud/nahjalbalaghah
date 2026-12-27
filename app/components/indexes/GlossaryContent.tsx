@@ -109,7 +109,9 @@ export default function GlossaryContent() {
   );
 
   return (
-    <div className="index-content">
+    <div className="index-content goldwork-host">
+      {/* "Drawn from the same well and poured from the same bucket" (Raḍī, on Saying 225) */}
+      <span className="goldwork goldwork--well" aria-hidden="true" />
       {/* Hero Section */}
       <div className="index-content__hero">
         <div className="index-content__container">

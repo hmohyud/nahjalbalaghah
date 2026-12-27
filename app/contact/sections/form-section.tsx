@@ -66,7 +66,7 @@ const ContactFormSection = () => {
   const mail = failed ? contactMailto(form) : null;
 
   return (
-    <section id="contact-form-section" className="contact-form">
+    <section id="contact-form-section" className="contact-form goldwork-host">
       <div className="contact-form__container">
         <div className="contact-form__grid">
           {/* Left Side - Contact Info */}
@@ -80,6 +80,8 @@ const ContactFormSection = () => {
 
             {/* Contact Details */}
             <div className="contact-form__details">
+              {/* "Offer hospitality in it to guests" (Oration 207, on a large house) */}
+              <span className="goldwork goldwork--coffee" aria-hidden="true" />
               <div className="contact-form__detail-row">
                 <div className="contact-form__detail-icon-box">
                   <Mail className="w-5 h-5 contact-form__detail-icon" />

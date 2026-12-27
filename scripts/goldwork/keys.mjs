@@ -100,7 +100,7 @@ function starred(long, z = 1, line = 1.1) {
 }
 
 /** A tassel, `long`, on the end of its cord */
-function tassel(long, z = 1, line = 0.8) {
+export function tassel(long, z = 1, line = 0.8) {
   const k = knop(12 * z, 7 * z, line * 1.2);
   const n = 13;
   const hair = times(n, (i) => ((i + 0.5) / n) * 2 - 1).map((u) => trace([[u * 4 * z, k.end - 1], [u * 8.6 * z, mix(k.end, long * z, 0.3)], [u * 9.6 * z, mix(k.end, long * z, 0.7)], [u * 9 * z, long * z * (1 - 0.05 * u * u)]], 2));

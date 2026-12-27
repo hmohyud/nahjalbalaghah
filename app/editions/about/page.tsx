@@ -48,7 +48,11 @@ export default async function AboutEditionPage({ searchParams }: { searchParams?
         </div>
       </section>
 
-      <section className="static-page__main">
+      <section className="static-page__main edition-about__main">
+        {/* "Thought is a polished mirror" (Saying 348) */}
+        <div className="edition-about__ground goldwork-host" aria-hidden="true">
+          <span className="goldwork goldwork--mirror" />
+        </div>
         <div className="static-page__main-inner">
           <div className="static-page__panel">
             <div className="static-page__panel-corner--tl" />

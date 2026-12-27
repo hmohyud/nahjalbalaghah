@@ -10,7 +10,9 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <div className="privacy-page">
+    <div className="privacy-page goldwork-host">
+      {/* "You protect your own secret best" (Letter 31) */}
+      <span className="goldwork goldwork--shanashil" aria-hidden="true" />
       <div className="privacy-page__container">
         {/* Header */}
         <div className="privacy-page__header">

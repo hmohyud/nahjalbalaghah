@@ -666,6 +666,11 @@ export default function IndexDetailDispatcher() {
                     </section>
                 )}
             </div>
+
+            {/* "Wisdom is his own lost camel that he seeks, his own missing saddlebags about which he inquires" (Oration 180) */}
+            <div className="index-detail__rest" aria-hidden="true">
+                <span className="goldwork goldwork--saddlebags" />
+            </div>
         </div>
     );
 }

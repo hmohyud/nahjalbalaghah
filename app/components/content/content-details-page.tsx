@@ -404,7 +404,8 @@ export default function ContentDetailsPage({ contentType, title, api, id: propId
     // The page as it will be, with placeholders for the text and the buttons that wait on it. Back
     // needs nothing from the CMS, so it is there already
     return (
-      <div className="content-details-page">
+      <div className="content-details-page goldwork-host">
+        <span className="goldwork goldwork--censer" aria-hidden="true" />
         <div className="content-details-container">
           <div className="content-details__header">
             <button
@@ -524,7 +525,9 @@ export default function ContentDetailsPage({ contentType, title, api, id: propId
   return (
     // Pinned paragraphs are renumbered between this edition's numbers (sermonNumber) and the notes'
     <TextNotes doc={noteDoc} textNumber={sermonNumber} paragraphs={noteParagraphs}>
-    <div className="content-details-page">
+    <div className="content-details-page goldwork-host">
+      {/* "His words were anointed with divine knowledge and perfumed by prophetic discourse" (Raḍī, 0.3) */}
+      <span className="goldwork goldwork--censer" aria-hidden="true" />
       <div className="content-details-container">
         {/* Header with back button and action buttons */}
         <div className="content-details__header">

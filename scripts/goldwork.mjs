@@ -9,9 +9,15 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
+import * as balance from './goldwork/balance.mjs';
+import * as barley from './goldwork/barley.mjs';
 import * as beacon from './goldwork/beacon.mjs';
 import * as book from './goldwork/book.mjs';
+import * as bough from './goldwork/bough.mjs';
 import * as casket from './goldwork/casket.mjs';
+import * as censer from './goldwork/censer.mjs';
+import * as coffee from './goldwork/coffee.mjs';
+import * as dhow from './goldwork/dhow.mjs';
 import * as gate from './goldwork/gate.mjs';
 import * as astrolabe from './goldwork/astrolabe.mjs';
 import * as keys from './goldwork/keys.mjs';
@@ -20,13 +26,21 @@ import * as leaves from './goldwork/leaves.mjs';
 import * as letter from './goldwork/letter.mjs';
 import * as minbar from './goldwork/minbar.mjs';
 import * as palm from './goldwork/palm.mjs';
+import * as rahl from './goldwork/rahl.mjs';
+import * as waterskin from './goldwork/waterskin.mjs';
+import * as mirror from './goldwork/mirror.mjs';
+import * as noria from './goldwork/noria.mjs';
+import * as saddlebags from './goldwork/saddlebags.mjs';
+import * as shanashil from './goldwork/shanashil.mjs';
 import * as shelf from './goldwork/shelf.mjs';
 import * as spring from './goldwork/spring.mjs';
 import * as stars from './goldwork/stars.mjs';
+import * as town from './goldwork/town.mjs';
 import * as vessels from './goldwork/vessels.mjs';
+import * as well from './goldwork/well.mjs';
 
 const PIECES = Object.fromEntries(
-  Object.entries({ lamp, gate, leaves, minbar, letter, vessels, astrolabe, beacon, palm, shelf, keys, stars, casket, spring, book }).flatMap(([name, sizes]) => ['wide', 'middle', 'small', 'foot'].filter((size) => sizes[size]).map((size) => [`${name}-${size}`, sizes[size]])),
+  Object.entries({ lamp, gate, leaves, minbar, letter, vessels, astrolabe, beacon, palm, shelf, keys, stars, casket, spring, book, bough, coffee, shanashil, town, dhow, balance, rahl, well, censer, barley, saddlebags, noria, mirror, waterskin }).flatMap(([name, sizes]) => ['wide', 'middle', 'small', 'foot'].filter((size) => sizes[size]).map((size) => [`${name}-${size}`, sizes[size]])),
 );
 const folder = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'goldwork');
 const wanted = process.argv.slice(2);

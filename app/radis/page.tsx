@@ -218,6 +218,8 @@ function RadisContent() {
 
       {/* Content Section */}
       <div className="goldwork-host">
+        {/* Where there is no margin, the wheel is at the foot of the page */}
+        <span className="goldwork goldwork--noria-foot" aria-hidden="true" />
         <div className="static-page__content">
           {radisIntroductions.length === 0 ? (
             <div className="static-page__content-empty">
@@ -236,6 +238,10 @@ function RadisContent() {
                 >
                   {/* Beside its third section: "the fountainhead of elocution and its wellspring" */}
                   {(radis.number === '0.3' || radis.number === '3') && <span className="goldwork goldwork--spring" aria-hidden="true" />}
+                  {/* The fifth: his words revolve "around three poles" */}
+                  {(radis.number === '0.5' || radis.number === '5') && <span className="goldwork goldwork--noria" aria-hidden="true" />}
+                  {/* The eighth: "expositions that assuage thirst, cure sickness, and dispel doubt" */}
+                  {(radis.number === '0.8' || radis.number === '8') && <span className="goldwork goldwork--waterskin" aria-hidden="true" />}
 
                   {/* Corner accents on hover */}
                   <div className="static-page__card-corner static-page__card-corner--tl" />
