@@ -38,9 +38,19 @@ import * as stars from './goldwork/stars.mjs';
 import * as town from './goldwork/town.mjs';
 import * as vessels from './goldwork/vessels.mjs';
 import * as well from './goldwork/well.mjs';
+// the drawings of single texts
+import * as acacia from './goldwork/acacia.mjs';
+import * as basket from './goldwork/basket.mjs';
+import * as gourd from './goldwork/gourd.mjs';
+import * as heavens from './goldwork/heavens.mjs';
+import * as house from './goldwork/house.mjs';
+import * as papyrus from './goldwork/papyrus.mjs';
+import * as pillars from './goldwork/pillars.mjs';
+import * as quern from './goldwork/quern.mjs';
+import * as rain from './goldwork/rain.mjs';
 
 const PIECES = Object.fromEntries(
-  Object.entries({ lamp, gate, leaves, minbar, letter, vessels, astrolabe, beacon, palm, shelf, keys, stars, casket, spring, book, bough, coffee, shanashil, town, dhow, balance, rahl, well, censer, barley, saddlebags, noria, mirror, waterskin }).flatMap(([name, sizes]) => ['wide', 'middle', 'small', 'foot'].filter((size) => sizes[size]).map((size) => [`${name}-${size}`, sizes[size]])),
+  Object.entries({ lamp, gate, leaves, minbar, letter, vessels, astrolabe, beacon, palm, shelf, keys, stars, casket, spring, book, bough, coffee, shanashil, town, dhow, balance, rahl, well, censer, barley, saddlebags, noria, mirror, waterskin, acacia, basket, gourd, heavens, house, papyrus, pillars, quern, rain }).flatMap(([name, sizes]) => ['wide', 'middle', 'small', 'foot'].filter((size) => sizes[size]).map((size) => [`${name}-${size}`, sizes[size]])),
 );
 const folder = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'goldwork');
 const wanted = process.argv.slice(2);
