@@ -76,7 +76,8 @@ export default function AboutNahjPage() {
           <div
             className={`transition-all duration-700 delay-400 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}
           >
-            <Link
+            {/* A plain link: Next's own fetches what it points at ahead of the click, here a 22 MB file */}
+            <a
               href="/pdfs/TQ-Introduction-to-Nahj-al-Balaghah.pdf"
               download
               className="static-page__cta-wrapper"
@@ -85,7 +86,7 @@ export default function AboutNahjPage() {
                 <Download className="w-4 h-4" />
                 <span>Download Introduction PDF</span>
               </button>
-            </Link>
+            </a>
           </div>
         </div>
       </section>
