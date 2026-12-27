@@ -26,40 +26,21 @@ export const metadata: Metadata = {
     "Letters",
     "Sayings"
   ],
-  metadataBase: new URL("https://nahj-al-balagha.com"),
+  // No address of the site's own is written into its metadata: the same pages are served from several
+  // (Vercel, the test server, and later nahjalbalaghah.org), so a fixed one would be wrong on the others.
+  // Link previews use the address of the page itself, and robots.txt and the sitemap (app/robots.ts,
+  // app/sitemap.ts) are built from whichever address was asked for
   openGraph: {
     title: "Nahj al-Balaghah | The Way of Eloquence",
     description: "A scholarly digital archive of Nahj al-Balaghah: the sermons, letters, and sayings of Imam Ali ibn Abi Talib.",
-    url: "https://nahj-al-balagha.com",
     siteName: "Nahj al-Balaghah",
-    images: [
-      {
-        url: "/og-image.jpg",
-        width: 1200,
-        height: 630,
-        alt: "Nahj al-Balaghah - The Way of Eloquence"
-      }
-    ],
     locale: "en_US",
     type: "website"
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Nahj al-Balaghah | The Way of Eloquence",
-    description: "A scholarly digital archive of the sermons, letters, and sayings of Imam Ali ibn Abi Talib.",
-    images: ["/og-image.jpg"]
   },
   icons: {
     icon: "/favicon.ico",
     shortcut: "/favicon.ico",
     apple: "/apple-touch-icon.png"
-  },
-  alternates: {
-    canonical: "/",
-    languages: {
-      en: "/en",
-      ar: "/ar"
-    }
   }
 };
 
