@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { CONTACT_EMAIL } from '@/lib/contact';
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -44,7 +45,7 @@ export default function PrivacyPage() {
 
             <h2 className="privacy-page__section-heading">Use of Information</h2>
             <p className="privacy-page__paragraph">
-              Any information collected is used solely to improve the functionality and content of this digital archive. We do not sell, trade, or otherwise transfer your information to outside parties, apart from Google Firebase, which keeps readers&apos; accounts and notes for us as described below.
+              Any information collected is used solely to improve the functionality and content of this digital archive. We do not sell, trade, or otherwise transfer your information to outside parties, apart from Google Firebase, which keeps readers&apos; accounts and notes for us, and Web3Forms, which delivers the messages sent from the contact page, both as described below.
             </p>
 
             <h2 className="privacy-page__section-heading">Accounts and Notes</h2>
@@ -64,6 +65,11 @@ export default function PrivacyPage() {
               To delete your account and all of your notes, sign in and open <Link href="/notes" className="privacy-page__link">My notes</Link>; the option is at the end of that page.
             </p>
 
+            <h2 className="privacy-page__section-heading">Messages from the Contact Page</h2>
+            <p className="privacy-page__paragraph">
+              A message you send from the <Link href="/contact" className="privacy-page__link">contact page</Link> reaches us at {CONTACT_EMAIL} through Web3Forms, a service that emails it to us. It carries what you write in the form: your name, your email address, so that we can reply, and your message. Web3Forms checks each message for spam, which can mean passing your email address and your IP address to spam-checking services, and keeps a copy for a time, as its <a href="https://web3forms.com/privacy" className="privacy-page__link" target="_blank" rel="noopener noreferrer">privacy policy</a> describes.
+            </p>
+
             <h2 className="privacy-page__section-heading">Cookies</h2>
             <p className="privacy-page__paragraph">
               This website may use cookies to enhance your browsing experience. You can choose to disable cookies through your browser settings, though this may affect some functionality.
@@ -80,7 +86,7 @@ export default function PrivacyPage() {
 
             <h2 className="privacy-page__section-heading">Contact</h2>
             <p className="privacy-page__paragraph">
-              If you have any questions about this privacy policy, please contact us through the contact page.
+              If you have any questions about this privacy policy, please write to us at <a href={`mailto:${CONTACT_EMAIL}`} className="privacy-page__link">{CONTACT_EMAIL}</a> or through the <Link href="/contact" className="privacy-page__link">contact page</Link>.
             </p>
           </div>
         </div>

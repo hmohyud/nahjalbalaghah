@@ -1,6 +1,7 @@
 'use client';
 import React, { useState } from 'react';
-import { Mail, User, MapPin, Phone, MessageCircle, Info, ShieldCheck, Send, CheckCircle } from 'lucide-react';
+import { Mail, User, MessageCircle, Info, ShieldCheck, Send, CheckCircle } from 'lucide-react';
+import { CONTACT_EMAIL, contactMailto, sendContactMessage } from '@/lib/contact';
 
 const whyContact = [
   {
@@ -24,6 +25,9 @@ const ContactFormSection = () => {
   const [form, setForm] = useState({ name: '', email: '', message: '', consent: false });
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
+  // Set when the message couldn't be sent, so the reader is offered their own mail app instead
+  const [failed, setFailed] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value, type } = e.target;
@@ -39,15 +43,27 @@ const ContactFormSection = () => {
     setForm((prev) => ({ ...prev, consent: e.target.checked }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name || !form.email || !form.message || !form.consent) {
+    if (sending) return;
+    if (!form.name.trim() || !form.email.trim() || !form.message.trim() || !form.consent) {
       setError('Please fill all fields and accept the privacy policy.');
       return;
     }
     setError('');
-    setSubmitted(true);
+    setFailed(false);
+    setSending(true);
+    try {
+      await sendContactMessage(form);
+      setSubmitted(true);
+    } catch {
+      setFailed(true);
+    } finally {
+      setSending(false);
+    }
   };
+
+  const mail = failed ? contactMailto(form) : null;
 
   return (
     <section id="contact-form-section" className="contact-form">
@@ -70,25 +86,7 @@ const ContactFormSection = () => {
                 </div>
                 <div>
                   <span className="contact-form__detail-label">Email</span>
-                  <span className="contact-form__detail-value">info@nahj-al-balagha.com</span>
-                </div>
-              </div>
-              <div className="contact-form__detail-row">
-                <div className="contact-form__detail-icon-box">
-                  <Phone className="w-5 h-5 contact-form__detail-icon" />
-                </div>
-                <div>
-                  <span className="contact-form__detail-label">Phone</span>
-                  <span className="contact-form__detail-value">+98 21 1234 5678</span>
-                </div>
-              </div>
-              <div className="contact-form__detail-row">
-                <div className="contact-form__detail-icon-box">
-                  <MapPin className="w-5 h-5 contact-form__detail-icon" />
-                </div>
-                <div>
-                  <span className="contact-form__detail-label">Location</span>
-                  <span className="contact-form__detail-value">Qom, Iran</span>
+                  <a href={`mailto:${CONTACT_EMAIL}`} className="contact-form__detail-value">{CONTACT_EMAIL}</a>
                 </div>
               </div>
             </div>
@@ -214,14 +212,22 @@ const ContactFormSection = () => {
                     {error && (
                       <div className="contact-form__error">{error}</div>
                     )}
+                    {mail && (
+                      <div className="contact-form__error" role="alert">
+                        We couldn&apos;t send your message from here. You can email it to us instead at{' '}
+                        <a href={mail.href} className="contact-form__error-link">{CONTACT_EMAIL}</a>.
+                        {!mail.carriesMessage && " It's too long for that link to carry, so please copy it from the form into your email."}
+                      </div>
+                    )}
 
                     {/* Submit Button */}
                     <button
                       type="submit"
                       className="btn-primary contact-form__submit"
+                      disabled={sending}
                     >
                       <Send className="w-5 h-5" />
-                      Send Message
+                      {sending ? 'Sending…' : 'Send Message'}
                     </button>
                   </form>
                 )}
