@@ -303,7 +303,9 @@ export default function NotesContent() {
   }
 
   return (
-    <div className="my-notes">
+    <div className="my-notes goldwork-host">
+      {/* "A wise man's heart is a vault for his secrets" (Saying 2) */}
+      <span className="goldwork goldwork--casket" aria-hidden="true" />
       <header className="my-notes__hero">
         <p className="my-notes__eyebrow">Your notes</p>
         <h1 className="my-notes__title">My notes</h1>

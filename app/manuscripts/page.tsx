@@ -63,6 +63,8 @@ export default async function ManuscriptsPage({ searchParams }: { searchParams: 
     <div className="ms-hub">
       {/* The title and the ways into the viewer share one band, so the manuscripts start high on the page */}
       <section className="ms-hub-head">
+        {/* A codex with turning leaves, a reed pen and an inkpot: the Imam's advice to his scribe (Saying 301) */}
+        <span className="goldwork goldwork--leaves" aria-hidden="true" />
         <div className="ms-hub__container ms-hub-head__layout">
           <div className="ms-hub-head__intro">
             <p className="ms-hub-head__eyebrow">Manuscripts</p>

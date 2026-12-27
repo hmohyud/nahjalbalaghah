@@ -30,7 +30,9 @@ export const metadata = {
 export default function Page() {
   return (
     <div className="about-page">
-      <section className="about-us-hero">
+      <section className="about-us-hero goldwork-host">
+        {/* "Wealth decreases with spending, whereas knowledge increases when you distribute it" (Saying 133) */}
+        <span className="goldwork goldwork--palm" aria-hidden="true" />
         <div className="about-us-hero__container">
           <div className="about-us-hero__header">
             <p className="about-us-hero__subtitle">Our Mission &amp; Team</p>

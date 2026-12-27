@@ -217,95 +217,100 @@ function RadisContent() {
       </div>
 
       {/* Content Section */}
-      <div className="static-page__content">
-        {radisIntroductions.length === 0 ? (
-          <div className="static-page__content-empty">
-            <p className="static-page__content-empty-text">
-              {searchQuery ? 'No results found for your search.' : 'No introductions available.'}
-            </p>
-          </div>
-        ) : (
-          <div className="static-page__content-list">
-            {radisIntroductions.map((radis) => (
-              <div
-                key={radis.id}
-                id={`radis-${radis.number}`}
-                data-text-ref={radis.number}
-                className="group static-page__card"
-              >
-                {/* Corner accents on hover */}
-                <div className="static-page__card-corner static-page__card-corner--tl" />
-                <div className="static-page__card-corner static-page__card-corner--br" />
+      <div className="goldwork-host">
+        <div className="static-page__content">
+          {radisIntroductions.length === 0 ? (
+            <div className="static-page__content-empty">
+              <p className="static-page__content-empty-text">
+                {searchQuery ? 'No results found for your search.' : 'No introductions available.'}
+              </p>
+            </div>
+          ) : (
+            <div className="static-page__content-list">
+              {radisIntroductions.map((radis) => (
+                <div
+                  key={radis.id}
+                  id={`radis-${radis.number}`}
+                  data-text-ref={radis.number}
+                  className="group static-page__card"
+                >
+                  {/* Beside its third section: "the fountainhead of elocution and its wellspring" */}
+                  {(radis.number === '0.3' || radis.number === '3') && <span className="goldwork goldwork--spring" aria-hidden="true" />}
 
-                <div className="static-page__card-inner">
-                  {/* Header */}
-                  <div className="static-page__card-header">
-                    <div className="static-page__card-title-group">
-                      <div className="static-page__card-number">
-                        {radis.number}
+                  {/* Corner accents on hover */}
+                  <div className="static-page__card-corner static-page__card-corner--tl" />
+                  <div className="static-page__card-corner static-page__card-corner--br" />
+
+                  <div className="static-page__card-inner">
+                    {/* Header */}
+                    <div className="static-page__card-header">
+                      <div className="static-page__card-title-group">
+                        <div className="static-page__card-number">
+                          {radis.number}
+                        </div>
+                        <h3 className="static-page__card-title">
+                          Introduction {radis.number}
+                        </h3>
                       </div>
-                      <h3 className="static-page__card-title">
-                        Introduction {radis.number}
-                      </h3>
-                    </div>
-                    {/* Manuscript buttons only on the first section of the introduction */}
-                    {(radis.number.startsWith('0.') ? radis.number : `0.${radis.number}`) === '0.1' && (
-                      <div className="static-page__card-actions">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          icon={<GitCompare className="w-4 h-4" />}
-                          onClick={() => {
-                            setSelectedRadisForComparison(radis);
-                            setIsComparisonModalOpen(true);
-                          }}
-                        >
-                          Compare Manuscripts
-                        </Button>
-                        <Link href="/manuscripts/view?section=0.1">
-                          <Button variant="outline" size="sm" icon={<Book className="w-4 h-4" />}>
-                            View Manuscripts
+                      {/* Manuscript buttons only on the first section of the introduction */}
+                      {(radis.number.startsWith('0.') ? radis.number : `0.${radis.number}`) === '0.1' && (
+                        <div className="static-page__card-actions">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            icon={<GitCompare className="w-4 h-4" />}
+                            onClick={() => {
+                              setSelectedRadisForComparison(radis);
+                              setIsComparisonModalOpen(true);
+                            }}
+                          >
+                            Compare Manuscripts
                           </Button>
-                        </Link>
+                          <Link href="/manuscripts/view?section=0.1">
+                            <Button variant="outline" size="sm" icon={<Book className="w-4 h-4" />}>
+                              View Manuscripts
+                            </Button>
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Arabic Text */}
+                    <div className="static-page__card-arabic">
+                      <div
+                        className="static-page__card-arabic-text"
+                        dir="rtl"
+                      >
+                        {radis.arabic}
+                      </div>
+                    </div>
+
+                    {/* Translation */}
+                    {radis.translation && (
+                      <div className="static-page__card-translation">
+                        <div className="static-page__card-translation-text">
+                          {radis.translation.split('<center>').map((part, idx) => {
+                            if (part.includes('</center>')) {
+                              const [centeredText, rest] = part.split('</center>');
+                              return (
+                                <React.Fragment key={idx}>
+                                  <div className="static-page__card-centered-text">{centeredText.trim()}</div>
+                                  {rest && <div className="static-page__card-paragraph">{rest.trim()}</div>}
+                                </React.Fragment>
+                              );
+                            } else {
+                              return <div key={idx} className="static-page__card-paragraph">{part.trim()}</div>;
+                            }
+                          })}
+                        </div>
                       </div>
                     )}
                   </div>
-
-                  {/* Arabic Text */}
-                  <div className="static-page__card-arabic">
-                    <div
-                      className="static-page__card-arabic-text"
-                      dir="rtl"
-                    >
-                      {radis.arabic}
-                    </div>
-                  </div>
-
-                  {/* Translation */}
-                  {radis.translation && (
-                    <div className="static-page__card-translation">
-                      <div className="static-page__card-translation-text">
-                        {radis.translation.split('<center>').map((part, idx) => {
-                          if (part.includes('</center>')) {
-                            const [centeredText, rest] = part.split('</center>');
-                            return (
-                              <React.Fragment key={idx}>
-                                <div className="static-page__card-centered-text">{centeredText.trim()}</div>
-                                {rest && <div className="static-page__card-paragraph">{rest.trim()}</div>}
-                              </React.Fragment>
-                            );
-                          } else {
-                            return <div key={idx} className="static-page__card-paragraph">{part.trim()}</div>;
-                          }
-                        })}
-                      </div>
-                    </div>
-                  )}
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Manuscript Comparison Modal */}

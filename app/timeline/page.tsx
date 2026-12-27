@@ -205,7 +205,9 @@ export default function TimelinePage() {
   };
 
   return (
-    <div className="timeline-page">
+    <div className="timeline-page goldwork-host">
+      {/* "By their measure, he showed the reckoning and calculation of years" (Nahj al-Balaghah, Oration 88) */}
+      <span className="goldwork goldwork--astrolabe" aria-hidden="true" />
       <div className="timeline-page__container">
         {/* Header */}
         <div className="timeline-page__header">

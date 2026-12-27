@@ -1,7 +1,6 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import Flourish from '@/app/components/flourish';
 import { ArrowRight, Shuffle } from 'lucide-react';
 import { postsApi, type Post } from '@/api/posts';
 import { postHasEdition } from '@/app/utils/preferences';
@@ -184,10 +183,10 @@ export default function SayingOfTheDay() {
   );
 
   return (
-    <section className="saying-day flourish-host" aria-labelledby="saying-day-title">
+    <section className="saying-day" aria-labelledby="saying-day-title">
       <StarLattice className="saying-day__lattice" tile={72} />
-      {/* The illuminated opening after the colophon of the Qurʾān Ibn al-Bawwāb copied, over the lattice */}
-      <Flourish left="f285r" right="f284v" className="flourish--on-dark" />
+      {/* A lamp: "Light your lamp from the flame of one who gives counsel and heeds it" (Oration 102) */}
+      <span className="goldwork goldwork--lamp" aria-hidden="true" />
 
       <div className="saying-day__inner">
         <div className="saying-day__heading">
