@@ -193,11 +193,16 @@ function findInFields(fields: { norm: string }[], needle: string): { whole: bool
   return { whole, found: all.map(found => (whole ? found.whole : found.part)) };
 }
 
-/** A range of the normalised text as a range of the original, taking in the last letter's vowel marks */
+/**
+ * A range of the normalised text as a range of the original, taking in the last letter's vowel marks,
+ * and the ʿayn or hamza sign the first word opens with ("ʿAlī")
+ */
 function toOriginal({ text, map }: { text: string; map: number[] }, [start, end]: [number, number]): [number, number] {
+  let from = map[start];
   let to = map[end - 1] + 1;
   while (to < text.length && TRAILING.test(text[to])) to++;
-  return [map[start], to];
+  if (/(?<![\p{L}\p{M}])[\u{02BB}\u{02BC}\u{02BE}\u{02BF}]$/u.test(text.slice(Math.max(0, from - 2), from))) from--;
+  return [from, to];
 }
 
 /**

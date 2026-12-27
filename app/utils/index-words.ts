@@ -9,6 +9,22 @@ const OPTIONAL_ENDING = /(\p{L})\((\p{L}+)\)/gu;
 // where the text reads "ʿAbbās ibn Mirdās al-Sulamī", and "the Prophet" may be "his Prophet"
 const LEADING_ARTICLE = /^(?:al[-\s']+|the\s+)/i;
 
+// How a plural's singular is made of it: "calamities", "thieves", "branches", "desires". Only words of their own are
+// looked for, so what isn't one ("thieve") does no harm.
+const PLURALS: [ending: RegExp, singular: string][] = [[/ies$/, 'y'], [/ves$/, 'f'], [/([sxh])es$/, '$1'], [/([^siu])s$/, '$1']];
+
+/**
+ * What the text may have where it hasn't the index's own words: one of what the index gives as many, or part of a name it
+ * gives in full ("Ṭalḥah" for "Ṭalḥah ibn ʿUbaydallāh", "the Messenger" for "Messenger of God")
+ */
+function lesserForms(item: string): string[] {
+  if (/^\p{L}\p{Ll}{3,}$/u.test(item)) return PLURALS.filter(([ending]) => ending.test(item)).map(([ending, singular]) => item.replace(ending, singular));
+  if (!/\p{Lu}/u.test(item)) return [];
+  const names = item.replace(/\s+of\s.*$/, '').split(/\s+(?:ibn|bint)\s+|(?<!ʿAbd)\s+(?=al-)/);
+  // (Not a part as short as "Age" or "Ibn")
+  return names[0] === item ? [] : names.filter((name) => name.length > 3);
+}
+
 /** A form of a linked word to look for in the text */
 export interface WordForm {
   text: string;
@@ -103,7 +119,9 @@ export function wordForms(word: string): { phrase: WordForm[]; forms: WordForm[]
   const linked = spelled(phrase, () => undefined);
   const listed = spelled(ordered, whole);
   const glossed = spelled(glosses.filter(Boolean), whole);
-  // The forms as written come before those without their article, and the glosses after them all
+  const lesser = ordered.flatMap((item) => lesserForms(item.replace(OPTIONAL_ENDING, '$1$2')))
+    .map((form): WordForm => ({ text: form.replace(LEADING_ARTICLE, ''), whole: true }));
+  // The forms as written come before those without their article, the glosses after them all, and last the lesser ones
   const withoutArticle = (form: WordForm) => ({ ...form, text: form.text.replace(LEADING_ARTICLE, '') });
   // Forms that search would read the same way are looked for once
   const unique = (forms: WordForm[]) => {
@@ -119,7 +137,7 @@ export function wordForms(word: string): { phrase: WordForm[]; forms: WordForm[]
     phrase: unique([...linked, ...linked.map(withoutArticle)]),
     forms: unique([
       ...linked, ...listed, ...linked.map(withoutArticle), ...listed.map(withoutArticle),
-      ...glossed, ...glossed.map(withoutArticle),
+      ...glossed, ...glossed.map(withoutArticle), ...lesser,
     ]),
   };
 }

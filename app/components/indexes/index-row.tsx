@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import { normalizeForSort } from '@/app/utils/text-formatting';
+import { cleanReferences } from '@/app/utils/text-reference';
 
 /** The letter an entry stands under: its section in the CMS where that is a letter, or else the
  *  first letter it is sorted by */
@@ -21,7 +22,7 @@ export const arabicName = (name?: string | null) => (name || '').replace(/\s*,\s
 
 /** The end of an entry's row: how many places in the book it points to, and the arrow to its page */
 export function RowEnd({ references, arabic = false }: { references?: { value: string }[] | null; arabic?: boolean }) {
-  const places = new Set((references || []).map(reference => reference.value.trim())).size;
+  const places = cleanReferences((references || []).map(reference => reference.value)).length;
   return (
     <div className="index-content__arrow-cell">
       {places > 0 && (

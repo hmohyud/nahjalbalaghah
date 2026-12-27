@@ -24,7 +24,7 @@ import { DEFAULT_EDITION } from '@/app/utils/editions';
 import { findForm, wordForms, type WordForm } from '@/app/utils/index-words';
 import { compareNumbers, snippet, type SnippetPart } from '@/app/utils/search';
 import { isArabicText } from '@/app/utils/text-formatting';
-import { parseTextReference } from '@/app/utils/text-reference';
+import { cleanReferences, parseTextReference } from '@/app/utils/text-reference';
 
 type Language = 'english' | 'arabic';
 
@@ -206,7 +206,7 @@ export default function IndexDetailDispatcher() {
                 const entry = byId
                     ? byId(entryId!).then(response => response.data)
                     : refsParam ? Promise.resolve(null) : findEntry(category, term);
-                const references = (refsParam ? refsParam.split(',') : referencesOf(await entry)).map(r => r.trim()).filter(Boolean);
+                const references = cleanReferences(refsParam ? [refsParam] : referencesOf(await entry));
                 const [found, item, glossary] = await Promise.all([
                     findPassages(references, term, language),
                     // With the references in the address, only its footnotes depend on the entry
