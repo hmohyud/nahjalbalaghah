@@ -12,7 +12,8 @@ const AboutSection = () => {
           setIsVisible(true)
         }
       },
-      { threshold: 0.2 }
+      // Measured by the window: with the largest text on a small phone, a fifth of the section never fits in it
+      { rootMargin: '0px 0px -15% 0px' }
     )
 
     if (sectionRef.current) {
