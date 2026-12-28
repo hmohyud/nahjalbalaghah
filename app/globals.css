@@ -1094,10 +1094,11 @@ h6 {
 .about-quote-attribution {
   max-width: calc(100% - var(--about-gate));
   margin-top: 1.25rem;
+  text-wrap: balance;
 }
 
 /* On a wider one the English is shorter than the gate is high, so the Arabic comes beside it too */
-@container about (min-width: 27.5rem) {
+@container about (min-width: 25.5rem) {
   .about-quote-arabic-text {
     font-size: min(1.75rem, (100cqi - 15.25rem) / 7.7);
     text-align: left;
