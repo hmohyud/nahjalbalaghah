@@ -1,15 +1,20 @@
 "use client";
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, type CSSProperties } from 'react'
 import { ChevronDown } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { orationsApi, lettersApi, sayingsApi } from '@/api'
+import { postsApi } from '@/api'
 // Full title-page calligraphy (public/calligraphy/web/title.png)
 import TitleCalligraphy from '@/public/calligraphy/web/title.png'
+import pictureAvif from '@/app/assets/images/hero-bg.avif'
+import pictureJpg from '@/app/assets/images/hero-bg.jpg'
 import EditionPicker from '@/app/components/edition-picker'
 import { StarMedallion } from '@/app/components/ornaments'
 import { editionInfo } from '@/app/utils/editions'
 import { useHomeEdition } from './home-edition'
+
+// The picture behind the title, in two formats; the styles say which is used where
+const PICTURE = { '--hero-avif': `url(${pictureAvif.src})`, '--hero-jpg': `url(${pictureJpg.src})` } as CSSProperties
 
 type Counts = { orations: number; letters: number; sayings: number }
 
@@ -30,19 +35,12 @@ const HeroSection = () => {
       if (requestedRef.current.has(title)) continue
       requestedRef.current.add(title)
       Promise.all([
-        orationsApi.getOrations(1, 1, title),
-        lettersApi.getLetters(1, 1, title),
-        sayingsApi.getSayings(1, 1, title)
+        postsApi.countTexts('Oration', title),
+        postsApi.countTexts('Letter', title),
+        postsApi.countTexts('Saying', title)
       ])
         .then(([orations, letters, sayings]) => {
-          setCountsByEdition(prev => ({
-            ...prev,
-            [title]: {
-              orations: orations.meta.pagination.total,
-              letters: letters.meta.pagination.total,
-              sayings: sayings.meta.pagination.total
-            }
-          }))
+          setCountsByEdition(prev => ({ ...prev, [title]: { orations, letters, sayings } }))
         })
         .catch(error => {
           console.error('Error fetching counts:', error)
@@ -99,7 +97,7 @@ const HeroSection = () => {
         </div>
 
         {/* Main Content */}
-        <div className="hero-main">
+        <div className="hero-main" style={PICTURE}>
           <div className="hero-backdrop">
             {/* A thin gold frame with a half-palmette growing from each corner (HERO CORNERS in globals.css) */}
             <div className="hero-corners" aria-hidden="true">
@@ -192,9 +190,9 @@ const HeroSection = () => {
                     />
 
                     {/* English */}
-                    <h3 className="hero-content-card-title">
+                    <h2 className="hero-content-card-title">
                       {content.label}
-                    </h3>
+                    </h2>
                     <p className="hero-content-card-desc">
                       {content.description}
                     </p>

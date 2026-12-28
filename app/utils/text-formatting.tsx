@@ -1,28 +1,8 @@
 import React from 'react';
 import { Footnote } from '@/api/orations';
 import { FootnoteTooltip } from '@/app/components/content-widgets';
+import { quoteMarks } from './cms-text';
 import { wrapTextReferences } from './text-ref-wrapper';
-
-export const formatTextWithBold = (text: string, isArabic: boolean = false): React.ReactNode => {
-  if (!text) return text;
-
-  if (isArabic) {
-    const parts = text.split(/(\([^)]*\)|﴿[^﴾]*﴾)/g);
-    return parts.map((part, index) => {
-      if ((part.startsWith('(') && part.endsWith(')')) ||
-        (part.startsWith('﴿') && part.endsWith('﴾'))) {
-        return (
-          <span key={index}>
-            {part}
-          </span>
-        );
-      }
-      return part;
-    });
-  } else {
-    return applyBoldAndItalicFormatting(text);
-  }
-};
 
 const applyItalicFormatting = (text: string): React.ReactNode => {
   // e.g. (ashnaqaha), (ashnaqa l-naqata), (Iṣlaḥ al-manṭiq)
@@ -51,21 +31,31 @@ const applyItalicFormatting = (text: string): React.ReactNode => {
   return parts.length > 0 ? <>{parts}</> : wrapTextReferences(text);
 };
 
-const applyBoldAndItalicFormatting = (text: string): React.ReactNode => {
-  const boldParts = text.split(/(\«[^»]*\»)/g);
+// A quotation from the Qurʾan: ﴿…﴾ in the Arabic, «…» in the translation
+const QURAN_QUOTE = /﴿[^﴾]*﴾|«[^»]*»/g;
 
-  return boldParts.map((part, index) => {
-    if (part.startsWith('«') && part.endsWith('»')) {
-      const innerText = part;
-      return (
-        <span key={`bold-${index}`} className="text-bold-underline">
-          {applyItalicFormatting(innerText)}
-        </span>
-      );
-    } else {
-      return <React.Fragment key={`text-${index}`}>{applyItalicFormatting(part)}</React.Fragment>;
-    }
-  });
+/**
+ * The words from `start` to `end`, as they are read: transliterations in italics, and what is quoted
+ * from the Qurʾan in its own colour. The quotations are found in the whole text, since a footnote
+ * within one (which divides the text there) would hide where it ends.
+ */
+const formatWords = (text: string, start: number, end: number, isArabic: boolean): React.ReactNode => {
+  const words = (from: number, to: number) => {
+    const part = quoteMarks(text.slice(from, to));
+    return isArabic ? part : applyItalicFormatting(part);
+  };
+  const parts: React.ReactNode[] = [];
+  let at = start;
+  for (const match of text.matchAll(QURAN_QUOTE)) {
+    const from = Math.max(match.index, start);
+    const to = Math.min(match.index + match[0].length, end);
+    if (from >= to) continue;
+    if (from > at) parts.push(<React.Fragment key={at}>{words(at, from)}</React.Fragment>);
+    parts.push(<span key={`quran-${from}`} className="quran-quote">{words(from, to)}</span>);
+    at = to;
+  }
+  if (at < end) parts.push(<React.Fragment key={at}>{words(at, end)}</React.Fragment>);
+  return parts;
 };
 
 export const formatTextWithFootnotes = (
@@ -74,12 +64,8 @@ export const formatTextWithFootnotes = (
   isArabic: boolean = false,
   currentSection?: string
 ): React.ReactNode => {
-  if (!text || !footnotes || footnotes.length === 0) {
-    if (!isArabic) {
-      return wrapTextReferences(text);
-    }
-    return formatTextWithBold(text, isArabic);
-  }
+  if (!text) return text;
+  if (!footnotes || footnotes.length === 0) return formatWords(text, 0, text.length, isArabic);
 
   const relevantFootnotes = currentSection
     ? footnotes.filter((footnote) => {
@@ -96,9 +82,7 @@ export const formatTextWithFootnotes = (
     })
     : footnotes;
 
-  if (relevantFootnotes.length === 0) {
-    return formatTextWithBold(text, isArabic);
-  }
+  if (relevantFootnotes.length === 0) return formatWords(text, 0, text.length, isArabic);
 
   const result: React.ReactNode[] = [];
   let lastIndex = 0;
@@ -211,10 +195,9 @@ export const formatTextWithFootnotes = (
     const occurrence = finalOccurrences[i];
 
     if (occurrence.position > lastIndex) {
-      const beforeText = text.substring(lastIndex, occurrence.position);
       result.push(
         <React.Fragment key={`before-${occurrence.position}`}>
-          {isArabic ? formatTextWithBold(beforeText, isArabic) : applyItalicFormatting(beforeText)}
+          {formatWords(text, lastIndex, occurrence.position, isArabic)}
         </React.Fragment>
       );
     }
@@ -230,7 +213,7 @@ export const formatTextWithFootnotes = (
           id={`footnote-ref-${fn.id}-${isArabic ? "arabic" : "english"}`}
           className="scroll-mt-32"
         >
-          {occurrence.word}
+          {formatWords(text, occurrence.position, occurrence.position + occurrence.word.length, isArabic)}
           <sup className="footnote-sup">{fn.number}</sup>
         </span>
       </FootnoteTooltip>
@@ -240,10 +223,9 @@ export const formatTextWithFootnotes = (
   }
 
   if (lastIndex < text.length) {
-    const remainingText = text.substring(lastIndex);
     result.push(
       <React.Fragment key="remaining">
-        {isArabic ? formatTextWithBold(remainingText, isArabic) : applyItalicFormatting(remainingText)}
+        {formatWords(text, lastIndex, text.length, isArabic)}
       </React.Fragment>
     );
   }
@@ -346,9 +328,11 @@ export const normalizeForSort = (text: string): string => {
   return normalized
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/^[''"‘“’ʿʾ]+/, '')
-    .trim()
+    // Neither an article nor an ʿayn counts: "(The) Book" is under B, and "al-ʿAbbās" under A
+    .replace(/^\s*\(the\)/i, '')
+    .replace(/^[\s'"‘“’ʿʾ]+/, '')
     .replace(/^al[\s\-']+/i, '')
+    .replace(/^[\s'"‘“’ʿʾ]+/, '')
     .trim()
     .toLowerCase();
 };

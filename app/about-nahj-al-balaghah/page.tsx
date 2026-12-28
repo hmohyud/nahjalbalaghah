@@ -74,18 +74,16 @@ export default function AboutNahjPage() {
 
           {/* Download CTA */}
           <div
-            className={`transition-all duration-700 delay-400 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}
+            className={`static-page__hero-action transition-all duration-700 delay-400 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}
           >
             {/* A plain link: Next's own fetches what it points at ahead of the click, here a 22 MB file */}
             <a
               href="/pdfs/TQ-Introduction-to-Nahj-al-Balaghah.pdf"
               download
-              className="static-page__cta-wrapper"
+              className="static-page__cta-btn--outline"
             >
-              <button className="static-page__cta-btn--outline">
-                <Download className="w-4 h-4" />
-                <span>Download Introduction PDF</span>
-              </button>
+              <Download className="w-4 h-4" />
+              <span>Download Introduction PDF</span>
             </a>
           </div>
         </div>
@@ -102,11 +100,11 @@ export default function AboutNahjPage() {
             <div className="static-page__panel-inner">
               <div className="static-page__body-text">
                 <p className="static-page__body-text--lg">
-                  <span className="static-page__text-highlight static-page__text-highlight--xl">Nahj al-Balaghah</span> (<span className="font-taha" dir="rtl" lang="ar">&#1606;&#1614;&#1607;&#1618;&#1580; &#1575;&#1604;&#1576;&#1614;&#1604;&#1614;&#1575;&#1594;&#1577;</span>, "The Way of Eloquence") is a collection of sermons, letters, and sayings attributed to Imam Ali ibn Abi Talib (AS), the cousin and son-in-law of Prophet Muhammad (PBUH), and the fourth caliph in Sunni Islam and the first Imam in Shia Islam.
+                  <span className="static-page__text-highlight static-page__text-highlight--xl">Nahj al-Balaghah</span> (<span className="font-taha" dir="rtl" lang="ar">&#1606;&#1614;&#1607;&#1618;&#1580; &#1575;&#1604;&#1576;&#1614;&#1604;&#1614;&#1575;&#1594;&#1577;</span>, “The Way of Eloquence”) is a collection of sermons, letters, and sayings attributed to Imam Ali ibn Abi Talib (AS), the cousin and son-in-law of Prophet Muhammad (PBUH), and the fourth caliph in Sunni Islam and the first Imam in Shia Islam.
                 </p>
 
                 <p>
-                  Compiled in the 10th century CE by Sharif al-Radi, a renowned Shia scholar, this work is celebrated as one of the most significant pieces of Arabic literature and Islamic thought. It addresses themes of governance, justice, spirituality, ethics, and human nature with profound eloquence and wisdom.
+                  Compiled by Sharif al-Radi, a renowned Shia scholar, who completed it in 1010 CE (400 AH), this work is celebrated as one of the most significant pieces of Arabic literature and Islamic thought. It addresses themes of governance, justice, spirituality, ethics, and human nature with profound eloquence and wisdom.
                 </p>
 
                 {/* Divider */}
@@ -194,10 +192,10 @@ export default function AboutNahjPage() {
             Explore the sermons, letters, and sayings that have inspired generations of seekers.
           </p>
           <Link href="/orations" className="group static-page__cta-wrapper">
-            <button className="static-page__cta-btn">
+            <span className="static-page__cta-btn">
               <span>Start Reading</span>
               <ArrowRight className="w-4 h-4" />
-            </button>
+            </span>
             <div className="static-page__cta-corner static-page__cta-corner--tl" />
             <div className="static-page__cta-corner static-page__cta-corner--br" />
           </Link>

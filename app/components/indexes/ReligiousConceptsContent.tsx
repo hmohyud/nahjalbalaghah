@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
-import { X, Book, ArrowRight, Scale } from 'lucide-react';
+import { X, Book, Scale } from 'lucide-react';
 import { religiousConceptsApi, ReligiousConcept, ReligiousConceptsFilters } from '@/api';
 import { Button, Input } from '@/app/components/ui';
 import { Pagination, AlphabetChips } from '@/app/components/content-widgets';
 import { IndexListingSkeleton } from '@/app/components/indexes/index-skeletons';
+import { RowEnd, Showing, entryLetter } from '@/app/components/indexes/index-row';
 import { normalizeForSort, normalizeArabic } from '@/app/utils/text-formatting';
 
 export default function ReligiousConceptsContent() {
@@ -141,6 +143,11 @@ export default function ReligiousConceptsContent() {
     handleApplyFilters(updatedFilters);
   };
 
+  // The letters some concept begins with, so that none of the others leads to an empty list
+  const hasLetter = (letter: string) => allItems.length === 0 || allItems.some(item =>
+    normalizeArabic(item.word_arabic || '').startsWith(letter)
+  );
+
   // The table's columns and header, the same while the concepts load
   const tableCols = (
     <>
@@ -153,7 +160,7 @@ export default function ReligiousConceptsContent() {
     <>
       <th className="index-content__th index-content__th--right">Section</th>
       <th className="index-content__th index-content__th--right index-content__th--nowrap">Arabic</th>
-      <th className="index-content__th index-content__th--end">Text References</th>
+      <th className="index-content__th index-content__th--end">References</th>
     </>
   );
 
@@ -191,7 +198,8 @@ export default function ReligiousConceptsContent() {
                 {hasActiveFilters && (
                   <Button
                     onClick={handleClearFilters}
-                    variant='danger'
+                    variant='outlined'
+                    size='sm'
                     icon={<X className="w-4 h-4" />}
                   >
                     Clear Filters
@@ -202,7 +210,7 @@ export default function ReligiousConceptsContent() {
               <div className="index-content__filter-grid-2">
                 <Input
                   label="Arabic Word"
-                  placeholder="Search Arabic..."
+                  placeholder="ابحث بالعربية…"
                   value={filters.word_arabic}
                   onChange={(e) => setFilters({ ...filters, word_arabic: e.target.value })}
                   className="text-align-right font-taha"
@@ -219,6 +227,7 @@ export default function ReligiousConceptsContent() {
             selectedLetter={filters.startsWith_arabic || ''}
             onSelectLetter={handleLetterSelect}
             language="Arabic"
+            hasLetter={hasLetter}
           />
         </div>
 
@@ -263,7 +272,7 @@ export default function ReligiousConceptsContent() {
             <>
               <div className="index-content__results-bar">
                 <div className="index-content__results-count">
-                  Showing <span className="index-content__results-count-bold">{items.length}</span> of <span className="index-content__results-count-bold">{total}</span> results
+                  <Showing page={page} pageSize={pageSize} total={total} of={['concept', 'concepts']} />
                 </div>
                 {totalPages > 1 && (
                   <Pagination
@@ -271,6 +280,7 @@ export default function ReligiousConceptsContent() {
                     totalPages={totalPages}
                     onPageChange={handlePageChange}
                     loading={loading}
+                    showRange={false}
                   />
                 )}
               </div>
@@ -301,20 +311,16 @@ export default function ReligiousConceptsContent() {
                             >
                               <td className="index-content__td">
                                 <div className="index-content__section-badge--alt">
-                                  {item.section || '-'}
+                                  {entryLetter(item.word_arabic, item.section)}
                                 </div>
                               </td>
                               <td className="index-content__td index-content__td--right" dir="rtl">
-                                <span className="index-content__cell-word font-taha">
-                                  {item.word_arabic || '-'}
-                                </span>
+                                <Link href={targetUrl} onClick={event => event.stopPropagation()} className="index-content__cell-word font-taha">
+                                  {item.word_arabic || '–'}
+                                </Link>
                               </td>
                               <td className="index-content__td">
-                                <div className="index-content__arrow-cell">
-                                  <div className="index-content__arrow-btn rotate-180">
-                                    <ArrowRight className="w-4 h-4" />
-                                  </div>
-                                </div>
+                                <RowEnd references={item.text_numbers} arabic />
                               </td>
                             </tr>
                           );
@@ -334,10 +340,10 @@ export default function ReligiousConceptsContent() {
                     : '#';
 
                   return (
-                    <div
+                    <Link
                       key={item.id}
+                      href={targetUrl}
                       className="index-content__mobile-card"
-                      onClick={() => name && router.push(targetUrl)}
                       dir="rtl"
                     >
                       <div className="index-content__corner-tl--hover" />
@@ -348,11 +354,9 @@ export default function ReligiousConceptsContent() {
                             {item.word_arabic || '-'}
                           </div>
                         </div>
-                        <div className="index-content__arrow-btn rotate-180">
-                          <ArrowRight className="w-4 h-4" />
-                        </div>
+                        <RowEnd references={item.text_numbers} arabic />
                       </div>
-                    </div>
+                    </Link>
                   );
                 })}
               </div>
@@ -363,6 +367,8 @@ export default function ReligiousConceptsContent() {
                     totalPages={totalPages}
                     onPageChange={handlePageChange}
                     loading={loading}
+                    showRange={false}
+                    label="Pages, below the list"
                   />
                 </div>
               )}

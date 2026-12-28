@@ -12,6 +12,12 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "images.stockcake.com",
       },
+      // Manuscript scans, for the sizes the CMS hasn't made (see toPageImage)
+      {
+        protocol: "https",
+        hostname: "cms.nahjalbalaghah.org",
+        pathname: "/uploads/**",
+      },
     ],
   },
   // Google sign-in runs through the site's own address (NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN set to the

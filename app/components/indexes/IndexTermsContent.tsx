@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
-import { X, Book, ArrowRight, Languages } from 'lucide-react';
+import { X, Book, Languages } from 'lucide-react';
 import { indexTermsApi, IndexTerm, IndexTermsFilters } from '@/api';
 import { Button, Input } from '@/app/components/ui';
 import { Pagination, AlphabetChips } from '@/app/components/content-widgets';
 import { IndexListingSkeleton } from '@/app/components/indexes/index-skeletons';
+import { RowEnd, Showing } from '@/app/components/indexes/index-row';
 import { normalizeForSort } from '@/app/utils/text-formatting';
 
 export default function IndexTermsContent() {
@@ -140,19 +142,24 @@ export default function IndexTermsContent() {
     handleApplyFilters(updatedFilters);
   };
 
+  // The letters some term begins with, so that none of the others leads to an empty list
+  const hasLetter = (letter: string) => allTerms.length === 0 || allTerms.some(item =>
+    normalizeForSort(item.word_english || '').startsWith(letter.toLowerCase())
+  );
+
   // The table's columns and header, the same while the terms load
   const tableCols = (
     <>
       <col className="index-content__col-sm" />
-      <col className="index-content__col-quarter" />
       <col />
+      <col className="index-content__col-numbers" />
     </>
   );
   const tableHead = (
     <>
       <th className="index-content__th">Section</th>
       <th className="index-content__th">English Word</th>
-      <th className="index-content__th index-content__th--end">Text References</th>
+      <th className="index-content__th index-content__th--end">References</th>
     </>
   );
 
@@ -190,7 +197,8 @@ export default function IndexTermsContent() {
                 {hasActiveFilters && (
                   <Button
                     onClick={handleClearFilters}
-                    variant='danger'
+                    variant='outlined'
+                    size='sm'
                     icon={<X className="w-4 h-4" />}
                   >
                     Clear Filters
@@ -201,7 +209,7 @@ export default function IndexTermsContent() {
               <div className="index-content__filter-grid-2">
                 <Input
                   label="English Word"
-                  placeholder="Search English word..."
+                  placeholder="Search English word…"
                   value={filters.word_english}
                   onChange={(e) => setFilters({ ...filters, word_english: e.target.value })}
                 />
@@ -216,6 +224,7 @@ export default function IndexTermsContent() {
             selectedLetter={filters.startsWith_english || ''}
             onSelectLetter={handleLetterSelect}
             language="English"
+            hasLetter={hasLetter}
           />
         </div>
 
@@ -260,7 +269,7 @@ export default function IndexTermsContent() {
             <>
               <div className="index-content__results-bar">
                 <div className="index-content__results-count">
-                  Showing <span className="index-content__results-count-bold">{(page - 1) * pageSize + 1}</span>-<span className="index-content__results-count-bold">{Math.min(page * pageSize, total)}</span> of <span className="index-content__results-count-bold">{total}</span> terms
+                  <Showing page={page} pageSize={pageSize} total={total} of={['term', 'terms']} />
                 </div>
                 {totalPages > 1 && (
                   <Pagination
@@ -268,6 +277,7 @@ export default function IndexTermsContent() {
                     totalPages={totalPages}
                     onPageChange={handlePageChange}
                     loading={loading}
+                    showRange={false}
                   />
                 )}
               </div>
@@ -305,15 +315,13 @@ export default function IndexTermsContent() {
                                   {term.section}
                                 </span>
                               </td>
-                              <td className="index-content__td--hoverable">
-                                {term.word_english || '-'}
+                              <td className="index-content__td">
+                                <Link href={targetUrl} onClick={event => event.stopPropagation()} className="index-content__cell-word">
+                                  {term.word_english?.trim() || '–'}
+                                </Link>
                               </td>
                               <td className="index-content__td">
-                                <div className="index-content__arrow-cell">
-                                  <div className="index-content__arrow-btn">
-                                    <ArrowRight className="w-4 h-4" />
-                                  </div>
-                                </div>
+                                <RowEnd references={term.text_numbers} />
                               </td>
                             </tr>
                           );
@@ -337,10 +345,10 @@ export default function IndexTermsContent() {
                     : '#';
 
                   return (
-                    <div
+                    <Link
                       key={term.id}
+                      href={targetUrl}
                       className="index-content__mobile-card"
-                      onClick={() => word && router.push(targetUrl)}
                       dir="ltr"
                     >
                       <div className="index-content__corner-tl--hover" />
@@ -351,14 +359,12 @@ export default function IndexTermsContent() {
                         </span>
                         <div className="index-content__mobile-card-content">
                           <div className="index-content__mobile-card-word">
-                            {term.word_english || '-'}
+                            {term.word_english?.trim() || '–'}
                           </div>
                         </div>
-                        <div className="index-content__arrow-btn">
-                          <ArrowRight className="w-4 h-4" />
-                        </div>
+                        <RowEnd references={term.text_numbers} />
                       </div>
-                    </div>
+                    </Link>
                   );
                 })}
               </div>
@@ -369,6 +375,8 @@ export default function IndexTermsContent() {
                     totalPages={totalPages}
                     onPageChange={handlePageChange}
                     loading={loading}
+                    showRange={false}
+                    label="Pages, below the list"
                   />
                 </div>
               )}

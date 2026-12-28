@@ -64,14 +64,13 @@ const Footer = () => {
             </Link>
             <p className="footer__description">
               A comprehensive digital archive preserving and presenting the sermons,
-              letters, and sayings of Imam Ali ibn Abi Talib, compiled by Sharif al-Radi
-              in the 10th century.
+              letters, and sayings of Imam Ali ibn Abi Talib, compiled by Sharif al-Radi.
             </p>
 
             {/* Decorative line */}
             <div className="footer__est-line">
               <div className="footer__est-dash" />
-              <span className="footer__est-text">EST. 1000 CE</span>
+              <span className="footer__est-text">Completed 400 AH · 1010 CE</span>
             </div>
           </div>
 

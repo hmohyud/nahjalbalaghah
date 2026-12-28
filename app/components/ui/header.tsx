@@ -168,7 +168,7 @@ const Header = () => {
               </div>
             </Link>
 
-            <nav className="header__nav">
+            <nav className="header__nav" aria-label="Main">
               <Link href="/" className="header__nav-link">
                 <span className={`header__nav-text ${pathname === '/'
                   ? 'header__nav-text--active'
@@ -314,7 +314,7 @@ const Header = () => {
             }`}
         >
           <div className="header__mobile-inner">
-            <nav>
+            <nav aria-label="Main">
               <Link
                 href="/"
                 onClick={() => setIsMenuOpen(false)}

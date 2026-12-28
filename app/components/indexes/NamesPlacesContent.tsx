@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
-import { X, Book, ArrowRight, MapPin } from 'lucide-react';
+import { X, Book, MapPin } from 'lucide-react';
 import { namePlacesApi, NamePlace, NamePlacesFilters } from '@/api';
 import { Button, Input, Select } from '@/app/components/ui';
 import { Pagination, AlphabetChips } from '@/app/components/content-widgets';
 import { IndexListingSkeleton } from '@/app/components/indexes/index-skeletons';
+import { RowEnd, Showing, arabicName, entryLetter } from '@/app/components/indexes/index-row';
 import { normalizeForSort, normalizeArabic } from '@/app/utils/text-formatting';
 
 export default function NamesPlacesContent() {
@@ -174,21 +176,31 @@ export default function NamesPlacesContent() {
     handleApplyFilters(updatedFilters);
   };
 
+  const isArabic = appliedFilters.language === 'Arabic';
+
+  // The letters some name begins with, so that none of the others leads to an empty list
+  const hasLetter = (letter: string) => allItems.length === 0 || allItems.some(item =>
+    filters.language === 'Arabic'
+      ? normalizeArabic(item.word_arabic || '').startsWith(letter)
+      : normalizeForSort(item.word_english || '').startsWith(letter.toLowerCase())
+  );
+
   // The table's columns and header, the same while the names and places load
   const tableCols = (
     <>
       <col className="index-content__col-sm" />
-      {appliedFilters.language === 'English' && <col className="index-content__col-quarter" />}
-      {appliedFilters.language === 'Arabic' && <col className="index-content__col-fifth" />}
       <col />
+      <col />
+      <col className="index-content__col-numbers" />
     </>
   );
   const tableHead = (
     <>
-      <th className={`index-content__th ${appliedFilters.language === 'Arabic' ? 'index-content__th--right' : ''}`}>Section</th>
-      {appliedFilters.language === 'English' && <th className="index-content__th">English</th>}
-      {appliedFilters.language === 'Arabic' && <th className="index-content__th index-content__th--right index-content__th--nowrap">Arabic</th>}
-      <th className="index-content__th index-content__th--end">Text References</th>
+      <th className={`index-content__th ${isArabic ? 'index-content__th--right' : ''}`}>Section</th>
+      {(isArabic ? ['Arabic', 'English'] : ['English', 'Arabic']).map(language => (
+        <th key={language} className={`index-content__th ${language === 'Arabic' ? 'index-content__th--right' : 'index-content__th--left'}`}>{language}</th>
+      ))}
+      <th className="index-content__th index-content__th--end">References</th>
     </>
   );
 
@@ -223,7 +235,8 @@ export default function NamesPlacesContent() {
                 {hasActiveFilters && (
                   <Button
                     onClick={handleClearFilters}
-                    variant='danger'
+                    variant='outlined'
+                    size='sm'
                     icon={<X className="w-4 h-4" />}
                   >
                     Clear Filters
@@ -241,20 +254,21 @@ export default function NamesPlacesContent() {
                       { value: 'English', label: 'English' },
                       { value: 'Arabic', label: 'Arabic' }
                     ]}
+                    label="Language"
                     placeholder="Select Language"
                   />
                 </div>
                 {filters.language === 'English' ? (
                   <Input
                     label="English Word"
-                    placeholder="Search English..."
+                    placeholder="Search English…"
                     value={filters.word_english}
                     onChange={(e) => setFilters({ ...filters, word_english: e.target.value })}
                   />
                 ) : (
                   <Input
                     label="Arabic Word"
-                    placeholder="Search Arabic..."
+                    placeholder="ابحث بالعربية…"
                     value={filters.word_arabic}
                     onChange={(e) => setFilters({ ...filters, word_arabic: e.target.value })}
                     className="text-align-right font-taha"
@@ -272,6 +286,7 @@ export default function NamesPlacesContent() {
             selectedLetter={filters.language === 'English' ? (filters.startsWith_english || '') : (filters.startsWith_arabic || '')}
             onSelectLetter={handleLetterSelect}
             language={filters.language || 'English'}
+            hasLetter={hasLetter}
           />
         </div>
 
@@ -282,8 +297,9 @@ export default function NamesPlacesContent() {
               label="Loading the names and places"
               cols={tableCols}
               head={tableHead}
-              dir={appliedFilters.language === 'Arabic' ? 'rtl' : 'ltr'}
+              dir={isArabic ? 'rtl' : 'ltr'}
               badge
+              twoLanguages
             />
           ) : error ? (
             <div className="index-content__state-wrapper">
@@ -316,7 +332,7 @@ export default function NamesPlacesContent() {
             <>
               <div className="index-content__results-bar">
                 <div className="index-content__results-count">
-                  Showing <span className="index-content__results-count-bold">{items.length}</span> of <span className="index-content__results-count-bold">{total}</span> results
+                  <Showing page={page} pageSize={pageSize} total={total} of={['entry', 'entries']} />
                 </div>
                 {totalPages > 1 && (
                   <Pagination
@@ -324,6 +340,7 @@ export default function NamesPlacesContent() {
                     totalPages={totalPages}
                     onPageChange={handlePageChange}
                     loading={loading}
+                    showRange={false}
                   />
                 )}
               </div>
@@ -333,7 +350,7 @@ export default function NamesPlacesContent() {
                   <div className="index-content__corner-tl" />
                   <div className="index-content__corner-br" />
                   <div className="index-content__table-scroll">
-                    <table className="index-content__table" dir={appliedFilters.language === 'Arabic' ? 'rtl' : 'ltr'}>
+                    <table className="index-content__table" dir={isArabic ? 'rtl' : 'ltr'}>
                       <colgroup>{tableCols}</colgroup>
                       <thead className="index-content__thead">
                         <tr>{tableHead}</tr>
@@ -356,30 +373,27 @@ export default function NamesPlacesContent() {
                               onClick={() => name && router.push(targetUrl)}
                             >
                               <td className="index-content__td">
-                                <div className={`index-content__section-badge--alt ${appliedFilters.language === 'Arabic' ? 'font-taha' : ''}`}>
-                                  {appliedFilters.language === 'Arabic' ? (item.word_arabic ? item.word_arabic.charAt(0) : '-') : (item.section || '-')}
+                                <div className={`index-content__section-badge--alt ${isArabic ? 'font-taha' : ''}`}>
+                                  {isArabic ? entryLetter(item.word_arabic) : entryLetter(item.word_english, item.section)}
                                 </div>
                               </td>
-                              {appliedFilters.language === 'English' && (
-                                <td className="index-content__td">
-                                  <span className="index-content__cell-word">
-                                    {item.word_english || '-'}
-                                  </span>
-                                </td>
-                              )}
-                              {appliedFilters.language === 'Arabic' && (
-                                <td className="index-content__td index-content__td--right" dir="rtl">
-                                  <span className="index-content__cell-word font-taha">
-                                    {item.word_arabic || '-'}
-                                  </span>
-                                </td>
-                              )}
+                              {(isArabic ? ['ar', 'en'] : ['en', 'ar']).map((lang, i) => {
+                                const word = lang === 'ar' ? arabicName(item.word_arabic) : item.word_english;
+                                return (
+                                  <td
+                                    key={lang}
+                                    className={`index-content__td ${lang === 'ar' ? 'index-content__td--right font-taha' : 'index-content__td--left'}`}
+                                    dir={lang === 'ar' ? 'rtl' : 'ltr'}
+                                    lang={lang}
+                                  >
+                                    {i === 0
+                                      ? <Link href={targetUrl} onClick={event => event.stopPropagation()} className="index-content__cell-word">{word || '–'}</Link>
+                                      : <span className="index-content__cell-other">{word}</span>}
+                                  </td>
+                                );
+                              })}
                               <td className="index-content__td">
-                                <div className="index-content__arrow-cell">
-                                  <div className={`index-content__arrow-btn ${appliedFilters.language === 'Arabic' ? 'rotate-180' : ''}`}>
-                                    <ArrowRight className="w-4 h-4" />
-                                  </div>
-                                </div>
+                                <RowEnd references={item.text_numbers} arabic={isArabic} />
                               </td>
                             </tr>
                           );
@@ -402,32 +416,26 @@ export default function NamesPlacesContent() {
                     : '#';
 
                   return (
-                    <div
+                    <Link
                       key={item.id}
+                      href={targetUrl}
                       className="index-content__mobile-card"
-                      onClick={() => name && router.push(targetUrl)}
-                      dir={appliedFilters.language === 'Arabic' ? 'rtl' : 'ltr'}
+                      dir={isArabic ? 'rtl' : 'ltr'}
                     >
                       <div className="index-content__corner-tl--hover" />
                       <div className="index-content__corner-br--hover" />
                       <div className="index-content__mobile-card-inner">
                         <div className="index-content__mobile-card-content">
-                          {appliedFilters.language === 'English' && (
-                            <div className="index-content__mobile-card-word">
-                              {item.word_english || '-'}
-                            </div>
-                          )}
-                          {appliedFilters.language === 'Arabic' && (
-                            <div className="index-content__mobile-card-word font-taha" dir="rtl">
-                              {item.word_arabic || '-'}
-                            </div>
+                          <div className={`index-content__mobile-card-word ${isArabic ? 'font-taha' : ''}`} lang={isArabic ? 'ar' : 'en'}>
+                            {(isArabic ? arabicName(name) : name) || '–'}
+                          </div>
+                          {!isArabic && item.word_arabic && (
+                            <div className="index-content__cell-other font-taha" dir="rtl" lang="ar">{arabicName(item.word_arabic)}</div>
                           )}
                         </div>
-                        <div className={`index-content__arrow-btn ${appliedFilters.language === 'Arabic' ? 'rotate-180' : ''}`}>
-                          <ArrowRight className="w-4 h-4" />
-                        </div>
+                        <RowEnd references={item.text_numbers} arabic={isArabic} />
                       </div>
-                    </div>
+                    </Link>
                   );
                 })}
               </div>
@@ -438,6 +446,8 @@ export default function NamesPlacesContent() {
                     totalPages={totalPages}
                     onPageChange={handlePageChange}
                     loading={loading}
+                    showRange={false}
+                    label="Pages, below the list"
                   />
                 </div>
               )}

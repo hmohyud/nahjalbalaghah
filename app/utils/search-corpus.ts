@@ -1,18 +1,10 @@
 import { api } from '@/api';
+import { cleanText, tocLine } from './cms-text';
 import { indexDocs, normalizeQuery, type IndexedDoc, type SearchDoc, type SearchField, type SearchType } from './search';
 
 const POST_TYPES: Record<SearchType, string> = { orations: 'Oration', letters: 'Letter', sayings: 'Saying' };
 export const SEARCH_TYPES: SearchType[] = ['orations', 'letters', 'sayings'];
 
-// The CMS marks quotations with <…> (not HTML); only real (lower-case) markup and footnote markers
-// are dropped, so a quotation like "<I beg God’s forgiveness!>" stays searchable
-const HTML_TAG = /<\/?(?:center|span|p|div|br|b|i|em|strong|u)(?:\s+[a-z-]+=(?:\"[^\"]*\"|'[^']*'))*\s*\/?>/g;
-const clean = (text: string | null | undefined, lang: 'ar' | 'en') => {
-  const base = (text || '').replace(HTML_TAG, ' ').replace(/&nbsp;/gi, ' ').replace(/\[\d+\]/g, '');
-  return (lang === 'ar' ? base.replace(/</g, '«').replace(/>/g, '»') : base.replace(/</g, '“').replace(/>/g, '”'))
-    .replace(/[ \t]+/g, ' ')
-    .trim();
-};
 const isArabic = (text: string) => /[؀-ۿ]/.test(text) && !/[A-Za-z]/.test(text);
 const english = (translations: any[] | undefined) => (translations || []).find(t => t?.type === 'en' && t?.text)?.text || '';
 
@@ -60,14 +52,14 @@ function toDocs(base: any, type: SearchType, edition: string): SearchDoc[] {
   );
   const posts = ofEdition.filter((p: any) => !p.type || p.type === POST_TYPES[type]);
   const shared = ofEdition.length > 1;
-  const heading = clean(base.heading && base.heading !== 'Untitled' ? base.heading : '', 'en');
-  const tocEnglish = clean(base.TocEnglish, 'en');
-  const tocArabic = clean(base.TocArabic, 'ar');
+  const heading = cleanText(base.heading && base.heading !== 'Untitled' ? base.heading : '');
+  const tocEnglish = cleanText(base.TocEnglish);
+  const tocArabic = tocLine(base.TocArabic);
 
   return posts.map((post: any) => {
     const fields: SearchField[] = [];
     const add = (text: string, lang: 'ar' | 'en', extra: Partial<SearchField> = {}) => {
-      const value = clean(text, lang);
+      const value = cleanText(text);
       if (value) fields.push({ text: value, lang, ...extra });
     };
     add(post.title, 'ar');

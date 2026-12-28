@@ -127,6 +127,7 @@ const EditionColumn = ({
             options={editionOptions}
             value={selectedEditionId}
             onChange={handleEditionChange}
+            label="Edition"
             placeholder="Select Edition"
             className="w-full"
           />
@@ -135,6 +136,7 @@ const EditionColumn = ({
               options={displayOptions}
               value={displayMode}
               onChange={(value) => setDisplayMode(value as any)}
+              label="Display"
               placeholder="Display"
               className="flex-1"
             />
@@ -143,6 +145,7 @@ const EditionColumn = ({
                 options={translationOptions}
                 value={selectedTranslation}
                 onChange={setSelectedTranslation}
+                label="Translation"
                 placeholder="Translation"
                 className="flex-1"
               />

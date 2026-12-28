@@ -5,10 +5,6 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Contact',
   description: 'Get in touch with Nahj al-Balaghah. Reach out for inquiries, support, or feedback. We value your connection.',
-  openGraph: {
-    title: 'Contact | Nahj al-Balaghah',
-    description: 'Get in touch with Nahj al-Balaghah. Reach out for inquiries, support, or feedback.',
-  }
 };
 
 export default function ContactUsPage() {

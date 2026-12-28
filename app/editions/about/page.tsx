@@ -1,7 +1,18 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import { BookOpen } from 'lucide-react';
 import PDFViewer from '@/app/components/pdf-viewer';
 import Flourish from '@/app/components/flourish';
+import { linkPreview } from '@/app/utils/link-preview';
+import { requestOrigin } from '@/app/utils/request-origin';
+
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...linkPreview(await requestOrigin()),
+    title: 'About this edition',
+    description: 'Notes on an edition of Nahj al-Balaghah, by its editor.',
+  };
+}
 
 type SearchParams = { [key: string]: string | string[] | undefined };
 

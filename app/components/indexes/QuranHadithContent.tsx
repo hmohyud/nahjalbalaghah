@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { X, Book, ArrowRight, Bookmark } from 'lucide-react';
 import { quranHadithApi, QuranHadith, QuranHadithFilters } from '@/api';
 import { Button, Input, Select } from '@/app/components/ui';
 import { Pagination, AlphabetChips } from '@/app/components/content-widgets';
 import { IndexListingSkeleton, QuranHadithCardSkeleton, QuranHadithRowSkeleton } from '@/app/components/indexes/index-skeletons';
+import { Showing } from '@/app/components/indexes/index-row';
 import { normalizeForSort } from '@/app/utils/text-formatting';
 
 export default function QuranHadithContent() {
@@ -287,7 +289,8 @@ export default function QuranHadithContent() {
                 {hasActiveFilters && (
                   <Button
                     onClick={handleClearFilters}
-                    variant='danger'
+                    variant='outlined'
+                    size='sm'
                     icon={<X className="w-4 h-4" />}
                   >
                     {isArabic ? 'مسح عوامل التصفية' : 'Clear Filters'}
@@ -305,6 +308,7 @@ export default function QuranHadithContent() {
                       { value: 'English', label: isArabic ? 'الإنجليزية' : 'English' },
                       { value: 'Arabic', label: isArabic ? 'العربية' : 'Arabic' }
                     ]}
+                    label="Language"
                     placeholder={isArabic ? 'اختر اللغة' : 'Select Language'}
                   />
                 </div>
@@ -323,6 +327,7 @@ export default function QuranHadithContent() {
                       { value: 'Poetry', label: isArabic ? 'الشعر' : 'Poetry' },
                       { value: 'Proverbs', label: isArabic ? 'الأمثال' : 'Proverbs' }
                     ]}
+                    label="Reference"
                     placeholder={isArabic ? 'اختر المرجع' : 'Select Reference'}
                   />
                 </div>
@@ -339,6 +344,7 @@ export default function QuranHadithContent() {
                           label: filters.language === 'Arabic' && surah.arabicName ? surah.arabicName : surah.name
                         }))
                       ]}
+                      label="Surah"
                       placeholder={isArabic ? 'اختر السورة' : 'Select a Surah'}
                     />
                   </div>
@@ -346,14 +352,14 @@ export default function QuranHadithContent() {
                 {filters.language === 'English' ? (
                   <Input
                     label="Search Translation"
-                    placeholder="Search translation..."
+                    placeholder="Search translation…"
                     value={filters.verse_translation}
                     onChange={(e) => setFilters({ ...filters, verse_translation: e.target.value })}
                   />
                 ) : (
                   <Input
                     label="البحث في النص العربي"
-                    placeholder="ابحث بالعربية..."
+                    placeholder="ابحث بالعربية…"
                     value={filters.verse_text}
                     onChange={(e) => setFilters({ ...filters, verse_text: e.target.value })}
                     className="text-align-right font-taha"
@@ -423,9 +429,7 @@ export default function QuranHadithContent() {
                       عرض <span className="index-content__results-count-bold">{items.length}</span> من <span className="index-content__results-count-bold">{total}</span> نتائج
                     </>
                   ) : (
-                    <>
-                      Showing <span className="index-content__results-count-bold">{items.length}</span> of <span className="index-content__results-count-bold">{total}</span> results
-                    </>
+                    <Showing page={page} pageSize={pageSize} total={total} of={['reference', 'references']} />
                   )}
                 </div>
                 {totalPages > 1 && (
@@ -434,6 +438,7 @@ export default function QuranHadithContent() {
                     totalPages={totalPages}
                     onPageChange={handlePageChange}
                     loading={loading}
+                    showRange={false}
                   />
                 )}
               </div>
@@ -464,14 +469,18 @@ export default function QuranHadithContent() {
                             >
                               <td className={`index-content__td ${isArabicResults ? 'index-content__td--right' : ''}`}>
                                 {appliedFilters.reference_type === 'Poetry' ? (
-                                  <span className="index-content__cell-primary">
-                                    {poetLabel || '-'}
-                                  </span>
+                                  <Link href={targetUrl} onClick={event => event.stopPropagation()} className="index-content__cell-primary">
+                                    {poetLabel || '–'}
+                                  </Link>
                                 ) : (
                                   <div className="index-content__source-cell">
-                                    <span className={`index-content__cell-primary ${isArabicResults ? 'font-taha' : ''}`}>
+                                    <Link
+                                      href={targetUrl}
+                                      onClick={event => event.stopPropagation()}
+                                      className={`index-content__cell-primary ${isArabicResults ? 'font-taha' : ''}`}
+                                    >
                                       {getReferenceLabel(item)}
-                                    </span>
+                                    </Link>
                                     {!isArabicResults && getTitleLabel(item) !== '-' && (
                                       <span className="index-content__cell-secondary">
                                         {getTitleLabel(item)}
@@ -535,10 +544,10 @@ export default function QuranHadithContent() {
                   const targetUrl = getTargetUrl(item);
 
                   return (
-                    <div
+                    <Link
                       key={item.id}
+                      href={targetUrl}
                       className="index-content__mobile-card"
-                      onClick={() => router.push(targetUrl)}
                       dir={isArabicResults ? 'rtl' : 'ltr'}
                     >
                       <div className="index-content__corner-tl--hover" />
@@ -586,7 +595,7 @@ export default function QuranHadithContent() {
                           <ArrowRight className="w-4 h-4" />
                         </div>
                       </div>
-                    </div>
+                    </Link>
                   );
                 })}
               </div>
@@ -597,6 +606,8 @@ export default function QuranHadithContent() {
                     totalPages={totalPages}
                     onPageChange={handlePageChange}
                     loading={loading}
+                    showRange={false}
+                    label="Pages, below the list"
                   />
                 </div>
               )}

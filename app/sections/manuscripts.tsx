@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
-import { manuscriptsApi, Manuscript, toPageImage } from '@/api/manuscripts'
+import { manuscriptsApi, Manuscript, showOriginal, toPageImage } from '@/api/manuscripts'
 import { Skeleton, SkeletonRegion } from '@/app/components/skeleton'
 
 // Opens the viewer on this record's section, with its manuscript selected when the record is linked to one
@@ -125,6 +125,7 @@ const FeaturedManuscriptsSection = () => {
                     {manuscript.files && manuscript.files.length > 0 ? (
                       <img
                         src={toPageImage(manuscript.files[0]).preview}
+                        onError={showOriginal(toPageImage(manuscript.files[0]))}
                         alt={manuscript.files[0].alternativeText || manuscript.bookName || 'Manuscript'}
                       />
                     ) : (

@@ -1,296 +1,275 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { type Post, orationsApi, lettersApi } from '@/api/posts';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import {
-  ChevronLeft,
-  ChevronRight,
-  ArrowRight,
-  Calendar,
-  BookOpen,
-  Mail,
-  Filter,
-  Minus,
-  Plus,
-  RotateCcw
-} from 'lucide-react';
+import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, Mail, Minus, Plus, RotateCcw } from 'lucide-react';
+import { postsApi, type Post, type TextType } from '@/api/posts';
+import { textPreview } from '@/app/utils/cms-text';
+import { editionInfo } from '@/app/utils/editions';
+import EditionPicker from '@/app/components/edition-picker';
 import { Skeleton, SkeletonRegion } from '@/app/components/skeleton';
+import { HomeEditionProvider, useHomeEdition } from '@/app/sections/home-edition';
 
-// Points drawn on the track while the texts load: enough to fill it at the widest
-const SKELETON_POINTS = 20;
+type Kind = 'orations' | 'letters';
+const KINDS: Kind[] = ['orations', 'letters'];
+const TYPES: Record<Kind, TextType> = { orations: 'Oration', letters: 'Letter' };
+const ICONS: Record<Kind, typeof BookOpen> = { orations: BookOpen, letters: Mail };
 
-interface TimelineItem {
-  id: number;
-  type: 'oration' | 'letter';
-  displayNumber: number;
-  heading: string;
-  arabicTitle: string;
-  englishSummary: string;
-  arabicSummary: string;
-  tags: { id: number; name: string }[];
-  sermonNumber: string;
+// How wide a number's place on the line can be, in rem. The titles show from TITLED on
+const WIDTHS = [2, 3.75, 6.25, 9.5, 13];
+const USUAL = 3;
+const TITLED = 9.5;
+
+interface Texts {
+  edition: string;
+  byNumber: Record<Kind, Map<number, Post>>;
 }
 
-// Fetch all content using pagination (same approach as content-page.tsx)
-async function fetchAllOrations(): Promise<Post[]> {
-  const batchSize = 100;
-  let currentPage = 1;
-  let hasMore = true;
-  const allData: Post[] = [];
-
-  while (hasMore) {
-    try {
-      const response = await orationsApi.getOrations(currentPage, batchSize);
-      if (!response || !response.data) {
-        break;
-      }
-
-      const filteredData = response.data.filter((item: Post) => item.heading);
-      allData.push(...filteredData);
-
-      const totalPages = response.meta?.pagination?.pageCount || 1;
-      hasMore = currentPage < totalPages;
-      currentPage++;
-    } catch (err) {
-      console.error(`Error fetching orations page ${currentPage}:`, err);
-      break;
-    }
-  }
-
-  return allData;
+interface Place {
+  kind: Kind;
+  number: number;
 }
 
-async function fetchAllLetters(): Promise<Post[]> {
-  const batchSize = 100;
-  let currentPage = 1;
-  let hasMore = true;
-  const allData: Post[] = [];
+const numberOf = (post: Post) => parseInt((post.sermonNumber || '').split('.').pop() || '', 10);
+const placeId = ({ kind, number }: Place) => `timeline-${kind}-${number}`;
+const smoothly = (): ScrollBehavior =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
-  while (hasMore) {
-    try {
-      const response = await lettersApi.getLetters(currentPage, batchSize);
-      if (!response || !response.data) {
-        break;
-      }
-
-      const filteredData = response.data.filter((item: Post) => item.heading);
-      allData.push(...filteredData);
-
-      const totalPages = response.meta?.pagination?.pageCount || 1;
-      hasMore = currentPage < totalPages;
-      currentPage++;
-    } catch (err) {
-      console.error(`Error fetching letters page ${currentPage}:`, err);
-      break;
-    }
-  }
-
-  return allData;
-}
-
-export default function TimelinePage() {
-  const [orations, setOrations] = useState<Post[]>([]);
-  const [letters, setLetters] = useState<Post[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedItem, setSelectedItem] = useState<TimelineItem | null>(null);
-  const [showOrations, setShowOrations] = useState(true);
-  const [showLetters, setShowLetters] = useState(true);
-  const [jumpToNumber, setJumpToNumber] = useState('');
-  const [zoomLevel, setZoomLevel] = useState(1); // 1 = normal, 0.5 = zoomed out, 2 = zoomed in
-  const timelineRef = useRef<HTMLDivElement>(null);
-  const [scrollPosition, setScrollPosition] = useState(0);
+function Timeline() {
+  const { edition, setEdition, editions, editionsFailed } = useHomeEdition();
+  const [texts, setTexts] = useState<Texts | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [shown, setShown] = useState<Record<Kind, boolean>>({ orations: true, letters: true });
+  const [selected, setSelected] = useState<Place | null>(null);
+  // The point the Tab key goes to; the arrow keys go on from it
+  const [current, setCurrent] = useState<Place | null>(null);
+  const [zoom, setZoom] = useState(USUAL);
+  const [jumpTo, setJumpTo] = useState('');
+  const [missing, setMissing] = useState<number | null>(null);
+  const [ends, setEnds] = useState({ start: true, end: false });
+  const stripRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+  // The number to keep in the middle while the places change width
+  const middleRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const loadData = async () => {
-      try {
-        setLoading(true);
-        const [orationsData, lettersData] = await Promise.all([
-          fetchAllOrations(),
-          fetchAllLetters()
-        ]);
-        setOrations(orationsData || []);
-        setLetters(lettersData || []);
-      } catch (err) {
-        console.error('Error loading timeline data:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadData();
+    let cancelled = false;
+    setFailed(false);
+    Promise.all(KINDS.map(kind => postsApi.getTexts(TYPES[kind], edition)))
+      .then(([orations, letters]) => {
+        if (cancelled) return;
+        const byNumber = (posts: Post[]) => new Map(posts.filter(post => numberOf(post) > 0).map(post => [numberOf(post), post]));
+        setTexts({ edition, byNumber: { orations: byNumber(orations), letters: byNumber(letters) } });
+      })
+      .catch(err => {
+        console.error('Error loading the timeline:', err);
+        if (!cancelled) setFailed(true);
+      });
+    return () => { cancelled = true; };
+  }, [edition, attempt]);
+
+  const loaded = texts?.edition === edition ? texts : null;
+  const kinds = KINDS.filter(kind => shown[kind]);
+  const last = useMemo(
+    () => (loaded ? Math.max(0, ...KINDS.filter(kind => shown[kind]).flatMap(kind => Array.from(loaded.byNumber[kind].keys()))) : 0),
+    [loaded, shown]
+  );
+  const textAt = (place: Place | null) => (place && shown[place.kind] ? loaded?.byNumber[place.kind].get(place.number) : undefined);
+  const selectedText = textAt(selected);
+  const tabStop = textAt(current) ? current : textAt(selected) ? selected : null;
+  const firstKind = kinds.find(kind => loaded?.byNumber[kind].size);
+  const isTabStop = (kind: Kind, number: number, isFirst: boolean) =>
+    tabStop ? tabStop.kind === kind && tabStop.number === number : kind === firstKind && isFirst;
+
+  // Another edition may number its texts in its own way, so it is read from the start
+  useEffect(() => {
+    setSelected(null);
+    setCurrent(null);
+    setMissing(null);
+    stripRef.current?.scrollTo({ left: 0 });
+  }, [edition]);
+
+  // The arrows at either side rest when there is nothing further that way
+  const measure = useCallback(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const start = strip.scrollLeft <= 1;
+    const end = strip.scrollLeft >= strip.scrollWidth - strip.clientWidth - 1;
+    setEnds(before => (before.start === start && before.end === end ? before : { start, end }));
   }, []);
 
-  // Convert posts to timeline items
-  const timelineItems = useMemo(() => {
-    const items: TimelineItem[] = [];
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [measure]);
 
-    if (showOrations) {
-      orations.forEach(post => {
-        const num = post.sermonNumber ? parseInt(post.sermonNumber.split('.')[1] || post.sermonNumber.split('.')[0]) : 0;
-        items.push({
-          id: post.id,
-          type: 'oration',
-          displayNumber: num,
-          heading: post.heading || 'Untitled',
-          arabicTitle: post.title?.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() || '',
-          englishSummary: post.TocEnglish || '',
-          arabicSummary: post.TocArabic || '',
-          tags: post.tags || [],
-          sermonNumber: post.sermonNumber || ''
-        });
-      });
-    }
+  const placeWidth = () => stripRef.current?.querySelector('li')?.getBoundingClientRect().width || 1;
 
-    if (showLetters) {
-      letters.forEach(post => {
-        const num = post.sermonNumber ? parseInt(post.sermonNumber.split('.')[1] || post.sermonNumber.split('.')[0]) : 0;
-        items.push({
-          id: post.id,
-          type: 'letter',
-          displayNumber: num,
-          heading: post.heading || 'Untitled',
-          arabicTitle: post.title?.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() || '',
-          englishSummary: post.TocEnglish || '',
-          arabicSummary: post.TocArabic || '',
-          tags: post.tags || [],
-          sermonNumber: post.sermonNumber || ''
-        });
-      });
-    }
-
-    // Sort by display number
-    return items.sort((a, b) => a.displayNumber - b.displayNumber);
-  }, [orations, letters, showOrations, showLetters]);
-
-  // Calculate visible items based on scroll
-  const itemWidth = 60 * zoomLevel;
-  const visibleCount = Math.ceil(800 / itemWidth);
-
-  const handleScroll = (direction: 'left' | 'right') => {
-    const scrollAmount = visibleCount * itemWidth * 0.5;
-    if (direction === 'left') {
-      setScrollPosition(Math.max(0, scrollPosition - scrollAmount));
-    } else {
-      const maxScroll = Math.max(0, timelineItems.length * itemWidth - 800);
-      setScrollPosition(Math.min(maxScroll, scrollPosition + scrollAmount));
-    }
+  const centre = (number: number, behavior: ScrollBehavior = 'auto') => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    strip.scrollTo({ left: (number - 0.5) * placeWidth() - strip.clientWidth / 2, behavior });
   };
 
-  const handleJumpTo = () => {
-    const num = parseInt(jumpToNumber);
-    if (!isNaN(num)) {
-      const index = timelineItems.findIndex(item => item.displayNumber === num);
-      if (index !== -1) {
-        setScrollPosition(index * itemWidth);
-        setSelectedItem(timelineItems[index]);
-      }
-    }
-    setJumpToNumber('');
+  const zoomTo = (next: number) => {
+    const strip = stripRef.current;
+    if (strip) middleRef.current = selected?.number ?? (strip.scrollLeft + strip.clientWidth / 2) / placeWidth() + 0.5;
+    setZoom(next);
   };
 
-  const handleZoom = (direction: 'in' | 'out') => {
-    if (direction === 'in') {
-      setZoomLevel(Math.min(2, zoomLevel + 0.25));
-    } else {
-      setZoomLevel(Math.max(0.5, zoomLevel - 0.25));
-    }
+  useLayoutEffect(() => {
+    if (middleRef.current !== null) centre(middleRef.current);
+    middleRef.current = null;
+    measure();
+  }, [zoom, last, measure]);
+
+  const turn = (direction: 1 | -1) => {
+    const strip = stripRef.current;
+    strip?.scrollBy({ left: direction * strip.clientWidth * 0.8, behavior: smoothly() });
   };
 
-  const resetView = () => {
-    setScrollPosition(0);
-    setZoomLevel(1);
-    setSelectedItem(null);
-    setShowOrations(true);
-    setShowLetters(true);
+  const choose = (place: Place) => {
+    const again = selected?.kind === place.kind && selected.number === place.number;
+    setSelected(again ? null : place);
+    setCurrent(place);
+    setMissing(null);
   };
+
+  // What a choice opens is shown, if it would be off the screen's foot
+  useEffect(() => {
+    if (selected) previewRef.current?.scrollIntoView({ block: 'nearest', behavior: smoothly() });
+  }, [selected]);
+
+  const jump = () => {
+    const number = parseInt(jumpTo, 10);
+    if (!loaded || !(number > 0)) return;
+    const kind = kinds.find(kind => loaded.byNumber[kind].has(number));
+    if (!kind) {
+      setMissing(number);
+      return;
+    }
+    setSelected({ kind, number });
+    setCurrent({ kind, number });
+    setMissing(null);
+    setJumpTo('');
+    centre(number, smoothly());
+  };
+
+  // Along a lane with the left and right arrow keys, to the other one with up and down
+  const handleKey = (event: React.KeyboardEvent, { kind, number }: Place) => {
+    if (!loaded) return;
+    const numbers = Array.from(loaded.byNumber[kind].keys()).sort((a, b) => a - b);
+    const at = numbers.indexOf(number);
+    const other = kind === 'orations' ? 'letters' : 'orations';
+    const next: Record<string, Place | undefined> = {
+      ArrowLeft: numbers[at - 1] ? { kind, number: numbers[at - 1] } : undefined,
+      ArrowRight: numbers[at + 1] ? { kind, number: numbers[at + 1] } : undefined,
+      Home: { kind, number: numbers[0] },
+      End: { kind, number: numbers[numbers.length - 1] },
+      [kind === 'orations' ? 'ArrowDown' : 'ArrowUp']:
+        shown[other] && loaded.byNumber[other].has(number) ? { kind: other, number } : undefined,
+    };
+    if (!(event.key in next)) return;
+    event.preventDefault();
+    const place = next[event.key];
+    if (place) document.getElementById(placeId(place))?.focus();
+  };
+
+  const reset = () => {
+    setSelected(null);
+    setCurrent(null);
+    setMissing(null);
+    setShown({ orations: true, letters: true });
+    setZoom(USUAL);
+    stripRef.current?.scrollTo({ left: 0, behavior: smoothly() });
+  };
+
+  const width = WIDTHS[zoom];
+  const titled = width >= TITLED;
+  const preview = selectedText && textPreview(selectedText);
+  const count = (kind: Kind) => loaded!.byNumber[kind].size;
 
   return (
     <div className="timeline-page goldwork-host">
       {/* "By their measure, he showed the reckoning and calculation of years" (Nahj al-Balaghah, Oration 88) */}
       <span className="goldwork goldwork--astrolabe" aria-hidden="true" />
       <div className="timeline-page__container">
-        {/* Header */}
         <div className="timeline-page__header">
           <div className="timeline-page__header-top">
             <div>
-              <h1 className="timeline-page__title">
-                Timeline
-              </h1>
-              <p className="timeline-page__subtitle">
-                Explore the orations and letters in sequential order
-              </p>
+              <h1 className="timeline-page__title">Timeline</h1>
+              <p className="timeline-page__subtitle">The orations and letters, in the order they stand in the book</p>
             </div>
-            <div className="timeline-page__item-count">
-              <span className="timeline-page__item-count-text">
-                {loading ? <Skeleton inline width="4.5em" height="0.9em" /> : <>{timelineItems.length} items</>}
-              </span>
-            </div>
+            <p className="timeline-page__item-count">
+              {loaded
+                ? `${count('orations')} orations · ${count('letters')} letters`
+                : !failed && <Skeleton inline width="11em" height="0.9em" />}
+            </p>
           </div>
 
-          {/* Controls Bar */}
+          {!editionsFailed && (
+            <EditionPicker editions={editions} value={edition} onChange={setEdition} className="timeline-page__editions" />
+          )}
+
           <div className="timeline-page__controls">
-            {/* Filter Toggles */}
-            <div className="timeline-page__filter-group">
-              <Filter className="w-4 h-4 timeline-page__filter-icon" />
-              <button
-                onClick={() => setShowOrations(!showOrations)}
-                className={`timeline-page__filter-btn ${
-                  showOrations ? 'timeline-page__filter-btn--orations-active' : ''
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                Orations
-              </button>
-              <button
-                onClick={() => setShowLetters(!showLetters)}
-                className={`timeline-page__filter-btn ${
-                  showLetters
-                    ? 'timeline-page__filter-btn--letters-active'
-                    : 'timeline-page__filter-btn--letters'
-                }`}
-              >
-                <Mail className="w-3.5 h-3.5" />
-                Letters
-              </button>
+            <div className="timeline-page__filter-group" role="group" aria-label="Texts to show">
+              {KINDS.map(kind => {
+                const Icon = ICONS[kind];
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    aria-pressed={shown[kind]}
+                    // One of them always stays
+                    onClick={() => setShown(before => (before[kind] && kinds.length === 1 ? before : { ...before, [kind]: !before[kind] }))}
+                    className={`timeline-page__filter-btn ${shown[kind] ? `timeline-page__filter-btn--${kind}-active` : ''}`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    {TYPES[kind]}s
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="timeline-page__divider"></div>
+            <div className="timeline-page__divider" />
 
-            {/* Jump to Number */}
-            <div className="timeline-page__jump-group">
+            <form className="timeline-page__jump-group" onSubmit={event => { event.preventDefault(); jump(); }}>
               <input
                 type="number"
-                value={jumpToNumber}
-                onChange={(e) => setJumpToNumber(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleJumpTo()}
-                placeholder="Jump to #"
+                min="1"
+                value={jumpTo}
+                onChange={event => { setJumpTo(event.target.value); setMissing(null); }}
+                placeholder="Go to #"
+                aria-label="Go to number"
                 className="timeline-page__jump-input"
               />
-              <button
-                onClick={handleJumpTo}
-                className="timeline-page__jump-btn"
-              >
-                Go
-              </button>
-            </div>
+              <button type="submit" className="timeline-page__jump-btn">Go</button>
+            </form>
 
-            <div className="timeline-page__divider"></div>
+            <div className="timeline-page__divider" />
 
-            {/* Zoom Controls */}
-            <div className="timeline-page__zoom-group">
+            <div className="timeline-page__zoom-group" role="group" aria-label="Zoom">
               <button
-                onClick={() => handleZoom('out')}
-                className="timeline-page__zoom-btn"
+                type="button"
+                onClick={() => zoomTo(zoom - 1)}
+                disabled={zoom === 0}
+                className="timeline-page__tool-btn"
+                aria-label="Zoom out"
                 title="Zoom out"
               >
                 <Minus className="w-4 h-4" />
               </button>
-              <span className="timeline-page__zoom-label">
-                {Math.round(zoomLevel * 100)}%
-              </span>
+              <span className="timeline-page__zoom-label">{Math.round((width / WIDTHS[USUAL]) * 100)}%</span>
               <button
-                onClick={() => handleZoom('in')}
-                className="timeline-page__zoom-btn"
+                type="button"
+                onClick={() => zoomTo(zoom + 1)}
+                disabled={zoom === WIDTHS.length - 1}
+                className="timeline-page__tool-btn"
+                aria-label="Zoom in"
                 title="Zoom in"
               >
                 <Plus className="w-4 h-4" />
@@ -298,241 +277,132 @@ export default function TimelinePage() {
             </div>
 
             <button
-              onClick={resetView}
-              className="timeline-page__reset-btn"
-              title="Reset view"
+              type="button"
+              onClick={reset}
+              className="timeline-page__tool-btn timeline-page__tool-btn--reset"
+              aria-label="Start over"
+              title="Start over"
             >
               <RotateCcw className="w-4 h-4" />
             </button>
+
+            <p role="status" className="timeline-page__missing">
+              {missing !== null && `The ${editionInfo(edition).name} edition has no ${kinds.map(kind => TYPES[kind].toLowerCase()).join(' or ')} ${missing}.`}
+            </p>
           </div>
         </div>
 
-        {/* Timeline Container */}
         <div className="timeline-page__timeline-box">
-          {/* Corner Accents */}
           <div className="timeline-page__corner-accent timeline-page__corner-accent--tl" />
           <div className="timeline-page__corner-accent timeline-page__corner-accent--br" />
 
-          {/* Navigation Arrows */}
-          <button
-            onClick={() => handleScroll('left')}
-            disabled={scrollPosition <= 0}
-            className="timeline-page__nav-btn timeline-page__nav-btn--left"
-          >
-            <ChevronLeft className="w-5 h-5 timeline-page__nav-icon" />
-          </button>
-          <button
-            onClick={() => handleScroll('right')}
-            disabled={scrollPosition >= (timelineItems.length * itemWidth - 800)}
-            className="timeline-page__nav-btn timeline-page__nav-btn--right"
-          >
-            <ChevronRight className="w-5 h-5 timeline-page__nav-icon" />
-          </button>
+          {failed ? (
+            <div className="timeline-page__failed">
+              <p>The orations and letters couldn’t be loaded.</p>
+              <button type="button" className="btn-primary" onClick={() => setAttempt(n => n + 1)}>Try again</button>
+            </div>
+          ) : (
+            <>
+              <button type="button" onClick={() => turn(-1)} disabled={ends.start} className="timeline-page__nav-btn" aria-label="Earlier texts">
+                <ChevronLeft className="w-5 h-5" />
+              </button>
 
-          {/* Timeline Track */}
-          <div
-            ref={timelineRef}
-            className="timeline-page__track-area timeline-track"
-          >
-            {/* Center Line */}
-            <div className="timeline-page__center-line" />
-
-            {/* Timeline Points */}
-            {loading ? (
-              // Number, diamond and type letter of each point, still (no hover) until the texts arrive
-              <SkeletonRegion
-                label="Loading the timeline"
-                className="timeline-page__points-strip"
-                style={{ width: `${SKELETON_POINTS * itemWidth}px`, pointerEvents: 'none' }}
-              >
-                {Array.from({ length: SKELETON_POINTS }, (_, i) => (
-                  <div key={i} className="timeline-page__point-btn" style={{ width: `${itemWidth}px` }}>
-                    <span className="timeline-page__point-label">
-                      <Skeleton inline width="1.6em" height="0.8em" />
-                    </span>
-                    <div className="timeline-page__point-wrap">
-                      <Skeleton width="100%" height="100%" style={{ transform: 'rotate(45deg)' }} />
-                    </div>
-                    <span className="timeline-page__type-label">
-                      <Skeleton inline width="0.9em" height="0.9em" />
-                    </span>
-                  </div>
-                ))}
-              </SkeletonRegion>
-            ) : (
               <div
-                className="timeline-page__points-strip"
-                style={{
-                  transform: `translateX(-${scrollPosition}px)`,
-                  width: `${timelineItems.length * itemWidth}px`
-                }}
+                ref={stripRef}
+                onScroll={measure}
+                className={`timeline-page__strip ${titled ? 'timeline-page__strip--titled' : ''} ${kinds.length === 1 ? `timeline-page__strip--${kinds[0]}` : ''}`}
+                style={{ '--timeline-place': `${width}rem` } as React.CSSProperties}
               >
-                {timelineItems.map((item, index) => (
-                  <button
-                    key={`${item.type}-${item.id}`}
-                    onClick={() => setSelectedItem(selectedItem?.id === item.id && selectedItem?.type === item.type ? null : item)}
-                    className="timeline-page__point-btn"
-                    style={{ width: `${itemWidth}px` }}
-                  >
-                    {/* Number Label - Above */}
-                    <span className={`timeline-page__point-label ${
-                      selectedItem?.id === item.id && selectedItem?.type === item.type
-                        ? 'timeline-page__point-label--selected'
-                        : ''
-                    }`}>
-                      {item.displayNumber}
-                    </span>
-
-                    {/* Point */}
-                    <div className={`timeline-page__point-wrap ${
-                      selectedItem?.id === item.id && selectedItem?.type === item.type
-                        ? 'timeline-page__point-wrap--selected'
-                        : ''
-                    }`}>
-                      <div className={`timeline-page__point-diamond ${
-                        item.type === 'oration'
-                          ? selectedItem?.id === item.id && selectedItem?.type === item.type
-                            ? 'timeline-page__point-diamond--oration-selected'
-                            : 'timeline-page__point-diamond--oration'
-                          : selectedItem?.id === item.id && selectedItem?.type === item.type
-                            ? 'timeline-page__point-diamond--letter-selected'
-                            : 'timeline-page__point-diamond--letter'
-                      }`} />
-                    </div>
-
-                    {/* Type Label - Below */}
-                    <span className={`timeline-page__type-label ${
-                      selectedItem?.id === item.id && selectedItem?.type === item.type
-                        ? item.type === 'oration' ? 'timeline-page__type-label--oration-selected' : 'timeline-page__type-label--letter-selected'
-                        : ''
-                    }`}>
-                      {item.type === 'oration' ? 'O' : 'L'}
-                    </span>
-                  </button>
-                ))}
+                {!loaded ? (
+                  <SkeletonRegion label="Loading the timeline" className="timeline-page__places">
+                    {Array.from({ length: 12 }, (_, i) => (
+                      <div key={i} className="timeline-page__place">
+                        {kinds.map(kind => (
+                          <div key={kind} className={`timeline-page__point timeline-page__point--${kind}`}>
+                            <span className="timeline-page__point-diamond" />
+                            {titled && <span className="timeline-page__point-title"><Skeleton width={['90%', '70%', '82%'][(i + kind.length) % 3]} height="0.8em" /></span>}
+                          </div>
+                        ))}
+                        <span className="timeline-page__number"><Skeleton inline width="1.2em" height="0.8em" /></span>
+                      </div>
+                    ))}
+                  </SkeletonRegion>
+                ) : (
+                  <ol className="timeline-page__places">
+                    {Array.from({ length: last }, (_, i) => i + 1).map(number => (
+                      <li key={number} className="timeline-page__place">
+                        {kinds.map(kind => {
+                          const post = loaded.byNumber[kind].get(number);
+                          if (!post) return null;
+                          const { heading, arabic } = textPreview(post);
+                          const isSelected = selected?.kind === kind && selected.number === number;
+                          return (
+                            <button
+                              key={kind}
+                              type="button"
+                              id={placeId({ kind, number })}
+                              aria-pressed={isSelected}
+                              aria-label={`${TYPES[kind]} ${number}: ${heading || arabic}`}
+                              title={titled ? undefined : heading || arabic}
+                              tabIndex={isTabStop(kind, number, number === 1) ? 0 : -1}
+                              onClick={() => choose({ kind, number })}
+                              onFocus={() => setCurrent({ kind, number })}
+                              onKeyDown={event => handleKey(event, { kind, number })}
+                              className={`timeline-page__point timeline-page__point--${kind} ${isSelected ? 'timeline-page__point--selected' : ''}`}
+                            >
+                              <span className="timeline-page__point-diamond" />
+                              {titled && (
+                                <span
+                                  className={`timeline-page__point-title ${heading ? '' : 'timeline-page__point-title--arabic'}`}
+                                  dir={heading ? undefined : 'rtl'}
+                                  lang={heading ? undefined : 'ar'}
+                                >
+                                  {heading || arabic}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                        <span className="timeline-page__number" aria-hidden="true">{number}</span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
               </div>
-            )}
-          </div>
 
-          {/* Legend */}
-          <div className="timeline-page__legend">
-            <div className="timeline-page__legend-item">
-              <div className="timeline-page__legend-diamond timeline-page__legend-diamond--oration" />
-              <span className="timeline-page__legend-text">Oration</span>
-            </div>
-            <div className="timeline-page__legend-item">
-              <div className="timeline-page__legend-diamond timeline-page__legend-diamond--letter" />
-              <span className="timeline-page__legend-text">Letter</span>
-            </div>
-          </div>
+              <button type="button" onClick={() => turn(1)} disabled={ends.end} className="timeline-page__nav-btn" aria-label="Later texts">
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            </>
+          )}
         </div>
 
-        {/* Selected Item Preview */}
-        {selectedItem && (
-          <div className="timeline-page__preview">
-            {/* Corner Accents */}
+        {selected && selectedText && preview && (
+          <div ref={previewRef} className={`timeline-page__preview timeline-page__preview--${selected.kind}`}>
             <div className="timeline-page__preview-corner timeline-page__preview-corner--tl" />
             <div className="timeline-page__preview-corner timeline-page__preview-corner--br" />
-
-            {/* Header */}
-            <div className={`timeline-page__preview-header ${
-              selectedItem.type === 'oration' ? 'timeline-page__preview-header--oration' : 'timeline-page__preview-header--letter'
-            }`}>
-              <div className="timeline-page__preview-header-row">
-                <div className={`timeline-page__preview-icon-box ${
-                  selectedItem.type === 'oration' ? 'timeline-page__preview-icon-box--oration' : 'timeline-page__preview-icon-box--letter'
-                }`}>
-                  {selectedItem.type === 'oration'
-                    ? <BookOpen className="w-4 h-4 lg:w-5 lg:h-5" style={{ color: 'white' }} />
-                    : <Mail className="w-4 h-4 lg:w-5 lg:h-5" style={{ color: 'white' }} />
-                  }
-                </div>
-                <div>
-                  <div className="timeline-page__preview-meta-row">
-                    <span className={`timeline-page__preview-type-label ${
-                      selectedItem.type === 'oration' ? 'timeline-page__preview-type-label--oration' : 'timeline-page__preview-type-label--letter'
-                    }`}>
-                      {selectedItem.type === 'oration' ? 'Oration' : 'Letter'} #{selectedItem.displayNumber}
-                    </span>
-                    <span className="timeline-page__preview-sermon-num">
-                      ({selectedItem.sermonNumber})
-                    </span>
-                  </div>
-                  <h3 className="timeline-page__preview-heading">
-                    {selectedItem.heading}
-                  </h3>
-                </div>
-              </div>
-            </div>
-
-            {/* Content */}
-            <div className="timeline-page__preview-content">
-              {/* Arabic Title */}
-              {selectedItem.arabicTitle && (
-                <div className="timeline-page__arabic-block">
-                  <p className="timeline-page__arabic-text" dir="rtl">
-                    {selectedItem.arabicTitle.slice(0, 150)}{selectedItem.arabicTitle.length > 150 ? '...' : ''}
-                  </p>
-                </div>
-              )}
-
-              {/* English Summary */}
-              {selectedItem.englishSummary && (
-                <div className="timeline-page__summary-section">
-                  <h4 className="timeline-page__summary-label">Summary</h4>
-                  <p className="timeline-page__summary-english">
-                    {selectedItem.englishSummary}
-                  </p>
-                </div>
-              )}
-
-              {/* Arabic Summary */}
-              {selectedItem.arabicSummary && (
-                <div className="timeline-page__summary-section">
-                  <h4 className="timeline-page__summary-label">ملخص</h4>
-                  <p className="timeline-page__summary-arabic" dir="rtl">
-                    {selectedItem.arabicSummary}
-                  </p>
-                </div>
-              )}
-
-              {/* Tags */}
-              {selectedItem.tags && selectedItem.tags.length > 0 && (
-                <div className="timeline-page__tags">
-                  {selectedItem.tags.slice(0, 5).map((tag) => (
-                    <span
-                      key={tag.id}
-                      className="timeline-page__tag"
-                    >
-                      {tag.name}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {/* Action Button */}
-              <Link
-                href={`/content/details/${selectedItem.type === 'oration' ? 'orations' : 'letters'}/${selectedItem.id}`}
-                className="timeline-page__action-link"
-              >
-                <BookOpen className="w-4 h-4" />
-                Go to {selectedItem.type === 'oration' ? 'Oration' : 'Letter'}
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-          </div>
-        )}
-
-        {/* Empty State */}
-        {!showOrations && !showLetters && (
-          <div className="timeline-page__empty">
-            <Calendar className="w-12 h-12 timeline-page__empty-icon" />
-            <p className="timeline-page__empty-text">
-              Enable at least one filter to view the timeline
-            </p>
+            <p className="timeline-page__preview-label">{TYPES[selected.kind]} {selected.number}</p>
+            {preview.heading && <h2 className="timeline-page__preview-heading">{preview.heading}</h2>}
+            {preview.english && <p className="timeline-page__preview-english">{preview.english}</p>}
+            {preview.arabic && <p className="timeline-page__preview-arabic" dir="rtl" lang="ar">{preview.arabic}</p>}
+            <Link
+              href={`/content/details/${selected.kind}/${selectedText.id}?edition=${encodeURIComponent(edition)}`}
+              className="btn-primary timeline-page__preview-link"
+            >
+              Read the {TYPES[selected.kind].toLowerCase()}
+              <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
         )}
       </div>
     </div>
+  );
+}
+
+export default function TimelinePage() {
+  return (
+    <HomeEditionProvider>
+      <Timeline />
+    </HomeEditionProvider>
   );
 }

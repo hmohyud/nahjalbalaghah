@@ -7,9 +7,10 @@ import SidebarFilter from '@/app/components/sidebar-filter';
 import { Skeleton, SkeletonRegion } from '@/app/components/skeleton';
 import ContentListing from './content-listing';
 import { ListItemSkeletons } from './content-skeletons';
-import { postsApi, type Post, type ApiResponse, type Edition } from '@/api/posts';
+import { postsApi, type Post, type Edition, type TextType } from '@/api/posts';
 
 import { normalizeTextForSearch } from '@/app/utils/text-formatting';
+import { textPreview } from '@/app/utils/cms-text';
 import { getPreference, setPreference, parseDisplayMode, type DisplayMode } from '@/app/utils/preferences';
 import { editionInfo } from '@/app/utils/editions';
 import { Input } from '@/app/components/ui';
@@ -18,10 +19,6 @@ interface ContentPageConfig {
   contentType: 'orations' | 'letters' | 'sayings';
   title: string;
   subtitle: string;
-  api: {
-    getContent: (page?: number, pageSize?: number, editionTitle?: string) => Promise<ApiResponse>;
-    searchContent: (query: string, page?: number, pageSize?: number, editionTitle?: string) => Promise<ApiResponse>;
-  };
   tocArabic?: string;
   tocEnglish?: string;
 }
@@ -29,6 +26,18 @@ interface ContentPageConfig {
 interface ContentPageProps {
   config: ContentPageConfig;
 }
+
+const TEXT_TYPES: Record<ContentPageConfig['contentType'], TextType> = { orations: 'Oration', letters: 'Letter', sayings: 'Saying' };
+const PAGE_SIZE = 15;
+
+/** A text's number as readers know it: 5 for "1.5" */
+const numberOf = (post: Post) => {
+  const parts = (post.sermonNumber || '').split('.');
+  return parseInt(parts.length > 1 ? parts[1] : parts[0], 10) || 0;
+};
+
+const sortTexts = (texts: Post[], sort: string) =>
+  [...texts].sort((a, b) => (sort === 'sermon-desc' ? numberOf(b) - numberOf(a) : numberOf(a) - numberOf(b)));
 
 // What is drawn beside each title, from what the Imam says of it (Nahj al-Balaghah, Sayings 351, 287 and 133):
 // the pulpit he "rarely ascended ... without opening with these lines"; "your letter your most effective
@@ -109,6 +118,8 @@ function ContentPageContent({ config }: ContentPageProps) {
   };
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [goToValue, setGoToValue] = useState('');
+  // The number last asked for, when the edition has no text with it
+  const [goToMissing, setGoToMissing] = useState<number | null>(null);
   const [content, setContent] = useState<Post[]>([]);
   const [allContent, setAllContent] = useState<Post[]>([]);
   // The edition the last load found none of these in (one still being added): a message, not an
@@ -123,23 +134,13 @@ function ContentPageContent({ config }: ContentPageProps) {
   });
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
-  const [isInfiniteLoading, setIsInfiniteLoading] = useState(false);
   const [hasNextPage, setHasNextPage] = useState(false);
-  const [minLoadingTime, setMinLoadingTime] = useState(true);
   const [isInitialized, setIsInitialized] = useState(false);
   const [isRestoringState, setIsRestoringState] = useState(false);
 
   const aboutEditionHref = selectedEdition && editions !== null
     ? `/editions/about?edition=${encodeURIComponent(selectedEdition)}`
     : '/editions/about';
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setMinLoadingTime(false);
-    }, 800);
-
-    return () => clearTimeout(timer);
-  }, []);
 
   const updateUrlParams = (page?: number, search?: string, sort?: string, edition?: string, display?: string) => {
     const params = new URLSearchParams();
@@ -215,36 +216,33 @@ function ContentPageContent({ config }: ContentPageProps) {
     });
   };
 
-  // Helper function to fetch all content with pagination handling
-  const fetchAllContent = async (edition = selectedEdition): Promise<Post[]> => {
-    const batchSize = 100; // Strapi typically limits to 100 per request
-    let currentPage = 1;
-    let hasMore = true;
-    const allData: Post[] = [];
+  // Every text of an edition: as a list shows them, or, to search in, with all their words. The
+  // answers are kept (lib/api/api.ts), so asking again costs nothing.
+  const fetchTexts = (edition: string, forSearch: boolean) =>
+    postsApi.getTexts(TEXT_TYPES[config.contentType], edition, { full: forSearch });
 
-    while (hasMore) {
-      const response = await config.api.getContent(currentPage, batchSize, edition);
-      // A missing response is an error; an empty one is an edition with none of these yet
-      if (!response || !Array.isArray(response.data)) {
-        throw new Error('Invalid response format from API');
-      }
+  // Asked for at once, while the editions load (the first load, below, waits for those)
+  useEffect(() => {
+    fetchTexts(selectedEdition, !!appliedSearchTerm).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-      const filteredData = response.data.filter(item => item.heading);
-      allData.push(...filteredData);
-
-      // Check if there are more pages
-      const totalPages = response.meta?.pagination?.pageCount || 1;
-      hasMore = currentPage < totalPages;
-      currentPage++;
-    }
-
-    return allData;
+  /** Puts a page of the texts on screen, or adds it to those there (at the end of the list, on phones) */
+  const showPage = (texts: Post[], asked: number, append = false) => {
+    const pages = Math.ceil(texts.length / PAGE_SIZE);
+    const page = Math.min(Math.max(asked, 1), Math.max(pages, 1));
+    const onPage = texts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    setAllContent(texts);
+    setContent(before => (append ? [...before, ...onPage] : onPage));
+    setCurrentPage(page);
+    setTotalPages(pages);
+    setTotal(texts.length);
+    setHasNextPage(page < pages);
   };
 
   // A load of a new list supersedes any still under way: their responses are dropped when they
   // arrive. So a slow one (another edition's, or the list from before Back) can't replace the list
-  // asked for since, say its edition is empty, or change the address back. Loading the next page of
-  // a list doesn't supersede the list it adds to.
+  // asked for since, say its edition is empty, or change the address back.
   const loadSeq = useRef(0);
 
   // The edition and sort are passed in where they are being set in the same step (Back and
@@ -253,148 +251,29 @@ function ContentPageContent({ config }: ContentPageProps) {
     page = 1,
     search = '',
     updateUrl = true,
-    append = false,
     forceFullLoad = false,
     edition = selectedEdition,
     sort = sortBy
   ) => {
-    const seq = append ? loadSeq.current : ++loadSeq.current;
+    const seq = ++loadSeq.current;
     const superseded = () => seq !== loadSeq.current;
     try {
-      if (!append) {
-        if (content.length > 0 && !forceFullLoad) {
-          setIsTransitioning(true);
-        } else {
-          setLoading(true);
-          setIsTransitioning(false);
-        }
+      if (content.length > 0 && !forceFullLoad) {
+        setIsTransitioning(true);
       } else {
-        setIsInfiniteLoading(true);
+        setLoading(true);
+        setIsTransitioning(false);
       }
       setError(null);
+      setGoToMissing(null);
 
-      let response;
-      let allData: Post[] = [];
-
-      if (sort && sort !== 'relevance' && !search) {
-        allData = await fetchAllContent(edition);
-        if (superseded()) return;
-        setEmptyEdition(allData.length === 0 ? edition : null);
-
-        const getDisplayNumber = (sermonNumber: string | null) => {
-          if (!sermonNumber) return 0;
-          const parts = sermonNumber.split('.');
-          return parseInt(parts.length > 1 ? parts[1] : parts[0], 10) || 0;
-        };
-
-        allData.sort((a, b) => {
-          switch (sort) {
-            case 'sermon-asc':
-              return getDisplayNumber(a.sermonNumber) - getDisplayNumber(b.sermonNumber);
-            case 'sermon-desc':
-              return getDisplayNumber(b.sermonNumber) - getDisplayNumber(a.sermonNumber);
-            default:
-              return 0;
-          }
-        });
-
-        setAllContent(allData);
-
-        const pageSize = 15;
-        const totalItems = allData.length;
-        const totalPagesCalc = Math.ceil(totalItems / pageSize);
-        const startIndex = (page - 1) * pageSize;
-        const endIndex = startIndex + pageSize;
-        const paginatedData = allData.slice(startIndex, endIndex);
-
-        if (append) {
-          setContent(prevContent => [...prevContent, ...paginatedData]);
-        } else {
-          setContent(paginatedData);
-        }
-
-        setCurrentPage(page);
-        setTotalPages(totalPagesCalc);
-        setTotal(totalItems);
-        setHasNextPage(page < totalPagesCalc);
-
-      } else if (search) {
-        // Search mode: fetch all data and apply client-side filtering
-        const fetchedData = await fetchAllContent(edition);
-        if (superseded()) return;
-        setEmptyEdition(fetchedData.length === 0 ? edition : null);
-
-        // Apply client-side search filter (includes translations.text)
-        let searchResults = clientSideSearchFilter(fetchedData, search);
-
-        // Sort if sortBy is active
-        if (sort && sort !== 'relevance') {
-          const getDisplayNumber = (sermonNumber: string | null) => {
-            if (!sermonNumber) return 0;
-            const parts = sermonNumber.split('.');
-            return parseInt(parts.length > 1 ? parts[1] : parts[0], 10) || 0;
-          };
-
-          searchResults.sort((a, b) => {
-            switch (sort) {
-              case 'sermon-asc':
-                return getDisplayNumber(a.sermonNumber) - getDisplayNumber(b.sermonNumber);
-              case 'sermon-desc':
-                return getDisplayNumber(b.sermonNumber) - getDisplayNumber(a.sermonNumber);
-              default:
-                return 0;
-            }
-          });
-        }
-
-        // Store all filtered results
-        setAllContent(searchResults);
-
-        // Paginate results
-        const pageSize = 15;
-        const totalItems = searchResults.length;
-        const totalPagesCalc = Math.ceil(totalItems / pageSize);
-        const startIndex = (page - 1) * pageSize;
-        const endIndex = startIndex + pageSize;
-        const paginatedData = searchResults.slice(startIndex, endIndex);
-
-        if (append) {
-          setContent(prevContent => [...prevContent, ...paginatedData]);
-        } else {
-          setContent(paginatedData);
-        }
-
-        setCurrentPage(page);
-        setTotalPages(totalPagesCalc);
-        setTotal(totalItems);
-        setHasNextPage(page < totalPagesCalc);
-
-      } else {
-        // Normal mode: server-side pagination
-        response = await config.api.getContent(page, 15, edition);
-        if (superseded()) return;
-
-        if (!response || !response.data) {
-          throw new Error('Invalid response format from API');
-        }
-
-        let filteredData = response.data.filter(item => item.heading);
-
-        if (append) {
-          setContent(prevContent => [...prevContent, ...filteredData]);
-        } else {
-          setContent(filteredData);
-          setEmptyEdition((response.meta?.pagination?.total ?? filteredData.length) === 0 ? edition : null);
-        }
-
-        setCurrentPage(page);
-        setTotalPages(response.meta?.pagination?.pageCount || 1);
-        setTotal(response.meta?.pagination?.total || filteredData.length);
-        setHasNextPage(page < (response.meta?.pagination?.pageCount || 1));
-      }
+      const texts = await fetchTexts(edition, !!search);
+      if (superseded()) return;
+      setEmptyEdition(texts.length === 0 ? edition : null);
+      showPage(sortTexts(search ? clientSideSearchFilter(texts, search) : texts, sort), page);
 
       // Update URL after state updates
-      if (updateUrl && !append) {
+      if (updateUrl) {
         updateUrlParams(page, search, sort, edition, displayMode);
       }
     } catch (err) {
@@ -415,9 +294,7 @@ function ContentPageContent({ config }: ContentPageProps) {
       setError(`Failed to load ${config.contentType}: ${errorMessage}`);
       console.error(`Error loading ${config.contentType}:`, err);
 
-      if (!append) {
-        setContent([]);
-      }
+      setContent([]);
     } finally {
       // Smooth transition timing. Left to the load that superseded this one (if any), which is
       // still under way.
@@ -425,16 +302,21 @@ function ContentPageContent({ config }: ContentPageProps) {
         if (superseded()) return;
         setLoading(false);
         setIsTransitioning(false);
-        setIsInfiniteLoading(false);
       }, 150);
     }
   };
 
   const handleLoadMore = () => {
-    if (hasNextPage && !isInfiniteLoading) {
-      const nextPage = currentPage + 1;
-      loadContent(nextPage, searchTerm, false, true);
+    if (hasNextPage) {
+      showPage(allContent, currentPage + 1, true);
     }
+  };
+
+  /** What part of the list is on screen (on phones it grows from where it was opened) */
+  const showing = () => {
+    if (content.length >= total) return `Showing ${total === 1 ? `1 ${TEXT_TYPES[config.contentType].toLowerCase()}` : `all ${total} ${config.contentType}`}`;
+    const last = Math.min(currentPage * PAGE_SIZE, total);
+    return `Showing ${last - content.length + 1}–${last} of ${total} ${config.contentType}`;
   };
 
   // Sync URL params to state when navigating back (e.g., browser back button)
@@ -471,7 +353,7 @@ function ContentPageContent({ config }: ContentPageProps) {
 
       // Load content with URL parameters (the edition and sort too: the state set above isn't
       // visible to this render's loadContent)
-      loadContent(urlPage, urlSearch, false, false, false, urlEdition, urlSort).finally(() => {
+      loadContent(urlPage, urlSearch, false, false, urlEdition, urlSort).finally(() => {
         setIsRestoringState(false);
       });
     }
@@ -489,7 +371,7 @@ function ContentPageContent({ config }: ContentPageProps) {
     const urlSearch = searchParams.get('search') || '';
     const urlPage = searchParams.get('page') ? parseInt(searchParams.get('page')!, 10) : 1;
     setAppliedSearchTerm(urlSearch);
-    loadContent(urlPage, urlSearch, false, false).finally(() => {
+    loadContent(urlPage, urlSearch, false).finally(() => {
       setIsInitialized(true);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -500,7 +382,7 @@ function ContentPageContent({ config }: ContentPageProps) {
     setCurrentPage(1);
     setAllContent([]); // Clear cached content to force fresh search
     setAppliedSearchTerm(searchTerm);
-    loadContent(1, searchTerm, true, false);
+    loadContent(1, searchTerm);
   };
 
   // Handle sort changes
@@ -512,7 +394,7 @@ function ContentPageContent({ config }: ContentPageProps) {
     setContent([]);
     setAllContent([]);
 
-    loadContent(1, appliedSearchTerm, true, false, true);
+    loadContent(1, appliedSearchTerm, true, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sortBy, selectedEdition]);
 
@@ -524,11 +406,10 @@ function ContentPageContent({ config }: ContentPageProps) {
 
   // Arabic-only editions (e.g. Attar) have no English headings or translations. Until content
   // loads, assume English is available so the option doesn't flicker away.
-  const englishAvailable = content.length === 0 || content.some(item =>
-    !!item.TocEnglish ||
-    (!!item.heading && item.heading !== 'Untitled' && /[A-Za-z]/.test(item.heading)) ||
-    (item.translations?.length ?? 0) > 0
-  );
+  const englishAvailable = content.length === 0 || content.some(item => {
+    const { heading, english } = textPreview(item);
+    return !!heading || !!english;
+  });
   // A saved "English Only" preference would show empty cards here, so fall back to both
   // without overwriting the preference (it applies again on editions with English)
   const effectiveDisplayMode: DisplayMode = !englishAvailable && displayMode === 'english-only' ? 'both' : displayMode;
@@ -540,117 +421,49 @@ function ContentPageContent({ config }: ContentPageProps) {
   ];
 
   const handlePageChange = (page: number) => {
-    if (allContent.length > 0 && (sortBy || searchTerm)) {
-      const pageSize = 15;
-      const startIndex = (page - 1) * pageSize;
-      const endIndex = startIndex + pageSize;
-      const paginatedData = allContent.slice(startIndex, endIndex);
-
-      setContent(paginatedData);
-      setCurrentPage(page);
-      setHasNextPage(page < totalPages);
-      updateUrlParams(page, appliedSearchTerm, sortBy, selectedEdition, displayMode);
-
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-      setIsTransitioning(true);
-      loadContent(page, searchTerm, true, false);
-    }
+    showPage(allContent, page);
+    updateUrlParams(page, appliedSearchTerm, sortBy, selectedEdition, displayMode);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleGoToNumber = async (targetNumber: number) => {
-    // Validate the number is within range
-    if (targetNumber < 1) {
-      return;
-    }
-
-    const pageSize = 15;
-
-    // Helper function to get display number from sermon number
-    const getDisplayNumber = (sermonNumber: string | null) => {
-      if (!sermonNumber) return 0;
-      const parts = sermonNumber.split('.');
-      return parseInt(parts.length > 1 ? parts[1] : parts[0], 10) || 0;
-    };
-
-    // Function to scroll to the card once it's rendered
-    const scrollToCard = (attempts = 0) => {
-      const cardElement = document.getElementById(`listing-${targetNumber}`);
-      if (cardElement) {
-        cardElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        // Add a brief highlight effect
-        cardElement.classList.add('ring-2', 'ring-[var(--color-primary)]', 'ring-offset-2');
-        setTimeout(() => {
-          cardElement.classList.remove('ring-2', 'ring-[var(--color-primary)]', 'ring-offset-2');
-        }, 2000);
-      } else if (attempts < 50) {
-        // Retry up to 50 times (5 seconds total) to handle slower page loads
-        setTimeout(() => scrollToCard(attempts + 1), 100);
-      }
-    };
-
+  // Finds a text by its number, among those listed or, if a search left it out, in the whole edition
+  const handleGoToNumber = async (number: number) => {
+    setGoToMissing(null);
     setIsTransitioning(true);
-
     try {
-      // We need all content to find the item position
-      let dataToSearch: Post[] = [];
-
-      if (allContent.length > 0) {
-        // Already have all content loaded (sorted/searched mode)
-        dataToSearch = allContent;
-      } else {
-        // Need to fetch all content - fetch in batches to handle API pagination limits
-        const fetchedData = await fetchAllContent();
-
-        if (fetchedData.length === 0) {
-          setIsTransitioning(false);
-          return;
-        }
-
-        dataToSearch = fetchedData;
-
-        // Sort by sermon number ascending (default order)
-        dataToSearch.sort((a, b) => getDisplayNumber(a.sermonNumber) - getDisplayNumber(b.sermonNumber));
-
-        // Store for future use
-        setAllContent(dataToSearch);
+      let texts = allContent;
+      let search = appliedSearchTerm;
+      if (search && !texts.some(text => numberOf(text) === number)) {
+        texts = sortTexts(await fetchTexts(selectedEdition, false), sortBy);
+        search = '';
       }
-
-      // Find the index of the item with the target sermon number
-      const itemIndex = dataToSearch.findIndex(item => getDisplayNumber(item.sermonNumber) === targetNumber);
-
-      if (itemIndex === -1) {
-        // Item not found
-        setIsTransitioning(false);
+      const index = texts.findIndex(text => numberOf(text) === number);
+      if (index === -1) {
+        setGoToMissing(number);
         return;
       }
+      setSearchTerm(search);
+      setAppliedSearchTerm(search);
+      const page = Math.floor(index / PAGE_SIZE) + 1;
+      showPage(texts, page);
+      updateUrlParams(page, search, sortBy, selectedEdition, displayMode);
 
-      // Calculate which page this item is on (1-based)
-      const targetPage = Math.floor(itemIndex / pageSize) + 1;
-
-      // Get the paginated data for this page
-      const startIndex = (targetPage - 1) * pageSize;
-      const endIndex = startIndex + pageSize;
-      const paginatedData = dataToSearch.slice(startIndex, endIndex);
-
-      // Update state
-      setContent(paginatedData);
-      setCurrentPage(targetPage);
-      setTotalPages(Math.ceil(dataToSearch.length / pageSize));
-      setTotal(dataToSearch.length);
-      setHasNextPage(targetPage < Math.ceil(dataToSearch.length / pageSize));
-      updateUrlParams(targetPage, appliedSearchTerm, sortBy, selectedEdition, displayMode);
-
-      // Wait for React to render the new content, then scroll
-      requestAnimationFrame(() => {
-        setTimeout(() => scrollToCard(), 100);
-      });
+      // Once its row is there, to it, with a ring round it for a moment
+      const scrollToRow = (attempts = 0) => {
+        const row = document.getElementById(`listing-${number}`);
+        if (row) {
+          row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          row.classList.add('ring-2', 'ring-[var(--color-primary)]', 'ring-offset-2');
+          setTimeout(() => row.classList.remove('ring-2', 'ring-[var(--color-primary)]', 'ring-offset-2'), 2000);
+        } else if (attempts < 20) {
+          setTimeout(() => scrollToRow(attempts + 1), 100);
+        }
+      };
+      setTimeout(scrollToRow, 50);
     } catch (err) {
-      console.error('Error in handleGoToNumber:', err);
+      console.error(`Error going to number ${number}:`, err);
     } finally {
-      setTimeout(() => {
-        setIsTransitioning(false);
-      }, 200);
+      setIsTransitioning(false);
     }
   };
 
@@ -727,7 +540,7 @@ function ContentPageContent({ config }: ContentPageProps) {
                   icon={<Search className="w-5 h-5" />}
                 />
               </div>
-              <button onClick={handleSearch} className="filter-bar__search-btn">
+              <button onClick={handleSearch} className="filter-bar__search-btn" aria-label="Search">
                 <Search className="w-4 h-4" />
                 <span className="filter-bar__search-btn-text">Search</span>
               </button>
@@ -751,7 +564,6 @@ function ContentPageContent({ config }: ContentPageProps) {
                 <input
                   type="number"
                   min="1"
-                  max={total || undefined}
                   placeholder="Go to #"
                   aria-label="Go to number"
                   value={goToValue}
@@ -778,6 +590,10 @@ function ContentPageContent({ config }: ContentPageProps) {
               </button>
             </div>
           </div>
+
+          <p role="status" className="filter-bar__status">
+            {goToMissing !== null && `The ${editionInfo(selectedEdition).name} edition has no ${TEXT_TYPES[config.contentType]} ${goToMissing}.`}
+          </p>
         </div>
 
         <div className="content-page__body">
@@ -787,23 +603,29 @@ function ContentPageContent({ config }: ContentPageProps) {
             </div>
           )}
 
-          {emptyEdition === selectedEdition && !loading && !minLoadingTime ? (
+          {emptyEdition === selectedEdition && !loading ? (
             <p className="content-page__empty">
               No {config.contentType} in the {editionInfo(selectedEdition).name} edition yet.
+            </p>
+          ) : appliedSearchTerm && total === 0 && !loading && !isTransitioning ? (
+            <p className="content-page__empty">
+              No {config.contentType} in the {editionInfo(selectedEdition).name} edition match “{appliedSearchTerm}”.{' '}
+              <Link href={`/search?q=${encodeURIComponent(appliedSearchTerm)}`} className="content-page__edition-link">
+                Search the whole book
+              </Link>
             </p>
           ) : (
             <ContentListing
               content={content}
               onPageChange={handlePageChange}
               onLoadMore={handleLoadMore}
-              loading={loading || minLoadingTime}
-              total={total}
+              loading={loading}
               currentPage={currentPage}
               totalPages={totalPages}
               title={config.title}
+              subtitle={showing()}
               contentType={config.contentType}
               hasNextPage={hasNextPage}
-              isInfiniteLoading={isInfiniteLoading}
               isTransitioning={isTransitioning}
               displayMode={effectiveDisplayMode}
               listingParams={{

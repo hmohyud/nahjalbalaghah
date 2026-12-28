@@ -1,6 +1,6 @@
 import axios, { type AxiosRequestConfig, type AxiosResponse } from 'axios';
 
-const API_BASE_URL = 'https://cms.nahjalbalaghah.org/';
+export const API_BASE_URL = 'https://cms.nahjalbalaghah.org/';
 // const API_BASE_URL = 'http://localhost:1337/';
 
 const api = axios.create({

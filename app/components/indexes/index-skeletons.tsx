@@ -23,8 +23,9 @@ function BadgeSkeleton() {
   return <Skeleton width="2.5rem" height="2.5rem" style={{ flexShrink: 0 }} />;
 }
 
-/** A row of a word index: the section badge (where it has one), the word, and the arrow */
-function WordRowSkeleton({ index, badge }: { index: number; badge: boolean }) {
+/** A row of a word index: the section badge (where it has one), the word (in both languages, for the
+ *  names), and the arrow */
+function WordRowSkeleton({ index, badge, twoLanguages }: { index: number; badge: boolean; twoLanguages: boolean }) {
   return (
     <>
       {badge && (
@@ -35,6 +36,11 @@ function WordRowSkeleton({ index, badge }: { index: number; badge: boolean }) {
       <td className="index-content__td">
         <Skeleton inline width={pick(WORDS, index)} />
       </td>
+      {twoLanguages && (
+        <td className="index-content__td index-content__td--end">
+          <Skeleton inline width={pick(WORDS, index + 1)} />
+        </td>
+      )}
       <td className="index-content__td">
         <div className="index-content__arrow-cell">
           <ArrowSkeleton />
@@ -121,6 +127,8 @@ interface IndexListingSkeletonProps {
   /** A section badge before each word in the table, and on the phone cards too */
   badge?: boolean;
   cardBadge?: boolean;
+  /** A second column with the word in the other language */
+  twoLanguages?: boolean;
   /** One row's cells and one phone card's inside, for a listing that isn't a list of words */
   row?: (index: number) => ReactNode;
   card?: (index: number) => ReactNode;
@@ -138,7 +146,8 @@ export function IndexListingSkeleton({
   dir = 'ltr',
   badge = false,
   cardBadge = false,
-  row = (index: number) => <WordRowSkeleton index={index} badge={badge} />,
+  twoLanguages = false,
+  row = (index: number) => <WordRowSkeleton index={index} badge={badge} twoLanguages={twoLanguages} />,
   card = (index: number) => <WordCardSkeleton index={index} badge={cardBadge} />,
   cardAlign = 'center',
   rows = 8,
@@ -152,9 +161,6 @@ export function IndexListingSkeleton({
           <Skeleton inline width="11rem" />
         </div>
         <div className="pagination">
-          <div className="pagination__info">
-            <Skeleton inline width="5.5rem" />
-          </div>
           <div className="pagination__nav">
             {Array.from({ length: 6 }, (_, i) => (
               <Skeleton key={i} width="2.5rem" height="2.5rem" />

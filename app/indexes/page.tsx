@@ -2,50 +2,49 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { MapPin, Languages, Bookmark, Scale, ArrowRight, BookOpen, BookA, Search } from 'lucide-react';
 import Link from 'next/link';
+import { getIndexCounts, type IndexCounts, type IndexName } from '@/api/index-counts';
 import Flourish from '@/app/components/flourish';
 
 export default function IndexesPage() {
   const [isVisible, setIsVisible] = useState(false);
+  const [counts, setCounts] = useState<IndexCounts>({});
   const sectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     setIsVisible(true);
+    getIndexCounts().then(setCounts);
   }, []);
 
-  const indexes: { icon: React.ElementType; title: string; description: string; href: string; count?: string }[] = [
+  const indexes: { icon: React.ElementType; title: string; description: string; name: IndexName }[] = [
     {
       icon: MapPin,
       title: "Index of Names and Places",
       description: "Locate people, tribes, and geographic regions mentioned throughout Nahj al-Balaghah. This comprehensive index helps you trace historical figures and locations referenced in the text.",
-      href: "/indexes/names-places",
-      count: "500+"
+      name: "names-places",
     },
     {
       icon: Languages,
       title: "Index of Terms",
       description: "Understand key Arabic and Islamic terminology used in the sermons, letters, and sayings. Each term includes transliteration, translation, and contextual usage.",
-      href: "/indexes/terms",
-      count: "300+"
+      name: "terms",
     },
     {
       icon: Bookmark,
       title: "Qur'an, Hadith & Poetry",
       description: "Find scriptural references, poetic verses, and traditional wisdom quoted throughout Nahj al-Balaghah. Includes cross-references to original sources.",
-      href: "/indexes/quran-hadith",
-      count: "200+"
+      name: "quran-hadith",
     },
     {
       icon: Scale,
       title: "Religious & Ethical Concepts",
       description: "Explore core values and concepts like justice, piety, and ethics as emphasized by Imam Ali. Navigate by theme to find relevant passages.",
-      href: "/indexes/religious-concepts",
-      count: "150+"
+      name: "religious-concepts",
     },
     {
       icon: BookA,
       title: "Glossary",
       description: "Explore the descriptions and meanings of the terms, names, and places that appear throughout Nahj al-Balaghah.",
-      href: "/indexes/glossary"
+      name: "glossary",
     }
   ];
 
@@ -97,16 +96,16 @@ export default function IndexesPage() {
           <div className="indexes-page__cards-grid">
             {indexes.map((index, i) => (
               <Link
-                href={index.href}
+                href={`/indexes/${index.name}`}
                 key={index.title}
                 className={`indexes-page__card-link ${isVisible ? 'indexes-page__card-link--visible' : ''}`}
                 style={{ transitionDelay: `${400 + i * 100}ms` }}
               >
                 <div className="indexes-page__card">
-                  {/* Count badge */}
-                  {index.count && (
+                  {/* How many entries it has now. Some are still being filled */}
+                  {counts[index.name] !== undefined && (
                     <div className="indexes-page__card-count">
-                      {index.count} entries
+                      {counts[index.name]} {counts[index.name] === 1 ? 'entry' : 'entries'}{counts[index.name]! < 20 && ' so far'}
                     </div>
                   )}
 
@@ -116,7 +115,7 @@ export default function IndexesPage() {
                   </div>
 
                   {/* Content */}
-                  <h3 className="indexes-page__card-title">{index.title}</h3>
+                  <h2 className="indexes-page__card-title">{index.title}</h2>
                   <p className="indexes-page__card-desc">{index.description}</p>
 
                   {/* Hover indicator */}
@@ -146,16 +145,16 @@ export default function IndexesPage() {
 
             <Search className="w-12 h-12 indexes-page__bottom-icon" />
             <h3 className="indexes-page__bottom-title">
-              Can't Find What You're Looking For?
+              Can’t Find What You’re Looking For?
             </h3>
             <p className="indexes-page__bottom-text">
               Use our advanced search to find specific passages, themes, or references across the entire text of Nahj al-Balaghah.
             </p>
             <Link href="/search" className="indexes-page__cta-wrap">
-              <button className="indexes-page__cta-btn">
+              <span className="indexes-page__cta-btn">
                 <span>Search the Text</span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
+              </span>
               {/* Outer corners on hover */}
               <div className="indexes-page__cta-corner indexes-page__cta-corner--tl" />
               <div className="indexes-page__cta-corner indexes-page__cta-corner--br" />
