@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     "Letters",
     "Sayings"
   ],
-  // No address of the site's own is written into the code: the same pages are served from several (Vercel,
+  // No address is written into the code as the site's own: the same pages are served from several (Vercel,
   // the test server, and later nahjalbalaghah.org), so a fixed one would be wrong on the others. A text's
   // page, robots.txt and the sitemap (app/robots.ts, app/sitemap.ts) use whichever address was asked for;
   // the pages made when the site is built, SITE_URL
