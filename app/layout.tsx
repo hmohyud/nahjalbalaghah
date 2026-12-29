@@ -5,6 +5,7 @@ import Header from "./components/ui/header";
 import Footer from "./components/ui/footer";
 import { DISPLAY_SETTINGS_SCRIPT } from "./utils/display-settings";
 import { AuthProvider } from "./components/auth/auth-provider";
+import NewerBuild from "./components/newer-build";
 import SiteLoader, { SITE_LOADER_SCRIPT } from "./components/site-loader";
 import { linkPreview } from "./utils/link-preview";
 
@@ -51,7 +52,7 @@ export default function RootLayout({
   return (
     // The scripts below set the reader's display settings, and whether the load screen shows, on
     // <html> before React hydrates
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-build={process.env.NEXT_PUBLIC_BUILD} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: DISPLAY_SETTINGS_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: SITE_LOADER_SCRIPT }} />
@@ -60,6 +61,7 @@ export default function RootLayout({
           cz-shortcut-listen, Grammarly's data-gr-ext-installed); the page sets none of its own there */}
       <body suppressHydrationWarning>
         <SiteLoader />
+        <NewerBuild />
         <AuthProvider>
           <Header />
           <main>

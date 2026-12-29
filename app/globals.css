@@ -23396,7 +23396,7 @@ html[data-contrast="high"] .about-content-grid {
 }
 
 /* ================================================================
-   PAGE NOT FOUND (not-found-page)
+   PAGE NOT FOUND, and a page that broke (not-found-page)
    ================================================================ */
 .not-found-page {
   padding: calc(5rem + 2px + 3rem) 1.5rem 5rem;
@@ -23407,6 +23407,16 @@ html[data-contrast="high"] .about-content-grid {
   .not-found-page {
     padding: calc(6rem + 2px + 4.5rem) 2rem 6rem;
   }
+}
+
+/* An error page that is about to load the page afresh: room for it, without a word */
+.not-found-page--waiting {
+  min-height: 60vh;
+}
+
+/* Alone in the window, when the header or the footer is what broke (app/global-error.tsx) */
+.not-found-page--alone {
+  min-height: 100vh;
 }
 
 .not-found-page__layout {

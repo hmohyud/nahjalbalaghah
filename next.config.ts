@@ -1,5 +1,10 @@
 import type { NextConfig } from "next";
 
+// This build's name. Every page has it (<html data-build>) and so has every answer of the server, by which a page
+// that was opened before an update can tell that it is an old one (see app/components/newer-build.tsx). It is kept
+// in the environment, as Next.js reads this file in more than one process.
+const BUILD = (process.env.NEXT_PUBLIC_BUILD ||= Date.now().toString(36));
+
 const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
@@ -14,6 +19,9 @@ const nextConfig: NextConfig = {
         pathname: "/uploads/**",
       },
     ],
+  },
+  async headers() {
+    return [{ source: '/:path*', headers: [{ key: 'x-build', value: BUILD }] }];
   },
   // Google sign-in runs through the site's own address (NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN set to the
   // site's domain), so it works in browsers that keep other sites' storage apart. See FIREBASE_SETUP.md.
