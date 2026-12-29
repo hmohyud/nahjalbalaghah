@@ -257,11 +257,9 @@ const ZoomPanImage = React.forwardRef<ZoomPanHandle, ZoomPanImageProps>(({ src: 
     setTranslate({ x: 0, y: 0 });
     setHiResLoaded(null);
     onLoadingChange?.(true);
+    // (One that failed is complete too, and has the size of its alternative text)
     const img = imgRef.current;
-    if (!img || !img.complete) return;
-    const w = img.naturalWidth || img.width;
-    const h = img.naturalHeight || img.height;
-    if (w > 0 && h > 0) setImageSizeForSrc({ src, w, h });
+    if (img?.complete && img.naturalWidth > 0) setImageSizeForSrc({ src, w: img.naturalWidth, h: img.naturalHeight });
   }, [src, onLoadingChange]);
 
   // A layout effect, so the fitted size is applied before the browser first paints the image
