@@ -55,6 +55,3 @@ next-env.d.ts
 
 .github/instructions/kluster-code-verify.instructions.md
 .kluster
-
-# Sentry Config File
-.env.sentry-build-plugin

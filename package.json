@@ -9,7 +9,6 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@sentry/nextjs": "^10",
     "axios": "^1.11.0",
     "firebase": "^13.5.0",
     "framer-motion": "^12.17.3",
