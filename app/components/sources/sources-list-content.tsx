@@ -6,8 +6,11 @@ import { ScrollText, X, Search } from 'lucide-react';
 import Link from 'next/link';
 import { Button, Input } from '@/app/components/ui';
 import { AlphabetChips } from '@/app/components/content-widgets';
+import { Marked } from '@/app/components/marked';
 import { Skeleton, SkeletonRegion } from '@/app/components/skeleton';
 import { GlossaryEntry, glossaryEntriesApi } from '@/api';
+import { normalizeArabic } from '@/app/utils/text-formatting';
+import { filterByWords } from '@/app/utils/word-filter';
 
 interface SourcesListContentProps {
     contentTypeLabel: string;
@@ -24,6 +27,7 @@ export default function SourcesListContent({ contentTypeLabel, itemNumber }: Sou
     const router = useRouter();
     const pathname = usePathname();
     const [searchQuery, setSearchQuery] = useState('');
+    const [letter, setLetter] = useState('');
     const [sources, setSources] = useState<GlossaryEntry[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -58,24 +62,20 @@ export default function SourcesListContent({ contentTypeLabel, itemNumber }: Sou
 
     const handleClearFilters = () => {
         setSearchQuery('');
+        setLetter('');
     };
 
     const handleRowClick = (source: GlossaryEntry) => {
         router.push(`${pathname}/${source.documentId || source.id}`);
     };
 
-    const hasActiveFilters = searchQuery !== '';
+    const hasActiveFilters = searchQuery !== '' || letter !== '';
 
-    const filteredSources = sources.filter(source => {
-        const query = searchQuery.toLowerCase();
-        return !!(
-            (source.word && source.word.toLowerCase().includes(query)) ||
-            (source.author && source.author.toLowerCase().includes(query)) ||
-            (source.title && source.title.toLowerCase().includes(query)) ||
-            (source.content && source.content.toLowerCase().includes(query)) ||
-            (source.volumepage && source.volumepage.toLowerCase().includes(query))
-        );
-    });
+    const startsWith = (chosen: string) => (source: GlossaryEntry) => normalizeArabic(source.word || '').startsWith(chosen);
+    const found = filterByWords(sources.filter(startsWith(letter)), searchQuery, ({ word, author, title, volumepage, content }) => ({
+        names: [word, author, title],
+        texts: [volumepage, content],
+    }));
 
     return (
         <div dir="rtl" className="index-content sources-page font-taha">
@@ -126,9 +126,10 @@ export default function SourcesListContent({ contentTypeLabel, itemNumber }: Sou
 
                 <div className="index-content__alphabet">
                     <AlphabetChips
-                        selectedLetter=""
-                        onSelectLetter={() => { }}
+                        selectedLetter={letter}
+                        onSelectLetter={setLetter}
                         language="Arabic"
+                        hasLetter={(chosen) => sources.length === 0 || sources.some(startsWith(chosen))}
                     />
                 </div>
 
@@ -170,7 +171,7 @@ export default function SourcesListContent({ contentTypeLabel, itemNumber }: Sou
                         </SkeletonRegion>
                     ) : error ? (
                         <div className="sources-page__message sources-page__message--error">{error}</div>
-                    ) : filteredSources.length === 0 ? (
+                    ) : found.length === 0 ? (
                         <div className="sources-page__message">لم يتم العثور على مصادر لهذا النص.</div>
                     ) : (
                         <div className="index-content__table-scroll">
@@ -182,7 +183,7 @@ export default function SourcesListContent({ contentTypeLabel, itemNumber }: Sou
                                     </tr>
                                 </thead>
                                 <tbody className="index-content__tbody">
-                                    {filteredSources.map((source) => (
+                                    {found.map(({ item: source, marks }, i) => (
                                         <tr
                                             key={source.id}
                                             onClick={() => handleRowClick(source)}
@@ -194,15 +195,19 @@ export default function SourcesListContent({ contentTypeLabel, itemNumber }: Sou
                                                     onClick={(e) => e.stopPropagation()}
                                                     className="sources-page__link"
                                                 >
-                                                    {source.word}
+                                                    <Marked text={source.word} found={found[i]} />
                                                 </Link>
                                                 {source.volumepage && (
-                                                    <div className="sources-page__muted">{source.volumepage}</div>
+                                                    <div className="sources-page__muted"><Marked text={source.volumepage} found={found[i]} /></div>
                                                 )}
                                             </td>
                                             <td className="index-content__td index-content__td--right">
-                                                <div className="sources-page__author">{source.author || '-'}</div>
-                                                <div className="sources-page__muted">{source.title || '-'}</div>
+                                                <div className="sources-page__author"><Marked text={source.author || '-'} found={found[i]} /></div>
+                                                <div className="sources-page__muted"><Marked text={source.title || '-'} found={found[i]} /></div>
+                                                {/* What it quotes is on its own page: here only where it has the words */}
+                                                {marks(source.content).length > 0 && (
+                                                    <div className="sources-page__muted"><Marked text={source.content} found={found[i]} around={90} /></div>
+                                                )}
                                             </td>
                                         </tr>
                                     ))}

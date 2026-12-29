@@ -5,7 +5,9 @@ import { ArrowRight, Loader2, NotebookPen } from 'lucide-react';
 import { useAuth } from '@/app/components/auth/auth-provider';
 import { NOT_ANSWERED, deleteAllNotes, watchAllNotes, type Note, type NotesStatus } from '@/app/components/notes/notes-store';
 import { isLoadFailure } from '@/lib/firebase';
+import { ClosestNote, Marked } from '@/app/components/marked';
 import { StarGlyph } from '@/app/components/ornaments';
+import { filterByWords, type Found } from '@/app/utils/word-filter';
 
 const textHref = (note: Note, paragraph?: string | null) => {
   const params = new URLSearchParams();
@@ -201,17 +203,15 @@ export default function NotesContent() {
     return () => { cancelled = true; stop?.(); };
   }, [uid, configured, attempt]);
 
+  const found = useMemo(
+    () => filterByWords(notes || [], filter, ({ docTitle, body }) => ({ names: [docTitle], texts: [body] })),
+    [notes, filter],
+  );
   const groups = useMemo(() => {
-    const query = filter.trim().toLowerCase();
-    const byText = new Map<string, Note[]>();
-    for (const note of notes || []) {
-      if (query && !note.body.toLowerCase().includes(query) && !note.docTitle.toLowerCase().includes(query)) continue;
-      const list = byText.get(note.docKey) ?? [];
-      list.push(note);
-      byText.set(note.docKey, list);
-    }
+    const byText = new Map<string, Found<Note>[]>();
+    for (const one of found) byText.set(one.item.docKey, [...(byText.get(one.item.docKey) ?? []), one]);
     return Array.from(byText.values());
-  }, [notes, filter]);
+  }, [found]);
 
   let body: React.ReactNode;
   if (deletion !== 'none' && !user) {
@@ -264,27 +264,28 @@ export default function NotesContent() {
           aria-label="Find in your notes"
           dir="auto"
         />
+        <ClosestNote query={filter} found={found} />
         {groups.length === 0 ? (
           <p className="my-notes__message">No notes match “{filter}”.</p>
         ) : (
           <div className="my-notes__groups">
             {groups.map(list => {
-              const first = list[0];
+              const first = list[0].item;
               return (
                 <section key={first.docKey} className="my-notes__group">
                   <Link href={textHref(first)} className="my-notes__text">
-                    <span className="my-notes__text-title">{first.docTitle}</span>
+                    <span className="my-notes__text-title"><Marked text={first.docTitle} found={list[0]} /></span>
                     <span className="my-notes__text-go">Open <ArrowRight aria-hidden="true" /></span>
                   </Link>
                   <ul className="my-notes__list">
-                    {list.map(note => (
+                    {list.map(({ item: note }, i) => (
                       <li key={note.id} className="my-notes__note">
                         {note.paragraph ? (
                           <Link href={textHref(note, note.paragraph)} className="my-notes__para">¶ {note.paragraph}</Link>
                         ) : (
                           <span className="my-notes__para my-notes__para--whole">Whole text</span>
                         )}
-                        <p className="my-notes__body" dir="auto">{note.body}</p>
+                        <p className="my-notes__body" dir="auto"><Marked text={note.body} found={list[i]} /></p>
                         <span className="my-notes__date">
                           {(note.updatedAt ?? note.createdAt)?.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) ?? 'Just now'}
                           {note.edition ? ` · ${note.edition}` : ''}

@@ -76,6 +76,8 @@ const APOSTROPHES = /['`\u{2018}\u{2019}\u{00B4}\u{02BB}\u{02BC}\u{02BE}\u{02BF}
 // Any other punctuation or symbol separates words, as a space does
 const PUNCTUATION = /[\p{P}\p{S}]/u;
 const ALIF = /[أإآٱ]/;
+// Digits of the Arabic and the Persian keyboards, whose last four bits are the number they stand for
+const ARABIC_DIGIT = /[\u{0660}-\u{0669}\u{06F0}-\u{06F9}]/u;
 const LATIN_MARKS = /[\u{0300}-\u{036F}]/gu;
 // Letters read as another: tāʾ marbūṭa as hāʾ, alif maqṣūra as yāʾ, and the Persian and Urdu forms
 // of yeh, kaf and heh (which the CMS's Arabic sometimes uses) as the Arabic letters
@@ -95,20 +97,27 @@ const SAME_LETTER: Record<string, string> = {
 // What follows a matched letter and belongs with it in a highlight: its vowel marks, tatweel, joiners
 const TRAILING = /[\p{M}\u{0640}\u{200C}\u{200D}]/u;
 
+/** What a character is read as: nothing, a space, or its plain letter */
+function readAs(ch: string): string {
+  if (ARABIC_SKIP.test(ch) || APOSTROPHES.test(ch)) return '';
+  if (/\s/.test(ch) || PUNCTUATION.test(ch)) return ' ';
+  if (ALIF.test(ch)) return 'ا';
+  if (ARABIC_DIGIT.test(ch)) return String(ch.charCodeAt(0) & 15);
+  return SAME_LETTER[ch] ?? ch.normalize('NFD').replace(LATIN_MARKS, '').toLowerCase();
+}
+
+// Every character of the book goes through this, and there are only some hundreds of them
+const read = new Map<string, string>();
+
 /** Lower-cased, unvowelled, accent-free text, and for each of its characters the original index */
 export function normalizeWithMap(text: string): { norm: string; map: number[] } {
   let norm = '';
   const map: number[] = [];
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
-    if (ARABIC_SKIP.test(ch) || APOSTROPHES.test(ch)) continue;
-    let out: string;
-    if (/\s/.test(ch) || PUNCTUATION.test(ch)) {
-      if (norm.endsWith(' ') || norm.length === 0) continue;
-      out = ' ';
-    } else if (ALIF.test(ch)) out = 'ا';
-    else if (SAME_LETTER[ch]) out = SAME_LETTER[ch];
-    else out = ch.normalize('NFD').replace(LATIN_MARKS, '').toLowerCase();
+    let out = read.get(ch);
+    if (out === undefined) read.set(ch, (out = readAs(ch)));
+    if (out === ' ' && (norm.length === 0 || norm.endsWith(' '))) continue;
     for (const c of out) {
       norm += c;
       map.push(i);
@@ -195,12 +204,14 @@ function findInFields(fields: { norm: string }[], needle: string): { whole: bool
 
 /**
  * A range of the normalised text as a range of the original, taking in the last letter's vowel marks,
- * and the ʿayn or hamza sign the first word opens with ("ʿAlī")
+ * the ʿayn or hamza sign the first word opens with ("ʿAlī"), and the h that closes a name, which is
+ * often left out ("muawiya" for "Muʿāwiyah")
  */
-function toOriginal({ text, map }: { text: string; map: number[] }, [start, end]: [number, number]): [number, number] {
+export function toOriginal({ text, map }: { text: string; map: number[] }, [start, end]: [number, number]): [number, number] {
   let from = map[start];
   let to = map[end - 1] + 1;
   while (to < text.length && TRAILING.test(text[to])) to++;
+  if (text[to] === 'h' && /[aāe]/.test(text[to - 1]) && !/\p{L}/u.test(text[to + 1] ?? '')) to++;
   if (/(?<![\p{L}\p{M}])[\u{02BB}\u{02BC}\u{02BE}\u{02BF}]$/u.test(text.slice(Math.max(0, from - 2), from))) from--;
   return [from, to];
 }
@@ -239,10 +250,21 @@ function compoundEnds(hay: string, needle: string): [number, number][] {
 export function findMatches(text: string, query: string): [number, number][] {
   const needle = normalizeQuery(query);
   if (!needle || !text) return [];
-  const normalized = { text, ...normalizeWithMap(text) };
+  return findFolded({ text, ...normalizeWithMap(text) }, needle);
+}
+
+/** The same, for a text and a query that are normalised already */
+export function findFolded(normalized: { text: string; norm: string; map: number[] }, needle: string): [number, number][] {
   const [found] = findInFields([normalized], needle).found;
   return (found.length ? found : compoundEnds(normalized.norm, needle)).map(range => toOriginal(normalized, range));
 }
+
+// How a plural's singular is made of it: "calamities", "thieves", "branches", "desires". What isn't a word of its own
+// ("thieve") is found nowhere.
+const PLURALS: [ending: RegExp, singular: string][] = [[/ies$/, 'y'], [/ves$/, 'f'], [/([sxh])es$/, '$1'], [/([^siu])s$/, '$1']];
+
+export const singulars = (word: string) =>
+  PLURALS.filter(([ending]) => ending.test(word)).map(([ending, singular]) => word.replace(ending, singular));
 
 /**
  * The words of a query to look for apart. A one-letter English word ("O believers", "a covenant") is
@@ -251,7 +273,7 @@ export function findMatches(text: string, query: string): [number, number][] {
  * ("ل الناس" as "للناس", "ل الله" as "لله"), though not where the alif has a hamza or madda
  * ("ل إله" as "لإله"), nor where ال starts a short word ("ل اله", لإله typed without its hamza).
  */
-function wordsApart(query: string): string[] {
+export function wordsApart(query: string): string[] {
   const { norm, map } = normalizeWithMap(query);
   const words: string[] = [];
   let prefix = '';
@@ -396,7 +418,7 @@ export interface SnippetPart {
 }
 
 /** Every place the query occurs in `text`, whole or, failing that, word by word */
-function matchesIn(text: string, query: string): [number, number][] {
+export function matchesIn(text: string, query: string): [number, number][] {
   const phrase = findMatches(text, query);
   if (phrase.length) return phrase;
   return wordsApart(query).flatMap(word => findMatches(text, word)).sort((a, b) => a[0] - b[0]);

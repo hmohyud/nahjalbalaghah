@@ -4,11 +4,12 @@ import { useSearchParams } from 'next/navigation';
 import { Search, Book } from 'lucide-react';
 import type { RadisIntroduction } from '@/api/posts';
 import { Button, Input } from '@/app/components/ui';
-import { MarkedText } from '@/app/components/marked';
+import { ClosestNote, MarkedText } from '@/app/components/marked';
 import { ManuscriptDialog } from '@/app/components/manuscripts';
 import { cleanText } from '@/app/utils/cms-text';
 import { findForm, wordForms } from '@/app/utils/index-words';
-import { findMatches, normalizeQuery } from '@/app/utils/search';
+import { normalizeQuery } from '@/app/utils/search';
+import { filterByWords, type Found } from '@/app/utils/word-filter';
 
 type Section = Pick<RadisIntroduction, 'id' | 'number' | 'arabic' | 'translation'>;
 
@@ -44,15 +45,15 @@ export default function CompilerText({ name, sections, manuscripts = false, orna
 
   const forms = useMemo(() => (word ? wordForms(word).forms : []), [word]);
   const searching = normalizeQuery(query).length > 1;
-  const texts = sections.map(section => ({
+  const texts = useMemo(() => sections.map(section => ({
     ...section,
     arabicParagraphs: paragraphs(section.arabic || ''),
     englishParagraphs: paragraphs(section.translation || ''),
+  })), [sections]);
+  const shown = filterByWords(texts, searching ? query : '', ({ arabicParagraphs, englishParagraphs }) => ({
+    names: [],
+    texts: [...arabicParagraphs, ...englishParagraphs].map(({ text }) => text),
   }));
-  const shown = searching
-    ? texts.filter(({ arabicParagraphs, englishParagraphs }) =>
-        [...arabicParagraphs, ...englishParagraphs].some(({ text }) => findMatches(text, query).length))
-    : texts;
 
   // To the section a link names, or the word marked in it, which stays lit for a moment
   useEffect(() => {
@@ -71,8 +72,8 @@ export default function CompilerText({ name, sections, manuscripts = false, orna
     };
   }, [cited, sections]);
 
-  const marks = (section: Section, text: string) => {
-    if (searching) return findMatches(text, query);
+  const marks = ({ item: section, marks: searched }: Found<Section>, text: string) => {
+    if (searching) return searched(text);
     if (section.number !== cited) return [];
     return forms.map(form => findForm(text, form)).find(ranges => ranges.length) || [];
   };
@@ -104,12 +105,13 @@ export default function CompilerText({ name, sections, manuscripts = false, orna
               ? `${shown.length} of ${sections.length} sections`
               : `No section of the ${name.toLowerCase()} has “${query.trim()}”.`)}
           </p>
+          {searching && <ClosestNote query={query} found={shown} />}
         </div>
       )}
 
       <div className={`static-page__content ${sections.length > 1 ? '' : 'static-page__content--alone'}`}>
         <div className="static-page__content-list">
-          {shown.map(section => (
+          {shown.map(({ item: section }, at) => (
             <div
               key={section.id}
               id={`section-${section.number}`}
@@ -148,7 +150,7 @@ export default function CompilerText({ name, sections, manuscripts = false, orna
                   <div className="static-page__card-arabic-text" dir="rtl" lang="ar">
                     {section.arabicParagraphs.map(({ text }, i) => (
                       <p key={i} className={i > 0 ? 'static-page__card-paragraph' : ''}>
-                        <MarkedText text={text} ranges={marks(section, text)} className="highlight-word" />
+                        <MarkedText text={text} ranges={marks(shown[at], text)} className="highlight-word" />
                       </p>
                     ))}
                   </div>
@@ -165,7 +167,7 @@ export default function CompilerText({ name, sections, manuscripts = false, orna
                             ? 'static-page__card-centered-text'
                             : `${i > 0 ? 'static-page__card-paragraph' : ''} ${isClosingLine(text) ? 'static-page__card-paragraph--closing' : ''}`}
                         >
-                          <MarkedText text={text} ranges={marks(section, text)} className="highlight-word" />
+                          <MarkedText text={text} ranges={marks(shown[at], text)} className="highlight-word" />
                         </p>
                       ))}
                     </div>

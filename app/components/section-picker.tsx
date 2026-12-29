@@ -3,7 +3,9 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { ChevronDown, Search } from 'lucide-react';
 import { sectionIndexApi, sectionTypeOf, type ManuscriptSectionType, type SectionIndexEntry } from '@/api/manuscripts';
 import { Skeleton, SkeletonRegion } from '@/app/components/skeleton';
+import { Marked } from '@/app/components/marked';
 import { normalizeQuery } from '@/app/utils/search';
+import { filterByWords } from '@/app/utils/word-filter';
 
 const TYPE_LABELS: Record<ManuscriptSectionType, { singular: string; plural: string }> = {
   introduction: { singular: 'Introduction', plural: 'Introduction' },
@@ -83,12 +85,10 @@ export const SectionPicker: React.FC<{
   }, [open, close]);
 
   const entries = lists[browseType];
-  const filtered = useMemo(() => {
-    // Names can be typed without their marks: "siffin" finds Ṣiffīn
-    const q = normalizeQuery(query);
-    if (!entries) return [];
-    if (!q) return entries;
-    return entries.filter(e => e.number.startsWith(q) || normalizeQuery(e.heading).includes(q));
+  const found = useMemo(() => {
+    const number = normalizeQuery(query).match(/^\d+$/)?.[0];
+    if (number) return filterByWords((entries || []).filter(entry => entry.number.startsWith(number)), '', () => ({ names: [] }));
+    return filterByWords(entries || [], query, ({ heading }) => ({ names: [heading] }));
   }, [entries, query]);
 
   const choose = (next: SectionIndexEntry) => {
@@ -133,7 +133,7 @@ export const SectionPicker: React.FC<{
                 ref={inputRef}
                 value={query}
                 onChange={e => setQuery(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && filtered[0]) choose(filtered[0]); }}
+                onKeyDown={e => { if (e.key === 'Enter' && found[0]) choose(found[0].item); }}
                 placeholder={`${TYPE_LABELS[browseType].singular} number or title…`}
                 aria-label={`Find ${/^[aeiou]/i.test(TYPE_LABELS[browseType].singular) ? 'an' : 'a'} ${TYPE_LABELS[browseType].singular.toLowerCase()} by number or title`}
               />
@@ -164,10 +164,10 @@ export const SectionPicker: React.FC<{
                   ))}
                 </SkeletonRegion>
               </li>
-            ) : filtered.length === 0 ? (
+            ) : found.length === 0 ? (
               <li className="mss-section-picker__status">No matches</li>
             ) : (
-              filtered.map(entry => (
+              found.map(({ item: entry }, i) => (
                 <li key={entry.section}>
                   <button
                     type="button"
@@ -176,7 +176,7 @@ export const SectionPicker: React.FC<{
                     onClick={() => choose(entry)}
                   >
                     <span className="mss-section-picker__num">{browseType === 'introduction' ? '' : entry.number}</span>
-                    <span className="mss-section-picker__title">{entry.heading || sectionLabel(entry.section)}</span>
+                    <span className="mss-section-picker__title"><Marked text={entry.heading || sectionLabel(entry.section)} found={found[i]} /></span>
                   </button>
                 </li>
               ))

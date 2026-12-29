@@ -2,44 +2,36 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams, usePathname } from 'next/navigation';
-import { X, Book, MapPin } from 'lucide-react';
-import { namePlacesApi, NamePlace, NamePlacesFilters } from '@/api';
+import { useRouter } from 'next/navigation';
+import { X, MapPin } from 'lucide-react';
+import { namePlacesApi, NamePlace } from '@/api';
 import { Button, Input, Select } from '@/app/components/ui';
 import { Pagination, AlphabetChips } from '@/app/components/content-widgets';
 import { IndexListingSkeleton } from '@/app/components/indexes/index-skeletons';
-import { RowEnd, Showing, arabicName, entryLetter } from '@/app/components/indexes/index-row';
+import { GroupRow, NothingFound, RowEnd, Showing, arabicName, entryLetter } from '@/app/components/indexes/index-row';
+import { ClosestNote, Marked, groupLabels } from '@/app/components/marked';
+import { useIndexFilters } from '@/app/hooks/useIndexFilters';
 import { normalizeForSort, normalizeArabic } from '@/app/utils/text-formatting';
+import { filterByWords } from '@/app/utils/word-filter';
+
+const FILTERS = {
+  word_english: '',
+  word_arabic: '',
+  startsWith_english: '',
+  startsWith_arabic: '',
+  language: 'English' as 'English' | 'Arabic',
+};
+
+// Looked for in both languages, whichever is typed
+const searched = (item: NamePlace) => ({ names: [item.word_english, arabicName(item.word_arabic)] });
 
 export default function NamesPlacesContent() {
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-
-  const page = parseInt(searchParams.get('page') || '1');
-  const appliedFilters: NamePlacesFilters = {
-    word_english: searchParams.get('word_english') || '',
-    word_arabic: searchParams.get('word_arabic') || '',
-    startsWith_english: searchParams.get('startsWith_english') || '',
-    startsWith_arabic: searchParams.get('startsWith_arabic') || '',
-    language: (searchParams.get('language') as 'English' | 'Arabic') || 'English',
-  };
+  const { filters, setFilters, applied, page, anyApplied, apply, clear, goToPage } = useIndexFilters(FILTERS);
 
   const [allItems, setAllItems] = useState<NamePlace[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const [filters, setFilters] = useState<NamePlacesFilters>(appliedFilters);
-
-  useEffect(() => {
-    setFilters({
-      word_english: searchParams.get('word_english') || '',
-      word_arabic: searchParams.get('word_arabic') || '',
-      startsWith_english: searchParams.get('startsWith_english') || '',
-      startsWith_arabic: searchParams.get('startsWith_arabic') || '',
-      language: (searchParams.get('language') as 'English' | 'Arabic') || 'English',
-    });
-  }, [searchParams]);
 
   const pageSize = 20;
 
@@ -61,122 +53,37 @@ export default function NamesPlacesContent() {
     fetchAllData();
   }, []);
 
-  // Local Filter Logic
-  const filteredItems = React.useMemo(() => {
-    let result = [...allItems];
+  const isArabic = applied.language === 'Arabic';
+  const query = isArabic ? applied.word_arabic : applied.word_english;
+  const letter = isArabic ? applied.startsWith_arabic : applied.startsWith_english;
 
-    const { word_english, word_arabic, startsWith_english, startsWith_arabic, language } = appliedFilters;
+  // The names in the chosen language, in order
+  const names = React.useMemo(() => {
+    const name = (item: NamePlace) => (isArabic ? item.word_arabic : item.word_english) || '';
+    return allItems
+      .filter(item => name(item).trim() !== '')
+      .sort((a, b) => isArabic
+        ? name(a).localeCompare(name(b), 'ar')
+        : normalizeForSort(name(a)).localeCompare(normalizeForSort(name(b))));
+  }, [allItems, isArabic]);
 
-    // Language Filter
-    if (language === 'English') {
-      result = result.filter(item => item.word_english && item.word_english.trim() !== '');
-    } else {
-      result = result.filter(item => item.word_arabic && item.word_arabic.trim() !== '');
-    }
+  const found = React.useMemo(() => filterByWords(
+    names.filter(item => isArabic
+      ? normalizeArabic(item.word_arabic).startsWith(letter)
+      : normalizeForSort(item.word_english).startsWith(letter.toLowerCase())),
+    query,
+    searched,
+  ), [names, isArabic, letter, query]);
 
-    // Search Filter
-    if (language === 'English' && word_english) {
-      const q = word_english.toLowerCase();
-      result = result.filter(item => item.word_english.toLowerCase().includes(q));
-    } else if (language === 'Arabic' && word_arabic) {
-      const q = normalizeArabic(word_arabic);
-      result = result.filter(item => normalizeArabic(item.word_arabic).includes(q));
-    }
-
-    // Alphabet Filter
-    if (language === 'English' && startsWith_english) {
-      const letter = startsWith_english.toLowerCase();
-      result = result.filter(item => {
-        return normalizeForSort(item.word_english).startsWith(letter);
-      });
-    } else if (language === 'Arabic' && startsWith_arabic) {
-      result = result.filter(item => normalizeArabic(item.word_arabic).startsWith(startsWith_arabic));
-    }
-
-    // Sort Alphabetically
-    result.sort((a, b) => {
-      const wordA = (language === 'English' ? a.word_english : a.word_arabic) || '';
-      const wordB = (language === 'English' ? b.word_english : b.word_arabic) || '';
-      
-      if (language === 'English') {
-        return normalizeForSort(wordA).localeCompare(normalizeForSort(wordB));
-      }
-      return wordA.localeCompare(wordB, 'ar');
-    });
-
-    return result;
-  }, [allItems, appliedFilters]);
-
-  // Pagination totals
-  const total = filteredItems.length;
+  const total = found.length;
   const totalPages = Math.ceil(total / pageSize);
-  const items = filteredItems.slice((page - 1) * pageSize, page * pageSize);
+  const currentPage = Math.min(page, Math.max(totalPages, 1));
+  const rows = found.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const labels = groupLabels(rows, found, query);
 
-  const handleApplyFilters = (newFilters?: NamePlacesFilters) => {
-    const filtersToUse = newFilters || filters;
-    const params = new URLSearchParams();
-    if (filtersToUse.word_english) params.set('word_english', filtersToUse.word_english);
-    if (filtersToUse.word_arabic) params.set('word_arabic', filtersToUse.word_arabic);
-    if (filtersToUse.startsWith_english) params.set('startsWith_english', filtersToUse.startsWith_english);
-    if (filtersToUse.startsWith_arabic) params.set('startsWith_arabic', filtersToUse.startsWith_arabic);
-    if (filtersToUse.language && filtersToUse.language !== 'English') params.set('language', filtersToUse.language);
-
-    params.set('page', '1');
-    if (params.toString() !== searchParams.toString()) {
-      router.replace(`${pathname}?${params.toString()}`);
-    }
-  };
-
-  useEffect(() => {
-    const filtersChanged =
-      filters.word_english !== appliedFilters.word_english ||
-      filters.word_arabic !== appliedFilters.word_arabic ||
-      filters.startsWith_english !== appliedFilters.startsWith_english ||
-      filters.startsWith_arabic !== appliedFilters.startsWith_arabic ||
-      filters.language !== appliedFilters.language;
-
-    if (!filtersChanged) return;
-
-    const timeout = window.setTimeout(() => {
-      handleApplyFilters(filters);
-    }, 500);
-    return () => window.clearTimeout(timeout);
-  }, [filters]);
-
-  const handleClearFilters = () => {
-    setFilters({
-      word_english: '',
-      word_arabic: '',
-      startsWith_english: '',
-      startsWith_arabic: '',
-      language: 'English',
-    });
-    router.push(pathname);
-  };
-
-  const handlePageChange = (newPage: number) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set('page', newPage.toString());
-    router.push(`${pathname}?${params.toString()}`);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const hasActiveFilters = appliedFilters.word_english || appliedFilters.word_arabic || appliedFilters.startsWith_english || appliedFilters.startsWith_arabic || appliedFilters.language !== 'English';
-
-  const handleLetterSelect = (letter: string) => {
-    const updatedFilters = { ...filters };
-    if (filters.language === 'English') {
-      updatedFilters.startsWith_english = letter;
-      updatedFilters.startsWith_arabic = '';
-    } else {
-      updatedFilters.startsWith_arabic = letter;
-      updatedFilters.startsWith_english = '';
-    }
-    setFilters(updatedFilters);
-    handleApplyFilters(updatedFilters);
-  };
-
-  const isArabic = appliedFilters.language === 'Arabic';
+  const handleLetterSelect = (chosen: string) => apply(filters.language === 'English'
+    ? { ...filters, startsWith_english: chosen, startsWith_arabic: '' }
+    : { ...filters, startsWith_arabic: chosen, startsWith_english: '' });
 
   // The letters some name begins with, so that none of the others leads to an empty list
   const hasLetter = (letter: string) => allItems.length === 0 || allItems.some(item =>
@@ -232,9 +139,9 @@ export default function NamesPlacesContent() {
             <div className="index-content__filter-inner">
               <div className="index-content__filter-header">
                 <h2 className="index-content__filter-title">Filters</h2>
-                {hasActiveFilters && (
+                {anyApplied && (
                   <Button
-                    onClick={handleClearFilters}
+                    onClick={clear}
                     variant='outlined'
                     size='sm'
                     icon={<X className="w-4 h-4" />}
@@ -316,29 +223,25 @@ export default function NamesPlacesContent() {
                 </Button>
               </div>
             </div>
-          ) : items.length === 0 ? (
-            <div className="index-content__state-wrapper">
-              <div className="index-content__state-card">
-                <div className="index-content__corner-tl" />
-                <div className="index-content__corner-br" />
-                <div className="index-content__empty-icon">
-                  <Book className="w-12 h-12" />
-                </div>
-                <h3 className="index-content__state-heading">No Results Found</h3>
-                <p className="index-content__state-text">Try adjusting your filters or search criteria.</p>
-              </div>
-            </div>
+          ) : rows.length === 0 ? (
+            <NothingFound
+              query={query}
+              letter={letter}
+              elsewhere={letter ? filterByWords(names, query, searched).length : 0}
+              onEveryLetter={() => handleLetterSelect('')}
+            />
           ) : (
             <>
+              <ClosestNote query={query} found={found} />
               <div className="index-content__results-bar">
                 <div className="index-content__results-count">
-                  <Showing page={page} pageSize={pageSize} total={total} of={['entry', 'entries']} />
+                  <Showing page={currentPage} pageSize={pageSize} total={total} of={['entry', 'entries']} />
                 </div>
                 {totalPages > 1 && (
                   <Pagination
-                    currentPage={page}
+                    currentPage={currentPage}
                     totalPages={totalPages}
-                    onPageChange={handlePageChange}
+                    onPageChange={goToPage}
                     loading={loading}
                     showRange={false}
                   />
@@ -356,8 +259,9 @@ export default function NamesPlacesContent() {
                         <tr>{tableHead}</tr>
                       </thead>
                       <tbody className="index-content__tbody">
-                        {items.map((item) => {
-                          const name = appliedFilters.language === 'Arabic' ? item.word_arabic : item.word_english;
+                        {rows.map((row, i) => {
+                          const { item } = row;
+                          const name = isArabic ? item.word_arabic : item.word_english;
                           const refs = item.text_numbers?.map(t => t.value).join(',') || '';
                           const targetUrl = name
                             ? `/indexes/names-places/${encodeURIComponent(name)}?${new URLSearchParams({
@@ -367,35 +271,37 @@ export default function NamesPlacesContent() {
                             : '#';
 
                           return (
-                            <tr
-                              key={item.id}
-                              className="index-content__tr"
-                              onClick={() => name && router.push(targetUrl)}
-                            >
-                              <td className="index-content__td">
-                                <div className={`index-content__section-badge--alt ${isArabic ? 'font-taha' : ''}`}>
-                                  {isArabic ? entryLetter(item.word_arabic) : entryLetter(item.word_english, item.section)}
-                                </div>
-                              </td>
-                              {(isArabic ? ['ar', 'en'] : ['en', 'ar']).map((lang, i) => {
-                                const word = lang === 'ar' ? arabicName(item.word_arabic) : item.word_english;
-                                return (
-                                  <td
-                                    key={lang}
-                                    className={`index-content__td ${lang === 'ar' ? 'index-content__td--right font-taha' : 'index-content__td--left'}`}
-                                    dir={lang === 'ar' ? 'rtl' : 'ltr'}
-                                    lang={lang}
-                                  >
-                                    {i === 0
-                                      ? <Link href={targetUrl} onClick={event => event.stopPropagation()} className="index-content__cell-word">{word || '–'}</Link>
-                                      : <span className="index-content__cell-other">{word}</span>}
-                                  </td>
-                                );
-                              })}
-                              <td className="index-content__td">
-                                <RowEnd references={item.text_numbers} arabic={isArabic} />
-                              </td>
-                            </tr>
+                            <React.Fragment key={item.id}>
+                              <GroupRow label={labels[i]} columns={4} />
+                              <tr
+                                className="index-content__tr"
+                                onClick={() => name && router.push(targetUrl)}
+                              >
+                                <td className="index-content__td">
+                                  <div className={`index-content__section-badge--alt ${isArabic ? 'font-taha' : ''}`}>
+                                    {isArabic ? entryLetter(item.word_arabic) : entryLetter(item.word_english, item.section)}
+                                  </div>
+                                </td>
+                                {(isArabic ? ['ar', 'en'] : ['en', 'ar']).map((lang, column) => {
+                                  const word = <Marked text={(lang === 'ar' ? arabicName(item.word_arabic) : item.word_english) || '–'} found={row} />;
+                                  return (
+                                    <td
+                                      key={lang}
+                                      className={`index-content__td ${lang === 'ar' ? 'index-content__td--right font-taha' : 'index-content__td--left'}`}
+                                      dir={lang === 'ar' ? 'rtl' : 'ltr'}
+                                      lang={lang}
+                                    >
+                                      {column === 0
+                                        ? <Link href={targetUrl} onClick={event => event.stopPropagation()} className="index-content__cell-word">{word}</Link>
+                                        : <span className="index-content__cell-other">{word}</span>}
+                                    </td>
+                                  );
+                                })}
+                                <td className="index-content__td">
+                                  <RowEnd references={item.text_numbers} arabic={isArabic} />
+                                </td>
+                              </tr>
+                            </React.Fragment>
                           );
                         })}
                       </tbody>
@@ -405,8 +311,9 @@ export default function NamesPlacesContent() {
               </div>
               {/* Mobile Cards */}
               <div className="index-content__mobile-only">
-                {items.map((item) => {
-                  const name = appliedFilters.language === 'Arabic' ? item.word_arabic : item.word_english;
+                {rows.map((row, i) => {
+                  const { item } = row;
+                  const name = isArabic ? item.word_arabic : item.word_english;
                   const refs = item.text_numbers?.map(t => t.value).join(',') || '';
                   const targetUrl = name
                     ? `/indexes/names-places/${encodeURIComponent(name)}?${new URLSearchParams({
@@ -416,35 +323,45 @@ export default function NamesPlacesContent() {
                     : '#';
 
                   return (
-                    <Link
-                      key={item.id}
-                      href={targetUrl}
-                      className="index-content__mobile-card"
-                      dir={isArabic ? 'rtl' : 'ltr'}
-                    >
-                      <div className="index-content__corner-tl--hover" />
-                      <div className="index-content__corner-br--hover" />
-                      <div className="index-content__mobile-card-inner">
-                        <div className="index-content__mobile-card-content">
-                          <div className={`index-content__mobile-card-word ${isArabic ? 'font-taha' : ''}`} lang={isArabic ? 'ar' : 'en'}>
-                            {(isArabic ? arabicName(name) : name) || '–'}
+                    <React.Fragment key={item.id}>
+                      {labels[i] && <p className="index-content__group-label">{labels[i]}</p>}
+                      <Link
+                        href={targetUrl}
+                        className="index-content__mobile-card"
+                        dir={isArabic ? 'rtl' : 'ltr'}
+                      >
+                        <div className="index-content__corner-tl--hover" />
+                        <div className="index-content__corner-br--hover" />
+                        <div className="index-content__mobile-card-inner">
+                          <div className="index-content__mobile-card-content">
+                            <div className={`index-content__mobile-card-word ${isArabic ? 'font-taha' : ''}`} lang={isArabic ? 'ar' : 'en'}>
+                              <Marked text={(isArabic ? arabicName(name) : name) || '–'} found={row} />
+                            </div>
+                            {/* The name in the other language, on Arabic's cards only when it is where the words were found */}
+                            {!isArabic && item.word_arabic && (
+                              <div className="index-content__cell-other font-taha" dir="rtl" lang="ar">
+                                <Marked text={arabicName(item.word_arabic)} found={row} />
+                              </div>
+                            )}
+                            {isArabic && row.marks(item.word_english).length > 0 && (
+                              <div className="index-content__cell-other" dir="ltr" lang="en">
+                                <Marked text={item.word_english} found={row} />
+                              </div>
+                            )}
                           </div>
-                          {!isArabic && item.word_arabic && (
-                            <div className="index-content__cell-other font-taha" dir="rtl" lang="ar">{arabicName(item.word_arabic)}</div>
-                          )}
+                          <RowEnd references={item.text_numbers} arabic={isArabic} />
                         </div>
-                        <RowEnd references={item.text_numbers} arabic={isArabic} />
-                      </div>
-                    </Link>
+                      </Link>
+                    </React.Fragment>
                   );
                 })}
               </div>
               {totalPages > 1 && (
                 <div className="index-content__pagination">
                   <Pagination
-                    currentPage={page}
+                    currentPage={currentPage}
                     totalPages={totalPages}
-                    onPageChange={handlePageChange}
+                    onPageChange={goToPage}
                     loading={loading}
                     showRange={false}
                     label="Pages, below the list"

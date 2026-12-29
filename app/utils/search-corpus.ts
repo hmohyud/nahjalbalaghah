@@ -1,6 +1,7 @@
 import { api } from '@/api';
 import { cleanText, tocLine } from './cms-text';
-import { indexDocs, normalizeQuery, type IndexedDoc, type SearchDoc, type SearchField, type SearchType } from './search';
+import { indexDocs, normalizeQuery, searchDocs, wordsApart, type IndexedDoc, type SearchDoc, type SearchField, type SearchType } from './search';
+import { filterByWords } from './word-filter';
 
 const POST_TYPES: Record<SearchType, string> = { orations: 'Oration', letters: 'Letter', sayings: 'Saying' };
 export const SEARCH_TYPES: SearchType[] = ['orations', 'letters', 'sayings'];
@@ -230,4 +231,41 @@ export function searchIndexEntries(entries: IndexEntry[], query: string): IndexE
       label(a.entry).localeCompare(label(b.entry))
     )
     .map(match => match.entry);
+}
+
+/**
+ * A query that finds nothing, as the book spells it: whole ("ali bin abi talib" as "ʿAlī ibn Abī Ṭālib"), or with the
+ * closest word there is for each that is nowhere in it ("abu bakar" as "abu Bakr"), whichever finds more
+ */
+export function respelled(query: string, docs: IndexedDoc[], entries: IndexEntry[]): string | null {
+  /** What comes most often of what these words find: themselves, if they are there as they were typed */
+  const nearest = (words: string): string | undefined => {
+    const found = [
+      ...filterByWords(docs, words, ({ fields }) => ({ names: [], texts: fields.map(({ text }) => text) })),
+      ...filterByWords(entries, words, ({ english, arabic }) => ({ names: [english, arabic] })),
+    ];
+    if (found.some(({ close }) => !close)) return words;
+    const times = new Map<string, number>();
+    for (const { item, marks } of found) {
+      for (const text of 'fields' in item ? item.fields.map(field => field.text) : [item.english]) {
+        const spellings = marks(text).map(([from, to]) => text.slice(from, to).replace(/[’']s$/, ''));
+        // (Several words may be apart in a name: "omar khattab" in ʿUmar ibn al-Khaṭṭāb)
+        for (const spelling of words.includes(' ') && spellings.length ? [Array.from(new Set(spellings)).join(' ')] : spellings) {
+          times.set(spelling, (times.get(spelling) ?? 0) + 1);
+        }
+      }
+    }
+    return Array.from(times).sort((a, b) => b[1] - a[1])[0]?.[0];
+  };
+
+  const words = wordsApart(query);
+  const apart = words.length > 1 ? words.map(nearest) : [];
+  let best: string | null = null;
+  let most = 0;
+  for (const spelling of [nearest(query), apart.every(Boolean) && apart.join(' ')]) {
+    if (!spelling || normalizeQuery(spelling) === normalizeQuery(query)) continue;
+    const times = searchDocs(docs, spelling).length + searchIndexEntries(entries, spelling).length;
+    if (times > most) [best, most] = [spelling, times];
+  }
+  return best;
 }

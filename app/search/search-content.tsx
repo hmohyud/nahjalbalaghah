@@ -6,18 +6,19 @@ import { ArrowRight, Search as SearchIcon } from 'lucide-react';
 import { postsApi } from '@/api';
 import { getPreference, setPreference } from '@/app/utils/preferences';
 import { DEFAULT_EDITION, editionInfo } from '@/app/utils/editions';
-import { isArabicQuery, resultLines, searchDocs, type IndexedDoc, type SearchHit, type SearchType } from '@/app/utils/search';
+import { isArabicQuery, matchesIn, resultLines, searchDocs, type IndexedDoc, type SearchHit, type SearchType } from '@/app/utils/search';
 import {
   cachedIndexEntries,
   cachedSearchCorpus,
   loadIndexEntries,
   loadSearchCorpus,
+  respelled,
   searchIndexEntries,
   SEARCH_TYPES,
   type IndexEntry,
 } from '@/app/utils/search-corpus';
 import EditionPicker from '@/app/components/edition-picker';
-import { MarkedParts } from '@/app/components/marked';
+import { MarkedParts, MarkedText } from '@/app/components/marked';
 import { StarGlyph } from '@/app/components/ornaments';
 import { Skeleton, SkeletonText } from '@/app/components/skeleton';
 
@@ -166,21 +167,29 @@ export default function SearchContent() {
     return () => { cancelled = true; };
   }, [indexEntries, retry]);
 
-  const ready = !!docs;
-  // Every match, so the counts are true; the list shows them a page at a time
-  const hits = useMemo(() => (docs && query.length >= 2 ? searchDocs(docs, query) : []), [docs, query]);
+  // Every match, so the counts are true; the list shows them a page at a time. What nothing has as it was typed is
+  // looked for as the book spells it, once it is known that the indexes don't have it either.
+  const indexesSettled = !!indexEntries || !!indexFailure;
+  const { spelling, hits, entries } = useMemo(() => {
+    const find = (words: string) => ({
+      spelling: words,
+      hits: docs && words.length >= 2 ? searchDocs(docs, words) : [],
+      entries: indexEntries && words.length >= 2 ? searchIndexEntries(indexEntries, words) : [],
+    });
+    const typed = find(query);
+    if (!docs || !indexesSettled || typed.hits.length || typed.entries.length) return typed;
+    const spelled = respelled(query, docs, indexEntries || []);
+    return spelled ? find(spelled) : typed;
+  }, [docs, indexEntries, indexesSettled, query]);
+  const ready = !!docs && (indexesSettled || hits.length > 0);
   const counts = useMemo(() => {
     const byType: Record<SearchType, number> = { orations: 0, letters: 0, sayings: 0 };
     for (const hit of hits) byType[hit.doc.type]++;
     return byType;
   }, [hits]);
-  const indexResults = useMemo(() => {
-    if (!indexEntries || query.length < 2) return [];
-    const arabic = isArabicQuery(query);
-    return searchIndexEntries(indexEntries, query)
-      .map(entry => indexHit(entry, arabic))
-      .filter((hit): hit is IndexHit => !!hit);
-  }, [indexEntries, query]);
+  const indexResults = useMemo(() => entries
+    .map(entry => indexHit(entry, isArabicQuery(query)))
+    .filter((hit): hit is IndexHit => !!hit), [entries, query]);
   const listed = tab === 'all' ? hits : tab === 'indexes' ? [] : hits.filter(hit => hit.doc.type === tab);
   const indexListed = tab === 'indexes' ? indexResults.slice(0, shown) : tab === 'all' ? indexResults.slice(0, INDEX_PREVIEW) : [];
   const left = (tab === 'indexes' ? indexResults.length : listed.length) - shown;
@@ -189,7 +198,7 @@ export default function SearchContent() {
   // A short summary for screen readers, in place of reading out the whole list
   const found = hits.length + indexResults.length;
   const summary = found
-    ? `${found} ${found === 1 ? 'result' : 'results'} for “${query}”`
+    ? `${spelling === query ? '' : `Nothing matches “${query}” exactly. `}${found} ${found === 1 ? 'result' : 'results'} for “${spelling}”`
     : `No results for “${query}”`;
   const status = !query
     ? ''
@@ -400,6 +409,9 @@ export default function SearchContent() {
               )
             ) : (
               <>
+                {spelling !== query && (
+                  <p className="closest-note">Nothing matches “{query}” exactly. These are for <strong>{spelling}</strong>, as the book spells it.</p>
+                )}
                 {indexListed.length > 0 && (
                   <div className="search-page__index-hits">
                     <p className="search-page__group-label">In the indexes</p>
@@ -408,8 +420,14 @@ export default function SearchContent() {
                         <li key={hit.key}>
                           <Link href={hit.href} className="search-page__index-link">
                             <span className="search-page__index-kind">{hit.kind}</span>
-                            <span className="search-page__index-word">{hit.label}</span>
-                            {hit.arabic && <span className="search-page__index-arabic" lang="ar" dir="rtl">{hit.arabic}</span>}
+                            <span className="search-page__index-word">
+                              <MarkedText text={hit.label} ranges={matchesIn(hit.label, spelling)} className="highlight-word" />
+                            </span>
+                            {hit.arabic && (
+                              <span className="search-page__index-arabic" lang="ar" dir="rtl">
+                                <MarkedText text={hit.arabic} ranges={matchesIn(hit.arabic, spelling)} className="highlight-word" />
+                              </span>
+                            )}
                           </Link>
                         </li>
                       ))}
@@ -435,7 +453,7 @@ export default function SearchContent() {
                     {listed.slice(0, shown).map(hit => {
                       const label = TYPE_LABELS[hit.doc.type].one;
                       const number = hit.doc.number.split('.').slice(1).join('.') || hit.doc.number;
-                      const { heading, line, field } = resultLines(hit, query);
+                      const { heading, line, field } = resultLines(hit, spelling);
                       return (
                         <li key={`${hit.doc.type}-${hit.doc.id}`} className="search-hit">
                           <Link href={resultHref(hit, edition)} className="search-hit__link">

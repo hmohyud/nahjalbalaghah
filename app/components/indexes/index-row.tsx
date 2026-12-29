@@ -1,4 +1,5 @@
-import { ArrowRight } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, Book } from 'lucide-react';
 import { normalizeForSort } from '@/app/utils/text-formatting';
 import { cleanReferences } from '@/app/utils/text-reference';
 
@@ -32,6 +33,53 @@ export function RowEnd({ references, arabic = false }: { references?: { value: s
       )}
       <div className={`index-content__arrow-btn ${arabic ? 'rotate-180' : ''}`}>
         <ArrowRight className="w-4 h-4" />
+      </div>
+    </div>
+  );
+}
+
+/** The label of a group of entries (see groupLabels), in a table with this many columns */
+export function GroupRow({ label, columns }: { label: string | null; columns: number }) {
+  if (!label) return null;
+  return (
+    <tr className="index-content__group-row">
+      <th colSpan={columns} scope="rowgroup" className="index-content__group-label">{label}</th>
+    </tr>
+  );
+}
+
+/** In place of a list with nothing in it: what was looked for, and where else it may be */
+export function NothingFound({ query, letter, elsewhere = 0, onEveryLetter }: {
+  query: string;
+  /** The letter the list is kept to */
+  letter?: string;
+  /** How many entries under other letters have it */
+  elsewhere?: number;
+  onEveryLetter?: () => void;
+}) {
+  const looked = query.trim();
+  return (
+    <div className="index-content__state-wrapper">
+      <div className="index-content__state-card" role="status">
+        <div className="index-content__corner-tl" />
+        <div className="index-content__corner-br" />
+        <div className="index-content__empty-icon">
+          <Book className="w-12 h-12" />
+        </div>
+        <h3 className="index-content__state-heading">
+          {looked ? `Nothing found for “${looked}”` : 'Nothing found'}{letter ? ` under ${letter}` : ''}
+        </h3>
+        <p className="index-content__state-text">
+          {elsewhere > 0 && onEveryLetter ? (
+            <button type="button" onClick={onEveryLetter} className="content-page__edition-link">
+              {elsewhere === 1 ? 'There is one under another letter' : `There are ${elsewhere} under other letters`}
+            </button>
+          ) : looked ? (
+            <Link href={`/search?q=${encodeURIComponent(looked)}`} className="content-page__edition-link">
+              Search the whole book
+            </Link>
+          ) : 'Try other filters.'}
+        </p>
       </div>
     </div>
   );

@@ -274,36 +274,6 @@ export const HighlightArabicText = ({ text }: any) => {
 /**
  * Normalizes a string for search by removing diacritics and special characters.
  */
-export const normalizeTextForSearch = (text: string): string => {
-  if (!text) return '';
-
-  let normalized = text;
-  if (isArabicText(text)) {
-    normalized = normalizeArabic(text);
-  }
-
-  return normalized
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "") // Remove common diacritics
-    .replace(/[ḤḥṢṣṬṭẒẓḌḍʿʾ]/g, (match) => {
-      // Map specific characters to their base counterparts
-      const mapping: Record<string, string> = {
-        'Ḥ': 'H', 'ḥ': 'h',
-        'Ṣ': 'S', 'ṣ': 's',
-        'Ṭ': 'T', 'ṭ': 't',
-        'Ẓ': 'Z', 'ẓ': 'z',
-        'Ḍ': 'D', 'ḍ': 'd',
-        'ʿ': '', 'ʾ': ''
-      };
-      return mapping[match] || match;
-    })
-    .toLowerCase()
-    .trim();
-};
-
-/**
- * Normalizes a string for search by removing diacritics and special characters.
- */
 export const normalizeArabic = (text: string): string => {
   if (!text) return '';
   return text
@@ -334,7 +304,7 @@ export const normalizeForSort = (text: string): string => {
     .replace(/^\s*\(the\)/i, '')
     .replace(/^[\s'"‘“’ʿʾ]+/, '')
     .replace(/^al[\s\-']+/i, '')
-    .replace(/^[\s'"‘“’ʿʾ]+/, '')
+    .replace(/^[\s'"‘“’]+|[ʿʾ]/g, '')
     .trim()
     .toLowerCase();
 };
