@@ -3,9 +3,8 @@ import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useR
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import {
-  ZoomIn, ZoomOut, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, X, Loader2, Check,
-  Maximize2, Minimize2, Expand, Shrink, Search, Image as ImageIcon, BookOpenText, Columns2,
-  Info, RotateCcw, Plus, Minus,
+  ZoomIn, ZoomOut, ChevronLeft, ChevronRight, ChevronDown, X, Loader2, Check, ArrowUpRight,
+  Maximize2, Minimize2, BookOpenText, Info, RotateCcw,
 } from 'lucide-react';
 import {
   manuscriptCatalogApi,
@@ -22,48 +21,21 @@ import {
   type SectionManuscript,
 } from '@/api/manuscripts';
 import { postsApi, radisApi, type Post } from '@/api/posts';
+import { DEFAULT_EDITION, editionInfo } from '@/app/utils/editions';
 import { formatTextWithFootnotes } from '@/app/utils/text-formatting';
 import { getPreference, getPostEditionTitles } from '@/app/utils/preferences';
 import { Skeleton, SkeletonRegion, SkeletonText } from '@/app/components/skeleton';
+import { Select } from '@/app/components/ui';
+import { SECTION_TYPES, SectionPicker, sectionLabel } from '@/app/components/section-picker';
 
 // ============================================================================
 // Labels and small helpers
 // ============================================================================
 
-export type StudyMode = 'single' | 'edition' | 'compare';
-
-const MODE_META: Record<StudyMode, { label: string; icon: React.ElementType }> = {
-  single: { label: 'Single', icon: ImageIcon },
-  edition: { label: 'Manuscript + text', icon: BookOpenText },
-  compare: { label: 'Compare', icon: Columns2 },
-};
-
-const TYPE_LABELS: Record<ManuscriptSectionType, { singular: string; plural: string }> = {
-  introduction: { singular: 'Introduction', plural: 'Introduction' },
-  oration: { singular: 'Oration', plural: 'Orations' },
-  letter: { singular: 'Letter', plural: 'Letters' },
-  saying: { singular: 'Saying', plural: 'Sayings' },
-};
-
-const SECTION_TYPES: ManuscriptSectionType[] = ['introduction', 'oration', 'letter', 'saying'];
-
-export function sectionLabel(section: string) {
-  const type = sectionTypeOf(section);
-  if (type === 'introduction') return 'Raḍī’s Introduction';
-  return `${TYPE_LABELS[type].singular} ${section.split('.')[1] ?? section}`;
-}
-
-const MAX_COMPARE = 4;
-const DEFAULT_EDITION = 'Qutbuddin';
 /** Raḍī's introduction has one text, not one per edition */
 const INTRO_TEXT = 'Introduction';
 
-// Columns are identified by slot keys: "ms:<library documentId>" or "ed:<edition title>"
-const msKey = (id: string) => `ms:${id}`;
-const edKey = (edition: string) => `ed:${edition}`;
-const keyKind = (key: string): 'ms' | 'ed' | null => (key.startsWith('ms:') ? 'ms' : key.startsWith('ed:') ? 'ed' : null);
-const keyId = (key: string) => key.slice(3);
-const editionLabel = (edition: string) => (edition === INTRO_TEXT ? 'Introduction text' : `${edition} edition`);
+const editionLabel = (edition: string) => (edition === INTRO_TEXT ? 'Introduction text' : `${editionInfo(edition).name} edition`);
 
 const shortDate = (entry: ManuscriptCatalogEntry) =>
   entry.date.split('/')[0].replace(/\s*\(.*?\)\s*/g, ' ').trim();
@@ -74,7 +46,7 @@ const pageCountLabel = (count: number) => `${count} page${count === 1 ? '' : 's'
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
-// Catalogue fields, in the order they are compared
+// Catalogue fields, in the order they are listed
 type DetailField = { key: string; label: string; value: (entry: ManuscriptCatalogEntry) => string; long?: boolean };
 
 const DETAIL_FIELDS: DetailField[] = [
@@ -94,7 +66,7 @@ const hasCatalogueDetails = (entry: ManuscriptCatalogEntry) =>
   DETAIL_FIELDS.some(field => field.key !== 'sigla' && field.value(entry));
 
 // ============================================================================
-// Edition text (the critical edition, shown beside a manuscript)
+// The editions' texts, which stand beside the manuscripts
 // ============================================================================
 
 export interface EditionTextSource {
@@ -112,7 +84,7 @@ export interface EditionTextSource {
   editions?: { title?: string }[] | { title?: string } | null;
 }
 
-type TextBlock ={ key: string; number?: string; arabic?: string; english?: string };
+type TextBlock = { key: string; number?: string; arabic?: string; english?: string };
 type EditionText = { blocks: TextBlock[]; footnotes: any[] };
 
 const cleanArabic = (text?: string) =>
@@ -201,8 +173,9 @@ async function fetchSectionTexts(section: string): Promise<SectionTexts> {
 }
 
 // ============================================================================
-// ZoomPanImage: wheel / pinch / drag zoom. Shows the ~1000px rendition and swaps
-// in the original scan once you zoom past what that rendition can show.
+// ZoomPanImage: buttons, double click, pinch or Ctrl + wheel to zoom, then wheel and drag. A page
+// that fits lets the wheel and the finger scroll past it. Shows the ~1000px rendition and swaps in
+// the original scan once you zoom past what that rendition can show.
 // ============================================================================
 
 type ZoomPanHandle = {
@@ -300,7 +273,7 @@ const ZoomPanImage = React.forwardRef<ZoomPanHandle, ZoomPanImageProps>(({ src: 
     fittedRef.current = { image: imageSize, container: containerSize };
     const view = viewRef.current;
 
-    // The pane was resized (picker hidden, details panel, full screen) while zoomed in:
+    // The pane was resized (its text or details opened, full screen) while zoomed in:
     // keep the zoom and the point at the centre of the pane
     if (previous && previous.image === imageSize && view.scale > 1) {
       const total = view.baseScale * view.scale;
@@ -381,9 +354,21 @@ const ZoomPanImage = React.forwardRef<ZoomPanHandle, ZoomPanImageProps>(({ src: 
 
   // React's wheel listeners are passive, so attach a native one that can stop the page scrolling
   const wheelHandlerRef = useRef<(e: WheelEvent) => void>(() => {});
+  const lastWheelZoomRef = useRef(0);
   wheelHandlerRef.current = (e: WheelEvent) => {
+    // A pinch on a trackpad arrives as Ctrl + wheel
+    const asked = e.ctrlKey || e.metaKey;
+    if (scale <= 1 && !asked) {
+      // The turn of the wheel that brought the page back to fitting doesn't run on into the page behind
+      if (e.timeStamp - lastWheelZoomRef.current < 250) {
+        lastWheelZoomRef.current = e.timeStamp;
+        e.preventDefault();
+      }
+      return;
+    }
     e.preventDefault();
-    setScaleAroundPoint(e.clientX, e.clientY, clamp(scale * Math.exp(-e.deltaY * 0.002), MIN_SCALE, MAX_SCALE));
+    lastWheelZoomRef.current = e.timeStamp;
+    setScaleAroundPoint(e.clientX, e.clientY, clamp(scale * Math.exp(-e.deltaY * 0.002), 1, MAX_SCALE));
   };
   useEffect(() => {
     const el = containerRef.current;
@@ -454,7 +439,7 @@ const ZoomPanImage = React.forwardRef<ZoomPanHandle, ZoomPanImageProps>(({ src: 
     <div
       ref={containerRef}
       className={`mss-zoom ${scale > 1 ? 'mss-zoom--panning' : ''}`}
-      style={{ touchAction: 'none' }}
+      style={{ touchAction: scale > 1 ? 'none' : 'pan-y' }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -518,10 +503,7 @@ ZoomPanImage.displayName = 'ZoomPanImage';
 // Placeholders: the viewer's own shapes while the catalogue, pages and texts load
 // ============================================================================
 
-/** Widths for rows of placeholder text, so a list doesn't look ruled */
-const ROW_WIDTHS = ['72%', '55%', '84%', '48%', '66%', '78%', '58%', '62%'];
-
-/** A page still to come: a blank leaf on the stage (announced when it is the pane's only placeholder) */
+/** A page still to come: a blank leaf on the stage (announced when it is the manuscript's only placeholder) */
 const PageStageSkeleton = ({ label }: { label?: string }) => {
   const leaf = <Skeleton width="min(60%, 18rem)" height="auto" style={{ aspectRatio: '3 / 4' }} />;
   return label ? (
@@ -531,7 +513,7 @@ const PageStageSkeleton = ({ label }: { label?: string }) => {
   );
 };
 
-/** The pane's footer: the pagers either side of the page thumbnails */
+/** The footer under a page: the pagers either side of the page thumbnails */
 const PaneFooterSkeleton = () => (
   <div className="mss-pane__footer">
     <Skeleton width="3.5rem" height="0.875rem" />
@@ -542,87 +524,67 @@ const PaneFooterSkeleton = () => (
   </div>
 );
 
-/** A manuscript's whole pane, before the catalogue says which: its name, a page, the pager */
-const ManuscriptPaneSkeleton = ({ label }: { label: string }) => (
-  <SkeletonRegion label={label} className="mss-pane">
-    <div className="mss-pane__header">
-      <div className="mss-pane__titles">
-        <div className="mss-pane__title"><Skeleton inline width="55%" /></div>
-        <div className="mss-pane__meta"><Skeleton inline width="35%" /></div>
+/** Numbered paragraphs, in the languages chosen */
+const TextSkeleton = ({ display = 'both' }: { display?: TextDisplay }) => (
+  <>
+    {Array.from({ length: 3 }, (_, i) => (
+      <div key={i} className="mss-text__block">
+        <span className="mss-text__number"><Skeleton inline width="1.75em" /></span>
+        {display !== 'english' && (
+          <div className="mss-text__arabic" dir="rtl"><SkeletonText lines={2} lastLine="45%" /></div>
+        )}
+        {display !== 'arabic' && (
+          <div className="mss-text__english"><SkeletonText lines={3} /></div>
+        )}
       </div>
-      <Skeleton width="5.5rem" height="2rem" />
-    </div>
-    <PageStageSkeleton />
-    <PaneFooterSkeleton />
-  </SkeletonRegion>
+    ))}
+  </>
 );
 
-/** The manuscript's details panel, before the catalogue arrives */
-const DetailsPanelSkeleton = () => (
-  <SkeletonRegion label="Loading the manuscript’s details" className="mss-info">
-    <div className="mss-info__head">
-      <Skeleton width="9rem" height="0.6875rem" />
-      <Skeleton width="2rem" height="2rem" />
+/** A whole manuscript, before the catalogue says which: its name, a page, and the text beside it */
+const ManuscriptUnitSkeleton = ({ reading = true }: { reading?: boolean }) => (
+  <SkeletonRegion label="Loading the manuscript" className={reading ? 'mss-unit mss-unit--reading' : 'mss-unit'}>
+    <div className="mss-unit__head">
+      <div className="mss-unit__name"><Skeleton inline width="9rem" /></div>
+      <div className="mss-unit__facts"><Skeleton inline width="12rem" /></div>
     </div>
-    <div className="mss-info__title"><Skeleton inline width="70%" /></div>
-    <dl className="mss-info__list" aria-hidden="true">
-      {ROW_WIDTHS.slice(0, 5).map((width, i) => (
-        <div key={i} className="mss-info__row">
-          <dt><Skeleton inline width="35%" /></dt>
-          <dd><Skeleton inline width={width} /></dd>
+    <div className="mss-unit__pages">
+      <PageStageSkeleton />
+      <PaneFooterSkeleton />
+    </div>
+    <span className="mss-fold mss-unit__fold"><Skeleton inline width="6em" /></span>
+    {reading && (
+      <div className="mss-unit__text">
+        <div className="mss-unit__texthead">
+          <Skeleton width="11rem" height="2rem" />
+          <Skeleton width="10rem" height="2rem" />
         </div>
-      ))}
-    </dl>
+        <div className="mss-text"><TextSkeleton /></div>
+      </div>
+    )}
   </SkeletonRegion>
 );
 
-/** The compared manuscripts' catalogue table, before the catalogue arrives */
-const CompareDetailsSkeleton = ({ count }: { count: number }) => (
-  <SkeletonRegion label="Loading the manuscripts’ details" className="mss-compare-details">
-    <div className="mss-compare-details__scroll">
-      <table className="mss-table" aria-hidden="true" style={{ '--mss-table-cols': count } as React.CSSProperties}>
-        <thead>
-          <tr>
-            <th className="mss-table__corner" />
-            {Array.from({ length: count }, (_, i) => (
-              <th key={i}>
-                <div className="mss-table__colhead">
-                  <span className="mss-table__thumb"><Skeleton width="100%" height="100%" /></span>
-                  <Skeleton width="55%" height="1.0625rem" />
-                </div>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {ROW_WIDTHS.slice(0, 5).map((width, row) => (
-            <tr key={row}>
-              <th><Skeleton inline width="5.5em" /></th>
-              {Array.from({ length: count }, (_, i) => <td key={i}><Skeleton inline width={width} /></td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  </SkeletonRegion>
-);
-
-/** A card in the picker, before the section's manuscripts (or texts) are known */
-const PickerCardSkeleton = ({ edition = false }: { edition?: boolean }) => (
-  <div className={edition ? 'mss-card mss-card--edition' : 'mss-card'}>
-    <div className="mss-card__main">
-      <span className="mss-card__thumb"><Skeleton width="100%" height="100%" /></span>
-      <span className="mss-card__name"><Skeleton inline width="85%" /></span>
-      <span className="mss-card__meta"><Skeleton inline width="60%" /></span>
-    </div>
-  </div>
+/** The row of manuscripts, before the section's are known */
+const TilesSkeleton = () => (
+  <>
+    {Array.from({ length: 7 }, (_, i) => (
+      <div key={i} className="mss-tile">
+        <span className="mss-tile__thumb"><Skeleton width="100%" height="100%" /></span>
+        <span className="mss-tile__text">
+          <span className="mss-tile__name"><Skeleton inline width="6.5rem" /></span>
+          <span className="mss-tile__meta"><Skeleton inline width="4rem" /></span>
+        </span>
+      </div>
+    ))}
+  </>
 );
 
 // ============================================================================
-// Manuscript page pane
+// A manuscript's pages
 // ============================================================================
 
-interface ManuscriptPaneProps {
+interface ManuscriptPagesProps {
   entry: ManuscriptCatalogEntry;
   /** null while the section is loading; [] when this manuscript has no pages for it */
   pages: ManuscriptPageImage[] | null;
@@ -632,18 +594,10 @@ interface ManuscriptPaneProps {
   /** Labels for continuing into the neighbouring section past the first/last page */
   continuation?: { prev?: string; next?: string };
   onContinue?: (direction: 1 | -1) => void;
-  order?: number;
-  expanded?: boolean;
-  onToggleExpand?: () => void;
-  /** The manuscript's details panel (Single, and Manuscript + text) */
-  infoOpen?: boolean;
-  infoId?: string;
-  onToggleInfo?: () => void;
 }
 
-const ManuscriptPane: React.FC<ManuscriptPaneProps> = ({
+const ManuscriptPages: React.FC<ManuscriptPagesProps> = ({
   entry, pages, sectionText, page, onPageChange, continuation, onContinue,
-  order, expanded, onToggleExpand, infoOpen, infoId, onToggleInfo,
 }) => {
   const zoomRef = useRef<ZoomPanHandle | null>(null);
   const stripRef = useRef<HTMLDivElement | null>(null);
@@ -665,7 +619,7 @@ const ManuscriptPane: React.FC<ManuscriptPaneProps> = ({
   const footerRef = useRef<HTMLElement | null>(null);
   const emptyRef = useRef<HTMLDivElement | null>(null);
 
-  // Remember whether focus was in this pane, so it can follow the reader into the next section
+  // Remember whether focus was in these pages, so it can follow the reader into the next section
   const continueFrom = (direction: 1 | -1) => {
     refocusRef.current = [stageRef, footerRef, emptyRef].some(r => !!r.current?.contains(document.activeElement));
     onContinue?.(direction);
@@ -703,44 +657,18 @@ const ManuscriptPane: React.FC<ManuscriptPaneProps> = ({
     else if (e.key === '0') { e.preventDefault(); zoomRef.current?.reset(); }
   };
 
-  return (
-    <section className="mss-pane" aria-label={entry.name}>
-      <header className="mss-pane__header">
-        {order !== undefined && <span className="mss-pane__order">{order}</span>}
-        <div className="mss-pane__titles">
-          <h2 className="mss-pane__title" title={entry.name}>{entry.name}</h2>
-          <p className="mss-pane__meta">
-            {[shortDate(entry), placeOf(entry)].filter(Boolean).join(' · ') || sectionText}
-          </p>
-        </div>
-        <div className="mss-pane__actions">
-          {onToggleInfo && (
-            <button
-              type="button"
-              className={`mss-details-btn ${infoOpen ? 'mss-details-btn--active' : ''}`}
-              onClick={onToggleInfo}
-              aria-expanded={!!infoOpen}
-              aria-controls={infoOpen ? infoId : undefined}
-              title="Manuscript details"
-            >
-              <Info /><span>Details</span>
-            </button>
-          )}
-          {onToggleExpand && (
-            <button type="button" className="mss-icon-btn" onClick={onToggleExpand} title={expanded ? 'Show all columns' : 'Enlarge this column'}>
-              {expanded ? <Shrink /> : <Expand />}
-              <span className="sr-only">{expanded ? 'Show all columns' : 'Enlarge this column'}</span>
-            </button>
-          )}
-        </div>
-      </header>
+  if (pages === null) {
+    return (
+      <div className="mss-unit__pages">
+        <PageStageSkeleton label={`Loading the pages of ${entry.name}`} />
+        <PaneFooterSkeleton />
+      </div>
+    );
+  }
 
-      {pages === null ? (
-        <>
-          <PageStageSkeleton label={`Loading the pages of ${entry.name}`} />
-          <PaneFooterSkeleton />
-        </>
-      ) : !current ? (
+  if (!current) {
+    return (
+      <div className="mss-unit__pages mss-unit__pages--none">
         <div className="mss-pane__stage mss-pane__stage--empty" ref={emptyRef}>
           <div className="mss-empty">
             <p className="mss-empty__title">No pages for {sectionText}</p>
@@ -752,156 +680,164 @@ const ManuscriptPane: React.FC<ManuscriptPaneProps> = ({
             )}
           </div>
         </div>
-      ) : (
-        <>
-          <div
-            ref={stageRef}
-            className="mss-pane__stage"
-            tabIndex={0}
-            role="application"
-            aria-roledescription="page viewer"
-            aria-label={`${entry.name}, page ${index + 1} of ${count}`}
-            aria-describedby={hintId}
-            onKeyDown={onStageKeyDown}
-          >
-            <span id={hintId} className="sr-only">
-              Use the left and right arrow keys to turn pages, plus and minus to zoom, and 0 to fit the page.
-            </span>
-            <ZoomPanImage
-              key={current.id}
-              ref={zoomRef}
-              src={current.display}
-              hiResSrc={current.zoom}
-              originalSrc={current.full}
-              alt={`${entry.name}, ${sectionText}, page ${index + 1}`}
-              onZoomChange={setZoom}
-              onLoadingChange={setLoading}
-            />
-            {loading && <div className="mss-pane__loading"><Loader2 className="mss-spin" /></div>}
-            <span className="mss-pane__counter">{index + 1} / {count}</span>
-            <div className="mss-zoombar" role="toolbar" aria-label="Zoom">
-              <button type="button" onClick={() => zoomRef.current?.zoomOut()} title="Zoom out"><ZoomOut /><span className="sr-only">Zoom out</span></button>
-              <span className="mss-zoombar__value" aria-live="polite">{zoom}%</span>
-              <button type="button" onClick={() => zoomRef.current?.zoomIn()} title="Zoom in"><ZoomIn /><span className="sr-only">Zoom in</span></button>
-              <button type="button" onClick={() => zoomRef.current?.reset()} title="Fit page" disabled={zoom === 100}><RotateCcw /><span className="sr-only">Fit page</span></button>
-            </div>
-          </div>
+      </div>
+    );
+  }
 
-          <footer className="mss-pane__footer" ref={footerRef}>
-            <button
-              type="button"
-              className="mss-pager"
-              onClick={goPrev}
-              disabled={isFirst && !prevLabel}
-              title={prevLabel ? `Continue to ${prevLabel}` : 'Previous page'}
-            >
-              <ChevronLeft />
-              <span className="mss-pager__label">{prevLabel ?? 'Prev'}</span>
-            </button>
-            {count > 1 ? (
-              <div className="mss-strip" ref={stripRef}>
-                {pages!.map((p, i) => (
-                  <button
-                    type="button"
-                    key={p.id}
-                    data-active={i === index}
-                    className={`mss-strip__thumb ${i === index ? 'mss-strip__thumb--active' : ''}`}
-                    onClick={() => onPageChange(i)}
-                    aria-label={`Page ${i + 1}`}
-                    aria-current={i === index ? 'page' : undefined}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.thumb} alt="" loading="lazy" />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <span className="mss-pane__single">Single page</span>
-            )}
-            <button
-              type="button"
-              className="mss-pager mss-pager--next"
-              onClick={goNext}
-              disabled={isLast && !nextLabel}
-              title={nextLabel ? `Continue to ${nextLabel}` : 'Next page'}
-            >
-              <span className="mss-pager__label">{nextLabel ?? 'Next'}</span>
-              <ChevronRight />
-            </button>
-          </footer>
-        </>
-      )}
-    </section>
+  // The stage takes the shape of the section's tallest page, so it stays put as the pages turn
+  const ratios = pages.map(p => (p.width && p.height ? p.width / p.height : 0)).filter(Boolean);
+  const shape = ratios.length ? ({ '--mss-ratio': Math.min(...ratios).toFixed(3) } as React.CSSProperties) : undefined;
+
+  return (
+    <div className="mss-unit__pages" style={shape}>
+      <div
+        ref={stageRef}
+        className="mss-pane__stage"
+        tabIndex={0}
+        role="application"
+        aria-roledescription="page viewer"
+        aria-label={`${entry.name}, page ${index + 1} of ${count}`}
+        aria-describedby={hintId}
+        onKeyDown={onStageKeyDown}
+      >
+        <span id={hintId} className="sr-only">
+          Use the left and right arrow keys to turn pages, plus and minus to zoom, and 0 to fit the page.
+        </span>
+        <ZoomPanImage
+          key={current.id}
+          ref={zoomRef}
+          src={current.display}
+          hiResSrc={current.zoom}
+          originalSrc={current.full}
+          alt={`${entry.name}, ${sectionText}, page ${index + 1}`}
+          onZoomChange={setZoom}
+          onLoadingChange={setLoading}
+        />
+        {loading && <div className="mss-pane__loading"><Loader2 className="mss-spin" /></div>}
+        <span className="mss-pane__counter">{index + 1} / {count}</span>
+        <div className="mss-zoombar" role="toolbar" aria-label="Zoom">
+          <button type="button" onClick={() => zoomRef.current?.zoomOut()} title="Zoom out"><ZoomOut /><span className="sr-only">Zoom out</span></button>
+          <span className="mss-zoombar__value" aria-live="polite">{zoom}%</span>
+          <button type="button" onClick={() => zoomRef.current?.zoomIn()} title="Zoom in"><ZoomIn /><span className="sr-only">Zoom in</span></button>
+          <button type="button" onClick={() => zoomRef.current?.reset()} title="Fit page" disabled={zoom === 100}><RotateCcw /><span className="sr-only">Fit page</span></button>
+        </div>
+      </div>
+
+      <footer className="mss-pane__footer" ref={footerRef}>
+        <button
+          type="button"
+          className="mss-pager"
+          onClick={goPrev}
+          disabled={isFirst && !prevLabel}
+          title={prevLabel ? `Continue to ${prevLabel}` : 'Previous page'}
+        >
+          <ChevronLeft />
+          <span className="mss-pager__label">{prevLabel ?? 'Prev'}</span>
+        </button>
+        {count > 1 ? (
+          <div className="mss-strip" ref={stripRef}>
+            {pages.map((p, i) => (
+              <button
+                type="button"
+                key={p.id}
+                data-active={i === index}
+                className={`mss-strip__thumb ${i === index ? 'mss-strip__thumb--active' : ''}`}
+                onClick={() => onPageChange(i)}
+                aria-label={`Page ${i + 1}`}
+                aria-current={i === index ? 'page' : undefined}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.thumb} alt="" loading="lazy" />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span className="mss-pane__single">Single page</span>
+        )}
+        <button
+          type="button"
+          className="mss-pager mss-pager--next"
+          onClick={goNext}
+          disabled={isLast && !nextLabel}
+          title={nextLabel ? `Continue to ${nextLabel}` : 'Next page'}
+        >
+          <span className="mss-pager__label">{nextLabel ?? 'Next'}</span>
+          <ChevronRight />
+        </button>
+      </footer>
+    </div>
   );
 };
 
 // ============================================================================
-// Edition text pane
+// A manuscript's text: the same passage as an edition prints it
 // ============================================================================
 
 type TextDisplay = 'both' | 'arabic' | 'english';
 
-const EditionTextPane: React.FC<{
+const TEXT_DISPLAYS: { key: TextDisplay; label: string }[] = [
+  { key: 'both', label: 'Both' },
+  { key: 'arabic', label: 'Arabic' },
+  { key: 'english', label: 'English' },
+];
+
+interface ManuscriptTextProps {
+  id: string;
   edition: string;
-  label: string;
+  /** The editions that have this passage */
+  editions: string[];
+  onEditionChange: (edition: string) => void;
+  display: TextDisplay;
+  onDisplayChange: (display: TextDisplay) => void;
   text: EditionText | null;
   loading: boolean;
-  /** The request failed (as opposed to the edition having no text for the section) */
+  /** The request failed (as opposed to there being no text for the section) */
   error?: boolean;
   onRetry?: () => void;
   sectionText: string;
-  order?: number;
-  expanded?: boolean;
-  onToggleExpand?: () => void;
-}> = ({ edition, label, text, loading, error, onRetry, sectionText, order, expanded, onToggleExpand }) => {
-  const [display, setDisplay] = useState<TextDisplay>('both');
+}
+
+const ManuscriptText: React.FC<ManuscriptTextProps> = ({
+  id, edition, editions, onEditionChange, display, onDisplayChange, text, loading, error, onRetry, sectionText,
+}) => {
+  const label = editionLabel(edition);
+  // Some editions print the Arabic alone, which leaves nothing to choose
+  const bilingual = !text || (text.blocks.some(block => block.arabic) && text.blocks.some(block => block.english));
+  const shows = bilingual ? display : 'both';
 
   return (
-    <section className="mss-pane mss-pane--text" aria-label={label}>
-      <header className="mss-pane__header">
-        {order !== undefined && <span className="mss-pane__order">{order}</span>}
-        <div className="mss-pane__titles">
-          <h2 className="mss-pane__title" title={label}>{label}</h2>
-          <p className="mss-pane__meta">Edited text · {sectionText}</p>
-        </div>
-        <div className="mss-pane__actions">
-          <div className="mss-seg mss-seg--small" role="group" aria-label="Language">
-            {(['both', 'arabic', 'english'] as TextDisplay[]).map(option => (
+    <div id={id} className="mss-unit__text">
+      <div className="mss-unit__texthead">
+        {editions.length > 1 ? (
+          <Select
+            className="mss-edition"
+            label="Edition"
+            value={edition}
+            onChange={onEditionChange}
+            options={editions.map(option => ({ value: option, label: editionLabel(option) }))}
+          />
+        ) : (
+          <p className="mss-unit__edition">{label}</p>
+        )}
+        {bilingual && (
+          <div className="mss-seg" role="group" aria-label="Language">
+            {TEXT_DISPLAYS.map(option => (
               <button
                 type="button"
-                key={option}
-                className={display === option ? 'mss-seg__btn mss-seg__btn--active' : 'mss-seg__btn'}
-                aria-pressed={display === option}
-                onClick={() => setDisplay(option)}
+                key={option.key}
+                className={shows === option.key ? 'mss-seg__btn mss-seg__btn--active' : 'mss-seg__btn'}
+                aria-pressed={shows === option.key}
+                onClick={() => onDisplayChange(option.key)}
               >
-                {option === 'both' ? 'Both' : option === 'arabic' ? 'Arabic' : 'English'}
+                {option.label}
               </button>
             ))}
           </div>
-          {onToggleExpand && (
-            <button type="button" className="mss-icon-btn" onClick={onToggleExpand} title={expanded ? 'Show all columns' : 'Enlarge this column'}>
-              {expanded ? <Shrink /> : <Expand />}
-              <span className="sr-only">{expanded ? 'Show all columns' : 'Enlarge this column'}</span>
-            </button>
-          )}
-        </div>
-      </header>
-      <div className="mss-text">
+        )}
+      </div>
+      <div className="mss-text" role="region" aria-label={`${label}, ${sectionText}`} tabIndex={0}>
         {loading ? (
-          // Numbered paragraphs, in the languages chosen above
-          <SkeletonRegion label={`Loading the ${edition === INTRO_TEXT ? label.toLowerCase() : label}`}>
-            {Array.from({ length: 3 }, (_, i) => (
-              <div key={i} className="mss-text__block">
-                <span className="mss-text__number"><Skeleton inline width="1.75em" /></span>
-                {display !== 'english' && (
-                  <div className="mss-text__arabic" dir="rtl"><SkeletonText lines={2} lastLine="45%" /></div>
-                )}
-                {display !== 'arabic' && (
-                  <div className="mss-text__english"><SkeletonText lines={3} /></div>
-                )}
-              </div>
-            ))}
-          </SkeletonRegion>
+          <SkeletonRegion label={`Loading the ${label}`}><TextSkeleton display={shows} /></SkeletonRegion>
         ) : error ? (
           <div className="mss-empty">
             <p className="mss-empty__title">The text couldn’t be loaded</p>
@@ -911,495 +847,266 @@ const EditionTextPane: React.FC<{
         ) : !text || text.blocks.length === 0 ? (
           <div className="mss-empty">
             <p className="mss-empty__title">No text for {sectionText}</p>
-            <p className="mss-empty__text">
-              {edition === INTRO_TEXT ? `The ${label.toLowerCase()} isn’t available.` : `The ${edition} edition has no text for this section yet.`}
-            </p>
+            <p className="mss-empty__text">No edition here has the text of this section yet.</p>
           </div>
         ) : (
           text.blocks.map(block => (
             <div key={block.key} className="mss-text__block">
               {block.number && <span className="mss-text__number">{block.number}</span>}
-              {display !== 'english' && block.arabic && (
+              {shows !== 'english' && block.arabic && (
                 <p className="mss-text__arabic" dir="rtl" lang="ar">
-                  {formatTextWithFootnotes(block.arabic, text.footnotes, true, block.number || 'main')}
+                  {formatTextWithFootnotes(block.arabic, text.footnotes, true, block.number || 'main', { anchors: false })}
                 </p>
               )}
-              {display !== 'arabic' && block.english && (
+              {shows !== 'arabic' && block.english && (
                 <p className="mss-text__english">
-                  {formatTextWithFootnotes(block.english, text.footnotes, false, block.number || 'main')}
+                  {formatTextWithFootnotes(block.english, text.footnotes, false, block.number || 'main', { anchors: false })}
                 </p>
               )}
             </div>
           ))
         )}
       </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// A manuscript's details: its record in the catalogue, unfolded under its name
+// ============================================================================
+
+const ManuscriptDetails: React.FC<{
+  id: string;
+  entry: ManuscriptCatalogEntry;
+  /** The same for each manuscript whose details are open, so the lists can be read across */
+  fields: DetailField[];
+  /** null while the section's pages are loading */
+  pages: number | null;
+  sectionText: string;
+}> = ({ id, entry, fields, pages, sectionText }) => (
+  <div id={id} className="mss-record" role="group" aria-label={`Details of ${entry.name}`}>
+    <dl className="mss-record__list">
+      {fields.map(field => {
+        const value = field.value(entry);
+        return (
+          <div key={field.key} className={field.long ? 'mss-record__row mss-record__row--long' : 'mss-record__row'}>
+            <dt>{field.label}</dt>
+            <dd className={value ? undefined : 'mss-record__none'}>{value || 'Not recorded'}</dd>
+          </div>
+        );
+      })}
+      <div className="mss-record__row">
+        <dt>Pages for {sectionText}</dt>
+        <dd>
+          {pages === null ? (
+            <>
+              <Skeleton inline width="1.5em" />
+              <span className="sr-only">Loading…</span>
+            </>
+          ) : pages || 'None'}
+        </dd>
+      </div>
+    </dl>
+    <Link href="/manuscripts#manuscript-information" className="mss-text-btn">
+      All manuscript details <ChevronRight />
+    </Link>
+  </div>
+);
+
+// ============================================================================
+// ManuscriptUnit: one manuscript with everything of its own attached to it. Its details unfold
+// under its name; its text stands beside its pages, or under them where there is less room.
+// ============================================================================
+
+interface ManuscriptUnitProps extends ManuscriptPagesProps {
+  detailFields: DetailField[];
+  detailsOpen: boolean;
+  onToggleDetails: () => void;
+  textOpen: boolean;
+  onToggleText: () => void;
+  text: Omit<ManuscriptTextProps, 'id' | 'sectionText'>;
+  /** Takes it off the screen; given when others are on it too */
+  onClose?: () => void;
+}
+
+const ManuscriptUnit: React.FC<ManuscriptUnitProps> = ({
+  detailFields, detailsOpen, onToggleDetails, textOpen, onToggleText, text, onClose, ...pagesProps
+}) => {
+  const { entry, pages, sectionText } = pagesProps;
+  const detailsId = React.useId();
+  const textId = React.useId();
+  const catalogued = hasCatalogueDetails(entry);
+
+  return (
+    <section
+      className={['mss-unit', textOpen ? 'mss-unit--reading' : '', onClose ? 'mss-unit--closable' : ''].filter(Boolean).join(' ')}
+      aria-label={entry.name}
+    >
+      <header className="mss-unit__head">
+        <h2 className="mss-unit__name">{entry.name}</h2>
+        <div className="mss-unit__facts">
+          <p className="mss-unit__meta">
+            {catalogued ? [shortDate(entry), placeOf(entry)].filter(Boolean).join(' · ') : 'Catalogue details to come'}
+          </p>
+          {catalogued && (
+            <button
+              type="button"
+              className={detailsOpen ? 'mss-more mss-more--open' : 'mss-more'}
+              onClick={onToggleDetails}
+              aria-expanded={detailsOpen}
+              aria-controls={detailsOpen ? detailsId : undefined}
+            >
+              Details<span className="sr-only"> of {entry.name}</span> <ChevronDown />
+            </button>
+          )}
+        </div>
+      </header>
+      {onClose && (
+        <button type="button" className="mss-icon-btn mss-unit__close" onClick={onClose} title={`Put ${entry.name} away`}>
+          <X /><span className="sr-only">Put {entry.name} away</span>
+        </button>
+      )}
+
+      {catalogued && detailsOpen && (
+        <ManuscriptDetails id={detailsId} entry={entry} fields={detailFields} pages={pages && pages.length} sectionText={sectionText} />
+      )}
+
+      <ManuscriptPages {...pagesProps} />
+
+      <button
+        type="button"
+        className={textOpen ? 'mss-fold mss-fold--open mss-unit__fold' : 'mss-fold mss-unit__fold'}
+        onClick={onToggleText}
+        aria-expanded={textOpen}
+        aria-controls={textOpen ? textId : undefined}
+      >
+        <BookOpenText />
+        <span>{textOpen ? 'Hide text' : 'Show text'}<span className="sr-only"> beside {entry.name}</span></span>
+        <ChevronDown className="mss-fold__chevron" />
+      </button>
+      {textOpen && <ManuscriptText id={textId} sectionText={sectionText} {...text} />}
     </section>
   );
 };
 
 // ============================================================================
-// Details: one manuscript (side panel) or several (aligned comparison table)
+// The section's manuscripts: the ticked ones are on screen
 // ============================================================================
 
-const DetailsPanel: React.FC<{
+type ManuscriptTile = {
   id: string;
-  panelRef: React.Ref<HTMLElement>;
-  entry: ManuscriptCatalogEntry;
-  /** null while the section's pages are loading */
-  pages: number | null;
-  sectionText: string;
-  onClose: () => void;
-}> = ({ id, panelRef, entry, pages, sectionText, onClose }) => {
-  const fields = DETAIL_FIELDS.map(field => ({ field, value: field.value(entry) })).filter(row => row.value);
-  return (
-    <aside id={id} ref={panelRef} className="mss-info" aria-label={`Details of ${entry.name}`}>
-      <div className="mss-info__head">
-        <p className="mss-info__eyebrow">Manuscript details</p>
-        <button type="button" className="mss-icon-btn" onClick={onClose} title="Hide details"><X /><span className="sr-only">Hide details</span></button>
-      </div>
-      <h3 className="mss-info__title">{entry.name}</h3>
-      <dl className="mss-info__list">
-        {fields.map(({ field, value }) => (
-          <div key={field.key} className="mss-info__row">
-            <dt>{field.label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-        <div className="mss-info__row">
-          <dt>Pages for {sectionText}</dt>
-          <dd>
-            {pages === null ? (
-              <>
-                <Skeleton inline width="1.5em" />
-                <span className="sr-only">Loading…</span>
-              </>
-            ) : pages}
-          </dd>
-        </div>
-      </dl>
-      {!hasCatalogueDetails(entry) && (
-        <p className="mss-info__note">Catalogue details for this manuscript haven’t been added yet.</p>
-      )}
-      <Link href="/manuscripts#manuscript-information" className="mss-text-btn mss-info__link">
-        All manuscript details <ChevronRight />
-      </Link>
-    </aside>
-  );
-};
-
-const DetailsComparison: React.FC<{
-  columns: { entry: ManuscriptCatalogEntry; item: SectionManuscript | undefined; order: number }[];
-  sectionText: string;
-  note?: string;
-  /** The section's pages are still loading, so page counts aren't known yet */
-  loading?: boolean;
-}> = ({ columns, sectionText, note, loading = false }) => {
-  const rows = DETAIL_FIELDS.filter(field => columns.some(col => field.value(col.entry)));
-  const withoutDetails = columns.filter(col => !hasCatalogueDetails(col.entry)).map(col => col.entry.name);
-
-  return (
-    <div className="mss-compare-details">
-      <div className="mss-compare-details__scroll">
-        <table className="mss-table" style={{ '--mss-table-cols': columns.length } as React.CSSProperties}>
-          <thead>
-            <tr>
-              <th scope="col" className="mss-table__corner"><span className="sr-only">Field</span></th>
-              {columns.map(({ entry, item, order }) => (
-                <th scope="col" key={entry.id}>
-                  <div className="mss-table__colhead">
-                    <span className="mss-table__thumb">
-                      {item?.pages[0] ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={item.pages[0].thumb} alt="" />
-                      ) : null}
-                    </span>
-                    <span className="mss-table__colname">
-                      <span className="mss-pane__order">{order}</span>
-                      {entry.name}
-                    </span>
-                  </div>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(field => {
-              const values = columns.map(col => field.value(col.entry));
-              const filled = values.filter(Boolean);
-              const differs = filled.length > 1 && new Set(filled).size > 1;
-              return (
-                <tr key={field.key} className={field.long ? 'mss-table__row--long' : undefined}>
-                  <th scope="row">{field.label}</th>
-                  {values.map((value, i) => (
-                    <td key={columns[i].entry.id} className={!value ? 'mss-table__empty' : differs ? 'mss-table__differs' : undefined}>
-                      {value || 'Not recorded'}
-                    </td>
-                  ))}
-                </tr>
-              );
-            })}
-            <tr>
-              <th scope="row">Pages for {sectionText}</th>
-              {columns.map(({ entry, item }) => (
-                <td key={entry.id} className={loading ? 'mss-table__empty' : undefined}>
-                  {loading ? (
-                    <>
-                      <Skeleton inline width="4.5em" />
-                      <span className="sr-only">Loading…</span>
-                    </>
-                  ) : item ? pageCountLabel(item.pages.length) : 'None'}
-                </td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      {(withoutDetails.length > 0 || note) && (
-        <p className="mss-compare-details__note">
-          {withoutDetails.length > 0 && `Catalogue details haven’t been added yet for ${withoutDetails.join(', ')}. `}
-          {note}
-        </p>
-      )}
-    </div>
-  );
-};
-
-// ============================================================================
-// Picker: manuscripts (first page of the section) and edition texts
-// ============================================================================
-
-type PickerCard = {
-  key: string;
-  kind: 'ms' | 'ed';
-  title: string;
+  name: string;
   meta: string;
   thumb?: string;
-  /** On screen but with nothing for this section: a manuscript without pages, an edition without text */
+  /** On screen, but without pages for this section */
   missing?: boolean;
-  /** Why this card can't be opened here (an edition on screen that has no text for the section) */
-  unavailable?: string;
 };
 
-const ManuscriptPicker: React.FC<{
-  manuscripts: PickerCard[];
-  editions: PickerCard[];
-  manuscriptCount: number;
-  mode: StudyMode;
-  /** False in the dialog, which has no Single mode */
-  canSingle: boolean;
-  /** Columns currently on screen */
-  shownKeys: string[];
-  /** Column order in Compare */
-  compareKeys: string[];
+const ManuscriptTiles: React.FC<{
+  tiles: ManuscriptTile[];
+  /** How many manuscripts have the section */
+  count: number;
+  shown: string[];
+  /** No room for two side by side: choosing one shows it in place of the other */
+  oneAtATime: boolean;
   sectionText: string;
   loading: boolean;
-  /** Still finding out which editions have text for this section */
-  editionsLoading: boolean;
-  open: boolean;
-  notice: string | null;
-  onToggleOpen: () => void;
-  /** Plain click: show just this manuscript, or this text beside the manuscript */
-  onShow: (key: string) => void;
-  /** The small +/− button: add to (or remove from) the side-by-side comparison */
-  onToggleCompare: (key: string) => void;
-}> = ({
-  manuscripts, editions, manuscriptCount, mode, canSingle, shownKeys, compareKeys, sectionText,
-  loading, editionsLoading, open, notice, onToggleOpen, onShow, onToggleCompare,
-}) => {
-  const hint = mode === 'compare'
-    ? `+ to add (up to ${MAX_COMPARE}), − to remove · select one to ${canSingle ? 'view it alone' : 'read it beside the text'}`
-    : mode === 'edition'
-      ? 'Select a manuscript and a text to read side by side · + to compare'
-      : 'Select one to view it · + to compare';
+  onChoose: (id: string) => void;
+  allShown: boolean;
+  onShowAll: () => void;
+}> = ({ tiles, count, shown, oneAtATime, sectionText, loading, onChoose, allShown, onShowAll }) => {
+  const rowRef = useRef<HTMLDivElement | null>(null);
 
-  const renderCard = (card: PickerCard) => {
-    const isShown = shownKeys.includes(card.key);
-    const order = mode === 'compare' ? compareKeys.indexOf(card.key) + 1 : 0;
-    const inCompare = order > 0;
-    // Outside Compare, whatever is already on screen has nothing to be compared with yet
-    const showCompareButton = (inCompare || !card.unavailable) && (mode === 'compare' || !isShown);
+  // On a phone they are one row that scrolls sideways: the one on screen is kept in sight
+  useEffect(() => {
+    const row = rowRef.current;
+    const tile = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!row || !tile || row.scrollWidth <= row.clientWidth) return;
+    const { offsetLeft: start, offsetWidth: width } = tile;
+    if (start >= row.scrollLeft && start + width <= row.scrollLeft + row.clientWidth) return;
+    row.scrollTo({ left: start - (row.clientWidth - width) / 2 });
+  }, [shown, loading, oneAtATime]);
 
-    return (
-      <div
-        key={card.key}
-        className={[
-          'mss-card',
-          card.kind === 'ed' ? 'mss-card--edition' : '',
-          isShown ? 'mss-card--selected' : '',
-          card.missing ? 'mss-card--missing' : '',
-        ].filter(Boolean).join(' ')}
-      >
-        <button
-          type="button"
-          className="mss-card__main"
-          onClick={() => onShow(card.key)}
-          aria-pressed={isShown}
-          title={card.unavailable ?? (card.missing ? `${card.title} has no pages for ${sectionText}` : `View ${card.title}`)}
-        >
-          <span className="mss-card__thumb">
-            {card.kind === 'ed' ? (
-              <span className="mss-card__text-art" aria-hidden="true">
-                <b>¶</b><i /><i /><i /><i /><i />
-              </span>
-            ) : card.thumb ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={card.thumb} alt="" loading="lazy" />
-            ) : (
-              <span className="mss-card__none">No pages</span>
-            )}
-          </span>
-          <span className="mss-card__name">{card.title}</span>
-          <span className="mss-card__meta">{card.meta}</span>
-        </button>
-        {isShown && (
-          <span className="mss-card__badge" aria-hidden="true">
-            {inCompare ? order : <Check />}
-          </span>
+  return (
+  <div className="mss-picker">
+    <div className="mss-picker__head">
+      <p className="mss-picker__summary">
+        {loading ? (
+          <>
+            <Skeleton inline width="16em" />
+            <span className="sr-only">Finding manuscripts…</span>
+          </>
+        ) : (
+          <>
+            <strong>{count} manuscript{count === 1 ? '' : 's'}</strong> {count === 1 ? 'has' : 'have'} {sectionText}
+            {!oneAtATime && count > 1 && <span className="mss-picker__hint">. Choose one, or several to see side by side.</span>}
+          </>
         )}
-        {showCompareButton && (
+      </p>
+      {!loading && count > 1 && (
+        <button type="button" className="mss-text-btn" onClick={onShowAll}>
+          {allShown ? 'Show one' : `Show all ${count}`}
+        </button>
+      )}
+    </div>
+    <div className="mss-picker__tiles" ref={rowRef} role="group" aria-label={`Manuscripts of ${sectionText}`}>
+      {loading ? <TilesSkeleton /> : tiles.map(tile => {
+        const isShown = shown.includes(tile.id);
+        return (
           <button
             type="button"
-            className={`mss-card__compare ${inCompare ? 'mss-card__compare--remove' : ''}`}
-            onClick={() => onToggleCompare(card.key)}
-            title={inCompare ? 'Remove from comparison' : 'Add to comparison'}
+            key={tile.id}
+            data-ms={tile.id}
+            className={['mss-tile', isShown ? 'mss-tile--shown' : '', tile.missing ? 'mss-tile--missing' : ''].filter(Boolean).join(' ')}
+            onClick={() => onChoose(tile.id)}
+            aria-pressed={isShown}
           >
-            {inCompare ? <Minus /> : <Plus />}
-            <span className="sr-only">{inCompare ? `Remove ${card.title} from comparison` : `Compare ${card.title}`}</span>
+            {!oneAtATime && <span className="mss-tile__box" aria-hidden="true">{isShown && <Check />}</span>}
+            <span className="mss-tile__thumb">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {tile.thumb && <img src={tile.thumb} alt="" loading="lazy" />}
+            </span>
+            <span className="mss-tile__text">
+              <span className="mss-tile__name">{tile.name}</span>
+              <span className="mss-tile__meta">{tile.meta}</span>
+            </span>
           </button>
-        )}
-      </div>
-    );
-  };
-
-  return (
-    <div className={`mss-picker ${open ? '' : 'mss-picker--collapsed'}`}>
-      <div className="mss-picker__head">
-        <p className="mss-picker__summary">
-          {loading ? (
-            <>
-              <Skeleton inline width="16em" />
-              <span className="sr-only">Finding manuscripts…</span>
-            </>
-          ) : (
-            <>
-              <strong>{manuscriptCount} manuscript{manuscriptCount === 1 ? '' : 's'}</strong> contain {sectionText}
-              <span className="mss-picker__hint"> · {hint}</span>
-            </>
-          )}
-        </p>
-        {notice && <p className="mss-picker__notice" role="status">{notice}</p>}
-        <button type="button" className="mss-text-btn" onClick={onToggleOpen} aria-expanded={open}>
-          {open ? 'Hide' : 'Show'} {open ? <ChevronUp /> : <ChevronDown />}
-        </button>
-      </div>
-
-      {open && (
-        <div className="mss-picker__row">
-          <div className="mss-picker__group" role="group" aria-label="Manuscripts">
-            <p className="mss-picker__group-label">Manuscripts</p>
-            <div className="mss-picker__cards">
-              {loading
-                ? Array.from({ length: 6 }, (_, i) => <PickerCardSkeleton key={i} />)
-                : manuscripts.map(renderCard)}
-            </div>
-          </div>
-          {(editionsLoading || editions.length > 0) && (
-            <div className="mss-picker__group mss-picker__group--editions" role="group" aria-label="Edition texts">
-              <p className="mss-picker__group-label">Edition texts</p>
-              <div className="mss-picker__cards">
-                {editionsLoading
-                  ? Array.from({ length: 2 }, (_, i) => <PickerCardSkeleton key={i} edition />)
-                  : editions.map(renderCard)}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+        );
+      })}
     </div>
+  </div>
   );
 };
 
 // ============================================================================
-// Section picker (type tabs, search by number or title)
+// ManuscriptStudio: the viewer used on /manuscripts/view and in the dialog on reading pages.
+// Any number of a section's manuscripts, side by side, each with its own text and details.
 // ============================================================================
 
-const SectionPicker: React.FC<{
-  section: string;
-  heading?: string;
-  onChange: (section: string) => void;
-}> = ({ section, heading, onChange }) => {
-  const [open, setOpen] = useState(false);
-  const [browseType, setBrowseType] = useState<ManuscriptSectionType>(sectionTypeOf(section));
-  const [lists, setLists] = useState<Partial<Record<ManuscriptSectionType, SectionIndexEntry[]>>>({});
-  const [failed, setFailed] = useState<Partial<Record<ManuscriptSectionType, boolean>>>({});
-  const [query, setQuery] = useState('');
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const buttonRef = useRef<HTMLButtonElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    if (open) {
-      setBrowseType(sectionTypeOf(section));
-      setQuery('');
-    }
-  }, [open, section]);
-
-  // Typing goes straight to the search box, including after switching type
-  useEffect(() => {
-    if (open) requestAnimationFrame(() => inputRef.current?.focus());
-  }, [open, browseType]);
-
-  useEffect(() => {
-    if (!open || lists[browseType] || failed[browseType]) return;
-    let cancelled = false;
-    sectionIndexApi.getSections(browseType)
-      .then(entries => { if (!cancelled) setLists(prev => ({ ...prev, [browseType]: entries })); })
-      .catch(err => {
-        console.error('Error loading the section list:', err);
-        if (!cancelled) setFailed(prev => ({ ...prev, [browseType]: true }));
-      });
-    return () => { cancelled = true; };
-  }, [open, browseType, lists, failed]);
-
-  // Close and hand focus back to the button (not when the reader clicked somewhere else)
-  const close = useCallback((returnFocus: boolean) => {
-    setOpen(false);
-    if (returnFocus) buttonRef.current?.focus();
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) close(false);
-    };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(true); };
-    document.addEventListener('pointerdown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open, close]);
-
-  const entries = lists[browseType];
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!entries) return [];
-    if (!q) return entries;
-    return entries.filter(e => e.number === q || e.number.startsWith(q) || e.heading.toLowerCase().includes(q));
-  }, [entries, query]);
-
-  const choose = (next: string) => {
-    close(true);
-    if (next !== section) onChange(next);
-  };
-
-  return (
-    <div className="mss-section-picker" ref={rootRef}>
-      <button
-        ref={buttonRef}
-        type="button"
-        className="mss-section-picker__button"
-        onClick={() => setOpen(o => !o)}
-        aria-expanded={open}
-        aria-label={`${sectionLabel(section)}${heading && heading !== sectionLabel(section) ? `, ${heading}` : ''}. Choose another section`}
-      >
-        <span className="mss-section-picker__label">{sectionLabel(section)}</span>
-        {heading && heading !== sectionLabel(section) && <span className="mss-section-picker__heading">{heading}</span>}
-        <ChevronDown className="mss-section-picker__chevron" />
-      </button>
-
-      {open && (
-        <div className="mss-section-picker__panel">
-          <div className="mss-section-picker__types" role="group" aria-label="Section type">
-            {SECTION_TYPES.map(type => (
-              <button
-                type="button"
-                key={type}
-                aria-pressed={browseType === type}
-                className={browseType === type ? 'mss-section-picker__type mss-section-picker__type--active' : 'mss-section-picker__type'}
-                onClick={() => setBrowseType(type)}
-              >
-                {TYPE_LABELS[type].plural}
-              </button>
-            ))}
-          </div>
-          {browseType !== 'introduction' && (
-            <label className="mss-section-picker__search">
-              <Search />
-              <input
-                ref={inputRef}
-                value={query}
-                onChange={e => setQuery(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && filtered[0]) choose(filtered[0].section); }}
-                placeholder={`${TYPE_LABELS[browseType].singular} number or title…`}
-                aria-label={`Find ${/^[aeiou]/i.test(TYPE_LABELS[browseType].singular) ? 'an' : 'a'} ${TYPE_LABELS[browseType].singular.toLowerCase()} by number or title`}
-              />
-            </label>
-          )}
-          <ul className="mss-section-picker__list" aria-label={TYPE_LABELS[browseType].plural}>
-            {failed[browseType] ? (
-              <li className="mss-section-picker__status">
-                <span>The list couldn’t be loaded.</span>
-                <button
-                  type="button"
-                  className="mss-text-btn"
-                  onClick={() => setFailed(prev => ({ ...prev, [browseType]: false }))}
-                >
-                  Try again
-                </button>
-              </li>
-            ) : !entries ? (
-              <li>
-                <SkeletonRegion label={`Loading the ${TYPE_LABELS[browseType].plural.toLowerCase()}`}>
-                  {ROW_WIDTHS.slice(0, browseType === 'introduction' ? 1 : 8).map((width, i) => (
-                    <div key={i} className="mss-section-picker__option">
-                      <span className="mss-section-picker__num">
-                        {browseType !== 'introduction' && <Skeleton inline width="1.25em" />}
-                      </span>
-                      <span className="mss-section-picker__title"><Skeleton inline width={width} /></span>
-                    </div>
-                  ))}
-                </SkeletonRegion>
-              </li>
-            ) : filtered.length === 0 ? (
-              <li className="mss-section-picker__status">No matches</li>
-            ) : (
-              filtered.map(entry => (
-                <li key={entry.section}>
-                  <button
-                    type="button"
-                    aria-current={entry.section === section ? 'true' : undefined}
-                    className={entry.section === section ? 'mss-section-picker__option mss-section-picker__option--active' : 'mss-section-picker__option'}
-                    onClick={() => choose(entry.section)}
-                  >
-                    <span className="mss-section-picker__num">{browseType === 'introduction' ? '' : entry.number}</span>
-                    <span className="mss-section-picker__title">{entry.heading || sectionLabel(entry.section)}</span>
-                  </button>
-                </li>
-              ))
-            )}
-          </ul>
-        </div>
-      )}
-    </div>
-  );
-};
-
-// ============================================================================
-// ManuscriptStudio: the viewer used on /manuscripts/view and in the compare dialog
-// ============================================================================
-
+/** What is on screen, which the viewer's page keeps in its address */
 export interface StudioState {
-  mode: StudyMode;
-  /** Manuscript shown in Single and Manuscript + text */
-  manuscript: string | null;
-  /** Edition shown in Manuscript + text */
-  edition: string;
-  /** Compare columns, as slot keys ("ms:<id>", "ed:<edition>") */
-  compare: string[];
-  /** The compared manuscripts' catalogue details are expanded above the pages */
-  compareDetails: boolean;
+  /** The manuscripts, by the catalogue's ids */
+  manuscripts: string[];
+  /** For each of them: the edition its text comes from, and whether its text and its details are open */
+  editions: string[];
+  texts: boolean[];
+  details: boolean[];
+}
+
+/** One value when they are all the same, else one for each manuscript */
+const each = (values: string[]) => (new Set(values).size > 1 ? values.join(',') : values[0]);
+
+/** A view of a section as the query of its address, which /manuscripts/view reads back */
+export function viewerQuery(section: string, { manuscripts, editions, texts, details }: StudioState) {
+  const params = new URLSearchParams({ section });
+  if (manuscripts.length) {
+    params.set('ms', manuscripts.join(','));
+    if (texts.includes(true) && sectionTypeOf(section) !== 'introduction') params.set('ed', each(editions));
+    if (texts.includes(false)) params.set('text', each(texts.map(open => (open ? 'open' : 'closed'))));
+    if (details.includes(true)) params.set('details', each(details.map(open => (open ? 'open' : 'closed'))));
+  }
+  // Commas need no escaping in an address, and read better without it
+  return params.toString().replace(/%2C/g, ',');
 }
 
 interface ManuscriptStudioProps {
@@ -1407,108 +1114,108 @@ interface ManuscriptStudioProps {
   section: string;
   /** Provided on the viewer page: enables the section picker and paging across sections */
   onSectionChange?: (section: string) => void;
-  /** Overrides the label derived from the section number (e.g. "Conclusion 2") */
-  sectionTitle?: string;
-  /** Name of the single text of a 0.x section ("Introduction text", "Conclusion text") */
-  introTextLabel?: string;
-  modes?: StudyMode[];
-  initialMode?: StudyMode;
-  initialManuscript?: string;
-  initialEdition?: string;
-  initialCompare?: string[];
-  /** Shown first when present in the section (older ?library= links) */
+  /** What to open with. A single edition, text or details is every manuscript's */
+  initial?: Partial<StudioState>;
+  /** How many manuscripts to open with when none is named */
+  initialCount?: number;
+  /** Opened first when it has the section (older ?library= links) */
   preferredManuscript?: string;
-  initialCompareDetails?: boolean;
   onStateChange?: (state: StudioState) => void;
-  /** Text supplied by the caller. Used for 0.x sections (introduction paragraphs, conclusions). */
+  /** Raḍī's introduction, when the page the dialog is on has it already */
   textSource?: EditionTextSource | null;
   title?: string;
   onClose?: () => void;
 }
 
-type Column =
-  | { key: string; kind: 'ms'; entry: ManuscriptCatalogEntry }
-  | { key: string; kind: 'ed'; edition: string };
+const unique = (ids: string[]) => ids.filter((id, i) => ids.indexOf(id) === i);
 
-const uniqueKeys = (keys: string[]) => keys.filter((key, i) => keys.indexOf(key) === i);
+/** A section's name where it is a button under a page, with little room */
+const pagerLabel = (section: string) => (sectionTypeOf(section) === 'introduction' ? 'Introduction' : sectionLabel(section));
 
-/** The edition a reader starts on: the requested one, else their saved preference, else Qutbuddin. */
+/** The edition a reader starts on: the one asked for, else their saved preference, else Qutbuddin */
 function startingEdition(requested?: string) {
   const preferred = requested || getPreference('edition') || DEFAULT_EDITION;
   return isSeparatelyNumbered(preferred) ? DEFAULT_EDITION : preferred;
+}
+
+/** A setting the manuscripts share, until one of them is given its own */
+type Shared<T> = { all: T; own: Record<string, T> };
+
+const sharedFrom = <T,>(ids: string[], values: T[] | undefined, usual: T): Shared<T> => ({
+  all: values?.length === 1 ? values[0] : usual,
+  own: values && values.length > 1 ? Object.fromEntries(values.slice(0, ids.length).map((value, i) => [ids[i], value])) : {},
+});
+
+const valueFor = <T,>(setting: Shared<T>, id: string) => setting.own[id] ?? setting.all;
+
+/** Below this two manuscripts don't fit side by side: phones, and tablets with larger text (@container mss) */
+const SIDE_BY_SIDE_REM = 44;
+
+function useOneAtATime(ref: React.RefObject<HTMLElement | null>) {
+  const [oneAtATime, setOneAtATime] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      setOneAtATime(el.clientWidth < SIDE_BY_SIDE_REM * rem);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return oneAtATime;
 }
 
 export function ManuscriptStudio({
   variant,
   section,
   onSectionChange,
-  sectionTitle,
-  introTextLabel = 'Introduction text',
-  modes = ['single', 'edition', 'compare'],
-  initialMode = 'single',
-  initialManuscript,
-  initialEdition,
-  initialCompare,
+  initial,
+  initialCount = 1,
   preferredManuscript,
-  initialCompareDetails = false,
   onStateChange,
   textSource,
   title,
   onClose,
 }: ManuscriptStudioProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const oneAtATime = useOneAtATime(rootRef);
+
   const [catalog, setCatalog] = useState<ManuscriptCatalogEntry[] | null>(null);
   const [sectionData, setSectionData] = useState<{ section: string; items: SectionManuscript[] } | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
-  const [editions, setEditions] = useState<string[] | null>(null);
-  const [editionsFailed, setEditionsFailed] = useState(false);
+  const [editionOrder, setEditionOrder] = useState<string[]>([]);
   const [sectionTexts, setSectionTexts] = useState<{ section: string; status: 'loading' | 'ready' | 'error'; texts: SectionTexts } | null>(null);
   const [textRetry, setTextRetry] = useState(0);
-
-  const [mode, setMode] = useState<StudyMode>(modes.includes(initialMode) ? initialMode : modes[0]);
-  const [viewMs, setViewMs] = useState<string | null>(initialManuscript ?? null);
-  const [viewEd, setViewEd] = useState<string>(() => startingEdition(initialEdition));
-  const [compareKeys, setCompareKeys] = useState<string[]>(
-    () => uniqueKeys((initialCompare || []).filter(key => keyKind(key) && keyId(key))).slice(0, MAX_COMPARE)
-  );
-  const [compareDetails, setCompareDetails] = useState(initialCompareDetails);
-  const [pageBy, setPageBy] = useState<Record<string, number>>({});
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const [mobileTab, setMobileTab] = useState<string | null>(null);
-  const [pickerOpen, setPickerOpen] = useState(true);
-  // The manuscript's details: open from the start when reading one manuscript, on request beside a text
-  const [infoPrefs, setInfoPrefs] = useState<Record<'single' | 'edition', boolean>>({ single: true, edition: false });
-  const [notice, setNotice] = useState<string | null>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [sectionIndex, setSectionIndex] = useState<{ type: ManuscriptSectionType; entries: SectionIndexEntry[]; failed?: boolean } | null>(null);
 
+  // What is on screen. Everything but the choice of manuscripts belongs to each of them
+  const [shown, setShown] = useState<string[]>(() => unique(initial?.manuscripts ?? []));
+  const [editionOf, setEditionOf] = useState(() =>
+    sharedFrom(initial?.manuscripts ?? [], initial?.editions?.map(startingEdition), startingEdition()));
+  const [displayOf, setDisplayOf] = useState<Shared<TextDisplay>>({ all: 'both', own: {} });
+  const [textOpen, setTextOpen] = useState(() => sharedFrom(initial?.manuscripts ?? [], initial?.texts, true));
+  const [detailsOpen, setDetailsOpen] = useState(() => sharedFrom(initial?.manuscripts ?? [], initial?.details, false));
+  const [pageBy, setPageBy] = useState<Record<string, number>>({});
+
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [canFullscreen, setCanFullscreen] = useState(false);
+
   const catalogRef = useRef<ManuscriptCatalogEntry[] | null>(null);
-  const infoRef = useRef<HTMLElement | null>(null);
-  const infoId = React.useId();
-  const compareDetailsId = React.useId();
-  const compareDetailsRef = useRef<HTMLElement | null>(null);
-  // Set when the Details button opened the Compare details, so they scroll into view if out of sight
-  const revealCompareDetailsRef = useRef(false);
-  // Set when the Details button opened the panel under the pages (narrow screens), so it scrolls into view
-  const revealInfoRef = useRef(false);
-  const defaultsApplied = useRef(!!initialManuscript || (initialCompare?.length ?? 0) > 0);
+  const openWithRef = useRef(initialCount);
   // Where paging past the end of a section should land, tagged with the section it was meant for
   const continuationRef = useRef<{ section: string; direction: 1 | -1; urls: Record<string, string> } | null>(null);
 
   const sectionType = sectionTypeOf(section);
   const isIntro = sectionType === 'introduction';
-  const sectionText = sectionTitle ?? sectionLabel(section);
+  const sectionText = sectionLabel(section);
   const canNavigate = !!onSectionChange;
-  const canSingle = modes.includes('single');
-  // Raḍī's introduction (and the conclusions) have one text rather than one per edition
-  const resolveEdition = useCallback((edition: string) => (isIntro ? INTRO_TEXT : edition), [isIntro]);
-  const shownEdition = resolveEdition(viewEd);
-  const textLabelFor = useCallback((edition: string) => (edition === INTRO_TEXT ? introTextLabel : editionLabel(edition)), [introTextLabel]);
-  // The dialog on a 0.x section already has the passage's own text (a conclusion is not in the introduction)
   const useProvidedText = !!textSource && isIntro;
 
-  // ---- Data: the catalogue and the edition list once, then each section's records and texts ----
+  // ---- Data: the catalogue and the editions once, then each section's records and texts ----
   useEffect(() => {
     let cancelled = false;
     setLoadError(false);
@@ -1529,27 +1236,17 @@ export function ManuscriptStudio({
     return () => { cancelled = true; };
   }, [section, retryKey]);
 
+  // Only the order they are offered in: without it they stand as they came
   useEffect(() => {
-    if (editions) return;
     let cancelled = false;
-    setEditionsFailed(false);
     postsApi.getEditions()
       .then(res => {
         if (cancelled) return;
-        const titles = [...(res.data || [])]
-          .sort((a, b) => (a.displayOrder ?? 99) - (b.displayOrder ?? 99))
-          .map(edition => edition.title)
-          .filter(Boolean);
-        if (titles.length) setEditions(titles);
-        else setEditionsFailed(true);
+        setEditionOrder([...(res.data || [])].sort((a, b) => (a.displayOrder ?? 99) - (b.displayOrder ?? 99)).map(edition => edition.title));
       })
-      .catch(err => {
-        console.error('Error loading editions:', err);
-        // Keep whatever the URL asked for rather than pruning it against a fallback list
-        if (!cancelled) setEditionsFailed(true);
-      });
+      .catch(err => console.error('Error loading editions:', err));
     return () => { cancelled = true; };
-  }, [editions, retryKey]);
+  }, []);
 
   useEffect(() => {
     if (useProvidedText) return;
@@ -1567,30 +1264,20 @@ export function ManuscriptStudio({
   const ready = sectionData?.section === section;
   const items = useMemo(() => (ready ? sectionData!.items : []), [ready, sectionData]);
   const itemById = useMemo(() => new Map(items.map(item => [item.entry.id, item])), [items]);
-  const catalogById = useMemo(() => new Map((catalog || []).map(entry => [entry.id, entry])), [catalog]);
 
+  // ---- In a new section: something to look at, and the page each manuscript opens at ----
   useEffect(() => {
-    setNotice(null);
-  }, [section]);
-
-  // ---- Defaults, and where each manuscript opens in a new section ----
-  useEffect(() => {
-    if (!ready) return;
-    const ids = items.map(item => item.entry.id);
-    const first = preferredManuscript && ids.includes(preferredManuscript) ? preferredManuscript : ids[0];
-
-    if (!defaultsApplied.current) {
-      defaultsApplied.current = true;
-      if (first) setViewMs(first);
-      if (mode === 'compare' && compareKeys.length === 0) {
-        setCompareKeys([first, ...ids.filter(id => id !== first)].filter(Boolean).slice(0, 2).map(msKey));
-      }
-    } else if (!viewMs || !catalogById.has(viewMs)) {
-      // A link that only listed Compare columns, or named a manuscript that doesn't exist
-      const fromCompare = compareKeys.find(key => keyKind(key) === 'ms' && catalogById.has(keyId(key)));
-      const next = fromCompare ? keyId(fromCompare) : first;
-      if (next) setViewMs(next);
+    if (!ready || !catalog) return;
+    // A link can name a manuscript that doesn't exist
+    const known = shown.filter(id => catalog.some(entry => entry.id === id));
+    if (!known.length) {
+      const ids = items.map(item => item.entry.id);
+      const first = preferredManuscript && ids.includes(preferredManuscript) ? [preferredManuscript] : [];
+      setShown(unique([...first, ...ids]).slice(0, openWithRef.current));
+    } else if (known.length < shown.length) {
+      setShown(known);
     }
+    openWithRef.current = 1;
 
     // Paging past the end of a section continues on the next new page of the same manuscript.
     // An instruction meant for another section (the reader moved on before it loaded) is dropped.
@@ -1610,35 +1297,6 @@ export function ManuscriptStudio({
     setPageBy(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, sectionData]);
-
-  // Drop Compare columns for manuscripts that don't exist (mistyped or stale links)
-  useEffect(() => {
-    if (!catalog) return;
-    setCompareKeys(prev => {
-      const valid = prev.filter(key => keyKind(key) !== 'ms' || catalogById.has(keyId(key)));
-      return valid.length === prev.length ? prev : valid;
-    });
-  }, [catalog, catalogById]);
-
-  // Editions: fall back from retired or separately numbered ones
-  useEffect(() => {
-    if (!editions) return;
-    const aligned = editions.filter(edition => !isSeparatelyNumbered(edition));
-    if (!aligned.includes(viewEd)) setViewEd(aligned.includes(DEFAULT_EDITION) ? DEFAULT_EDITION : aligned[0] || DEFAULT_EDITION);
-    setCompareKeys(prev => {
-      const valid = prev.filter(key => keyKind(key) !== 'ed' || keyId(key) === INTRO_TEXT || aligned.includes(keyId(key)));
-      return valid.length === prev.length ? prev : valid;
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editions]);
-
-  // The single introduction text is never stored as such: outside the introduction it becomes the reader's edition
-  useEffect(() => {
-    if (isIntro) return;
-    setCompareKeys(prev =>
-      prev.includes(edKey(INTRO_TEXT)) ? uniqueKeys(prev.map(key => (key === edKey(INTRO_TEXT) ? edKey(viewEd) : key))) : prev
-    );
-  }, [isIntro, viewEd]);
 
   // ---- Section index: headings and neighbours for prev/next ----
   useEffect(() => {
@@ -1675,87 +1333,64 @@ export function ManuscriptStudio({
     return { prev, next, current: at >= 0 ? entries[at] : null };
   }, [sectionIndex, section, sectionType]);
 
-  // ---- Edition texts ----
+  // ---- The texts ----
   const providedText = useMemo(() => (useProvidedText ? normalizeEditionText(textSource) : null), [useProvidedText, textSource]);
-  const normalizedTexts = useMemo(() => {
-    const result = new Map<string, EditionText | null>();
-    if (sectionTexts) for (const [edition, source] of sectionTexts.texts) result.set(edition, normalizeEditionText(source));
-    return result;
-  }, [sectionTexts]);
-
-  const textFor = (edition: string) => {
-    if (useProvidedText) return { loading: false, error: false, text: providedText };
-    if (!sectionTexts || sectionTexts.section !== section || sectionTexts.status === 'loading') return { loading: true, error: false, text: null };
-    if (sectionTexts.status === 'error') return { loading: false, error: true, text: null };
-    return { loading: false, error: false, text: normalizedTexts.get(edition) ?? null };
-  };
-
-  const editionList = editions
-    ?? (editionsFailed
-      ? uniqueKeys([DEFAULT_EDITION, viewEd, ...compareKeys.filter(key => keyKind(key) === 'ed').map(keyId)].filter(edition => edition !== INTRO_TEXT))
-      : []);
-
-  // ---- Columns on screen ----
-  const columnKeys: string[] = useMemo(() => {
-    if (mode === 'compare') return compareKeys.slice(0, MAX_COMPARE);
-    const keys = viewMs ? [msKey(viewMs)] : [];
-    if (mode === 'edition') keys.push(edKey(shownEdition));
-    return keys;
-  }, [mode, compareKeys, viewMs, shownEdition]);
-
-  const columns: Column[] = useMemo(() => {
-    const result: Column[] = [];
-    const seen = new Set<string>();
-    for (const key of columnKeys) {
-      if (keyKind(key) === 'ms') {
-        const entry = catalogById.get(keyId(key));
-        if (entry && !seen.has(key)) {
-          seen.add(key);
-          result.push({ key, kind: 'ms', entry });
-        }
-      } else if (keyKind(key) === 'ed') {
-        const edition = resolveEdition(keyId(key));
-        const resolvedKey = edKey(edition);
-        if (!seen.has(resolvedKey)) {
-          seen.add(resolvedKey);
-          result.push({ key: resolvedKey, kind: 'ed', edition });
-        }
+  const texts = useMemo(() => {
+    const result = new Map<string, EditionText>();
+    if (sectionTexts) {
+      for (const [edition, source] of sectionTexts.texts) {
+        const text = normalizeEditionText(source);
+        if (text?.blocks.length) result.set(edition, text);
       }
     }
     return result;
-  }, [columnKeys, catalogById, resolveEdition]);
-
-  // ---- Edition cards: like the manuscripts, only those with text for this section ----
+  }, [sectionTexts]);
   const textsStatus = useProvidedText ? 'ready' : sectionTexts?.section === section ? sectionTexts.status : 'loading';
-  const editionsLoading = !isIntro && (textsStatus === 'loading' || (!editions && !editionsFailed));
-  const onScreenEditions = new Set(columns.flatMap(column => (column.kind === 'ed' ? [column.edition] : [])));
-  const editionCards: PickerCard[] = isIntro
-    ? [{ key: edKey(INTRO_TEXT), kind: 'ed', title: introTextLabel, meta: 'Raḍī’s text' }]
-    : editionList.flatMap(edition => {
-        const onScreen = onScreenEditions.has(edition);
-        // An edition without text here is left out, unless it is already on screen (so it can be swapped or removed).
-        // ʿAṭṭār never has text here: it numbers the work on its own, so its passages can't be lined up with these pages yet.
-        const noText = isSeparatelyNumbered(edition) || (textsStatus === 'ready' && !normalizedTexts.get(edition)?.blocks.length);
-        if (noText && !onScreen) return [];
-        return [{
-          key: edKey(edition),
-          kind: 'ed' as const,
-          title: edition,
-          meta: noText ? 'No text here' : 'Edited text',
-          missing: noText,
-          unavailable: noText ? `The ${edition} edition has no text for ${sectionText}.` : undefined,
-        }];
-      });
-  const unavailableReason = (key: string) => editionCards.find(card => card.key === key)?.unavailable;
+
+  /** The editions with this section's text, in the order the site offers them */
+  const editions = useMemo(() => {
+    const rank = (edition: string) => (editionOrder.includes(edition) ? editionOrder.indexOf(edition) : editionOrder.length);
+    return textsStatus === 'ready' ? [...texts.keys()].sort((a, b) => rank(a) - rank(b)) : [];
+  }, [texts, textsStatus, editionOrder]);
+
+  /** The edition chosen for a manuscript or, where that one hasn't this section, the first that has */
+  const editionFor = (id: string) => {
+    if (isIntro) return INTRO_TEXT;
+    const chosen = valueFor(editionOf, id);
+    if (!editions.length || editions.includes(chosen)) return chosen;
+    return editions.includes(DEFAULT_EDITION) ? DEFAULT_EDITION : editions[0];
+  };
+
+  // ---- On screen, in the catalogue's order. One without pages here keeps its place while it is shown ----
+  const listed = (catalog ?? []).filter(entry => itemById.has(entry.id) || shown.includes(entry.id));
+  const columns = listed.filter(entry => shown.includes(entry.id));
+  const alone = columns.length === 1;
+  const everyId = items.map(item => item.entry.id);
+  const allShown = everyId.length > 0 && everyId.every(id => shown.includes(id));
+
+  const withDetails = columns.filter(hasCatalogueDetails);
+  const openDetails = withDetails.filter(entry => valueFor(detailsOpen, entry.id));
+  const detailFields = DETAIL_FIELDS.filter(field => openDetails.some(entry => field.value(entry)));
+  const allDetailsOpen = withDetails.length > 0 && openDetails.length === withDetails.length;
+  const allTextsOpen = columns.every(entry => valueFor(textOpen, entry.id));
 
   // ---- Report state (the page keeps it in the URL) ----
+  const onScreen = catalog ? columns.map(entry => entry.id) : shown;
+  const state: StudioState = {
+    manuscripts: onScreen,
+    editions: onScreen.map(id => valueFor(editionOf, id)),
+    texts: onScreen.map(id => valueFor(textOpen, id)),
+    details: onScreen.map(id => valueFor(detailsOpen, id)),
+  };
+  const stateKey = JSON.stringify(state);
   useEffect(() => {
-    onStateChange?.({ mode, manuscript: viewMs, edition: viewEd, compare: compareKeys, compareDetails });
+    onStateChange?.(state);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, viewMs, viewEd, compareKeys, compareDetails]);
+  }, [stateKey]);
 
-  // ---- Fullscreen (viewer page) ----
+  // ---- Fullscreen (viewer page; iPhones don't have it) ----
   useEffect(() => {
+    setCanFullscreen(!!document.fullscreenEnabled);
     const onChange = () => setIsFullscreen(!!rootRef.current && document.fullscreenElement === rootRef.current);
     document.addEventListener('fullscreenchange', onChange);
     return () => document.removeEventListener('fullscreenchange', onChange);
@@ -1767,274 +1402,81 @@ export function ManuscriptStudio({
   };
 
   // ---- Actions ----
-  // The single introduction text is stored as the reader's edition, so it never strands a column elsewhere
-  const storable = (key: string) => (key === edKey(INTRO_TEXT) ? edKey(viewEd) : key);
-  const slotOf = (key: string) => (keyKind(key) === 'ed' ? edKey(resolveEdition(keyId(key))) : key);
-
-  const changeMode = (next: StudyMode) => {
-    if (next === mode) return;
-    setNotice(null);
-    setExpanded(null);
-    if (next === 'compare') {
-      // Return to the previous comparison, or start one from what's on screen
-      let keys = uniqueKeys((compareKeys.length ? compareKeys : columnKeys).map(storable)).slice(0, MAX_COMPARE);
-      if (keys.length < 2) {
-        const extra = items.map(item => msKey(item.entry.id)).filter(key => !keys.includes(key));
-        keys = [...keys, ...extra].slice(0, 2);
-      }
-      setCompareKeys(keys);
-    }
-    setMode(next);
+  const choose = (id: string) => {
+    if (oneAtATime) setShown([id]);
+    else if (shown.includes(id)) setShown(shown.filter(other => other !== id));
+    else setShown([...shown, id]);
   };
 
-  // Plain click on a card. A manuscript: view it on its own (leaving Compare). An edition:
-  // read it beside the manuscript.
-  const show = (key: string) => {
-    setNotice(null);
-    setExpanded(null);
-    if (keyKind(key) === 'ms') {
-      setViewMs(keyId(key));
-      // The dialog has no Single mode: show the manuscript beside the text instead
-      if (mode === 'compare') setMode(canSingle ? 'single' : 'edition');
-      setMobileTab(null);
-      return;
-    }
-    const reason = unavailableReason(key);
-    if (reason) {
-      setNotice(reason);
-      return;
-    }
-    const edition = keyId(key);
-    if (edition !== INTRO_TEXT) setViewEd(edition);
-    if (mode !== 'edition') setMode('edition');
-    setMobileTab(edKey(resolveEdition(edition)));
+  const putAway = (id: string) => {
+    setShown(shown.filter(other => other !== id));
+    // The button goes with the manuscript, so the keyboard returns to where it was chosen
+    rootRef.current?.querySelector<HTMLElement>(`[data-ms="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
   };
 
-  // The + / − on a card: build up a side-by-side comparison of manuscripts and texts
-  const toggleCompare = (rawKey: string) => {
-    setNotice(null);
-    const key = storable(rawKey);
-    // Only adding an unavailable text is blocked; one already compared can always be removed
-    const alreadyCompared = mode === 'compare' && compareKeys.slice(0, MAX_COMPARE).some(k => slotOf(k) === slotOf(key));
-    const reason = alreadyCompared ? undefined : unavailableReason(rawKey);
-    if (reason) {
-      setNotice(reason);
-      return;
-    }
-    if (mode !== 'compare') {
-      const base = uniqueKeys(columnKeys.map(storable)).filter(k => slotOf(k) !== slotOf(key));
-      setCompareKeys([...base, key].slice(0, MAX_COMPARE));
-      setMode('compare');
-      setExpanded(null);
-      setMobileTab(slotOf(key));
-      return;
-    }
-    // On Raḍī's introduction every edition stands for the same text, so compare resolved slots
-    const active = compareKeys.slice(0, MAX_COMPARE);
-    const distinct = active.filter((k, i) => active.findIndex(other => slotOf(other) === slotOf(k)) === i);
-    if (distinct.some(k => slotOf(k) === slotOf(key))) {
-      setCompareKeys(distinct.filter(k => slotOf(k) !== slotOf(key)));
-      if (expanded === slotOf(key)) setExpanded(null);
-    } else if (distinct.length >= MAX_COMPARE) {
-      setNotice(`You can compare up to ${MAX_COMPARE} at once. Remove one first.`);
-    } else {
-      setCompareKeys([...distinct, key]);
-      setExpanded(null);
-      setMobileTab(slotOf(key));
-    }
-  };
+  // With one manuscript on screen its settings are everyone's: whichever is opened next follows them
+  const setFor = <T,>(set: React.Dispatch<React.SetStateAction<Shared<T>>>, id: string, value: T) =>
+    set(prev => (alone ? { all: value, own: {} } : { ...prev, own: { ...prev.own, [id]: value } }));
 
   const continueTo = (direction: 1 | -1) => {
     const target = direction === 1 ? neighbours.next : neighbours.prev;
     if (!target || !onSectionChange) return;
     const urls: Record<string, string> = {};
-    for (const column of columns) {
-      if (column.kind !== 'ms') continue;
-      const item = itemById.get(column.entry.id);
-      const pageImage = item?.pages[pageBy[column.entry.id] ?? 0];
-      if (pageImage) urls[column.entry.id] = pageImage.full;
+    for (const entry of columns) {
+      const pageImage = itemById.get(entry.id)?.pages[pageBy[entry.id] ?? 0];
+      if (pageImage) urls[entry.id] = pageImage.full;
     }
     continuationRef.current = { section: target.section, direction, urls };
     onSectionChange(target.section);
   };
 
   const continuation = canNavigate
-    ? { prev: neighbours.prev ? sectionLabel(neighbours.prev.section) : undefined, next: neighbours.next ? sectionLabel(neighbours.next.section) : undefined }
+    ? { prev: neighbours.prev ? pagerLabel(neighbours.prev.section) : undefined, next: neighbours.next ? pagerLabel(neighbours.next.section) : undefined }
     : undefined;
 
-  // ---- Picker cards ----
-  const msColumnIds = columns.filter(c => c.kind === 'ms').map(c => (c as { entry: ManuscriptCatalogEntry }).entry.id);
-  const missingEntries = msColumnIds
-    .filter(id => ready && !itemById.has(id))
-    .map(id => catalogById.get(id))
-    .filter((entry): entry is ManuscriptCatalogEntry => !!entry);
-
-  const manuscriptCards: PickerCard[] = [
-    ...items.map(item => ({
-      key: msKey(item.entry.id),
-      kind: 'ms' as const,
-      title: item.entry.name,
-      meta: [shortDate(item.entry), pageCountLabel(item.pages.length)].filter(Boolean).join(' · '),
-      thumb: item.pages[0]?.thumb,
-    })),
-    ...missingEntries.map(entry => ({
-      key: msKey(entry.id),
-      kind: 'ms' as const,
-      title: entry.name,
-      meta: 'Not in this section',
-      missing: true,
-    })),
-  ];
-
   // ---- Rendering ----
-  const expandedKey = expanded && columns.some(c => c.key === expanded) ? expanded : null;
-  // Below 1024px only the active column shows, so it must be the enlarged one when there is one
-  const activeTab = expandedKey ?? (mobileTab && columns.some(c => c.key === mobileTab) ? mobileTab : columns[0]?.key);
-  const primaryEntry = viewMs ? catalogById.get(viewMs) : undefined;
-  const infoMode = mode === 'single' || mode === 'edition' ? mode : null;
-  const infoOpen = !!infoMode && infoPrefs[infoMode];
-  const showInfo = infoOpen && !!primaryEntry;
-  // The catalogue's first load: the details panel that will open keeps its place
-  const infoPending = infoOpen && !catalog && !loadError;
-  const showCompareDetails = mode === 'compare' && compareDetails && !loadError;
+  const tiles: ManuscriptTile[] = listed.map(entry => {
+    const pages = itemById.get(entry.id)?.pages;
+    return {
+      id: entry.id,
+      name: entry.name,
+      meta: pages ? [shortDate(entry), pageCountLabel(pages.length)].filter(Boolean).join(' · ') : 'No pages here',
+      thumb: pages?.[0]?.thumb,
+      missing: !pages,
+    };
+  });
 
-  const setInfoOpen = (open: boolean) => {
-    if (infoMode) setInfoPrefs(prev => ({ ...prev, [infoMode]: open }));
-  };
-  // Beside the pages (1024px and up) the button shows and hides the details. Below that they sit
-  // under the pages, so the button takes the reader to them instead of hiding them out of sight.
-  const toggleInfo = () => {
-    if (!window.matchMedia('(max-width: 1023px)').matches) {
-      setInfoOpen(!infoOpen);
-      return;
-    }
-    if (infoOpen && infoRef.current) {
-      infoRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else {
-      revealInfoRef.current = true;
-      setInfoOpen(true);
-    }
-  };
-
-  useEffect(() => {
-    if (!showInfo || !revealInfoRef.current) return;
-    revealInfoRef.current = false;
-    infoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [showInfo]);
-
-  // Opened from the top bar while the picker fills the screen (phones): bring the details into sight
-  useEffect(() => {
-    if (!showCompareDetails || !revealCompareDetailsRef.current) return;
-    revealCompareDetailsRef.current = false;
-    const drawer = compareDetailsRef.current;
-    if (drawer && drawer.getBoundingClientRect().top > window.innerHeight * 0.75) {
-      drawer.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, [showCompareDetails]);
-
-  const columnLabel = (column: Column) => (column.kind === 'ed' ? textLabelFor(column.edition) : column.entry.name);
-
-  const renderColumn = (column: Column, index: number) => {
-    const order = mode === 'compare' ? index + 1 : undefined;
-    const toggleExpand = columns.length > 1 ? () => setExpanded(expandedKey === column.key ? null : column.key) : undefined;
-    if (column.kind === 'ed') {
-      const { loading, error, text } = textFor(column.edition);
-      return (
-        <EditionTextPane
-          edition={column.edition}
-          label={textLabelFor(column.edition)}
-          text={text}
-          loading={loading}
-          error={error}
-          onRetry={() => setTextRetry(k => k + 1)}
-          sectionText={sectionText}
-          order={order}
-          expanded={expandedKey === column.key}
-          onToggleExpand={toggleExpand}
-        />
-      );
-    }
-    const item = itemById.get(column.entry.id);
+  const renderUnit = (entry: ManuscriptCatalogEntry) => {
+    const { id } = entry;
+    const edition = editionFor(id);
     return (
-      <ManuscriptPane
-        entry={column.entry}
-        pages={ready ? item?.pages ?? [] : null}
+      <ManuscriptUnit
+        key={id}
+        entry={entry}
+        pages={ready ? itemById.get(id)?.pages ?? [] : null}
         sectionText={sectionText}
-        page={pageBy[column.entry.id] ?? 0}
-        onPageChange={(p) => setPageBy(prev => ({ ...prev, [column.entry.id]: p }))}
+        page={pageBy[id] ?? 0}
+        onPageChange={page => setPageBy(prev => ({ ...prev, [id]: page }))}
         continuation={continuation}
         onContinue={continueTo}
-        order={order}
-        expanded={expandedKey === column.key}
-        onToggleExpand={toggleExpand}
-        infoOpen={infoMode && column.entry.id === viewMs ? infoOpen : undefined}
-        infoId={infoId}
-        onToggleInfo={infoMode && column.entry.id === viewMs ? toggleInfo : undefined}
+        detailFields={detailFields}
+        detailsOpen={valueFor(detailsOpen, id)}
+        onToggleDetails={() => setFor(setDetailsOpen, id, !valueFor(detailsOpen, id))}
+        textOpen={valueFor(textOpen, id)}
+        onToggleText={() => setFor(setTextOpen, id, !valueFor(textOpen, id))}
+        text={{
+          edition,
+          editions,
+          onEditionChange: value => setFor(setEditionOf, id, value),
+          display: valueFor(displayOf, id),
+          onDisplayChange: value => setFor(setDisplayOf, id, value),
+          text: useProvidedText ? providedText : texts.get(edition) ?? null,
+          loading: textsStatus === 'loading',
+          error: textsStatus === 'error',
+          onRetry: () => setTextRetry(k => k + 1),
+        }}
+        onClose={alone ? undefined : () => putAway(id)}
       />
-    );
-  };
-
-  // Compare: the manuscripts' catalogue details, expanded above the pages (never instead of them)
-  const compareDetailsSection = () => {
-    const detailColumns = columns.flatMap((c, i) =>
-      c.kind === 'ms' ? [{ entry: c.entry, item: itemById.get(c.entry.id), order: i + 1 }] : []
-    );
-    return (
-      <section
-        id={compareDetailsId}
-        ref={compareDetailsRef}
-        className="mss-compare-drawer"
-        aria-label="Details of the compared manuscripts"
-        aria-busy={!catalog || !ready}
-      >
-        {!catalog ? (
-          <CompareDetailsSkeleton count={columnKeys.filter(key => keyKind(key) === 'ms').length || 2} />
-        ) : detailColumns.length === 0 ? (
-          <p className="mss-compare-drawer__empty">
-            Details compare the manuscripts’ catalogue records. Use + on a manuscript above to add one.
-          </p>
-        ) : (
-          <DetailsComparison
-            columns={detailColumns}
-            sectionText={sectionText}
-            loading={!ready}
-            note={columns.some(c => c.kind === 'ed') ? 'Edition texts aren’t part of the catalogue comparison.' : undefined}
-          />
-        )}
-      </section>
-    );
-  };
-
-  // Still finding out what goes on screen (the catalogue's first load, or a new section with nothing chosen
-  // yet): each manuscript column keeps its place with a placeholder, and edition texts show as they arrive
-  const pendingColumns = () => {
-    const slots: (Column | null)[] = mode !== 'compare'
-      ? [null, ...columns.filter(column => column.kind === 'ed')]
-      : columnKeys.length
-        ? uniqueKeys(columnKeys.map(slotOf)).map(key => columns.find(column => column.key === key) ?? null)
-        : [null, null];
-    const slotKey = (column: Column | null, i: number) => column?.key ?? `pending-${i}`;
-    // As once loaded, the first column is the one shown below 1024px unless the reader picked another
-    const active = slots.some((column, i) => slotKey(column, i) === mobileTab) ? mobileTab : slotKey(slots[0], 0);
-    return (
-      <>
-        {slots.length > 1 && (
-          <div className="mss-tabs">
-            {slots.map((column, i) => (
-              <span key={slotKey(column, i)} className="mss-tabs__tab"><Skeleton inline width="7em" /></span>
-            ))}
-          </div>
-        )}
-        <div className="mss-columns" style={{ '--mss-cols': slots.length } as React.CSSProperties}>
-          {slots.map((column, i) => (
-            <div key={slotKey(column, i)} className={`mss-column ${active === slotKey(column, i) ? 'mss-column--active' : ''}`}>
-              {column ? renderColumn(column, i) : (
-                <ManuscriptPaneSkeleton label={mode === 'compare' ? 'Loading a manuscript to compare' : 'Loading the manuscript'} />
-              )}
-            </div>
-          ))}
-        </div>
-      </>
     );
   };
 
@@ -2048,12 +1490,26 @@ export function ManuscriptStudio({
         </div>
       );
     }
-    if (ready && items.length === 0 && mode === 'single') {
+    // Before the catalogue arrives, or while a new section finds something to open
+    if (!catalog || (!ready && !columns.length)) {
+      const count = Math.max(1, shown.length || openWithRef.current);
       return (
+        <div className={count > 1 ? 'mss-columns mss-columns--several' : 'mss-columns'}>
+          {Array.from({ length: count }, (_, i) => <ManuscriptUnitSkeleton key={i} reading={textOpen.all} />)}
+        </div>
+      );
+    }
+    if (!columns.length) {
+      return items.length ? (
+        <div className="mss-empty mss-empty--panel">
+          <p className="mss-empty__title">Choose a manuscript</p>
+          <p className="mss-empty__text">Its pages and their text open here.</p>
+        </div>
+      ) : (
         <div className="mss-empty mss-empty--panel">
           <p className="mss-empty__title">No manuscript pages for {sectionText} yet</p>
           <p className="mss-empty__text">
-            Pages for this section haven’t been added. You can still read its text with Manuscript + text{continuation?.next ? ', or try the next section' : ''}.
+            Pages for this section haven’t been added.
           </p>
           {continuation?.next && (
             <button type="button" className="mss-text-btn" onClick={() => continueTo(1)}>{continuation.next} <ChevronRight /></button>
@@ -2061,91 +1517,46 @@ export function ManuscriptStudio({
         </div>
       );
     }
-    if (!catalog || (columns.length === 0 && !ready)) return pendingColumns();
-    if (columns.length === 0) {
-      return (
-        <div className="mss-empty mss-empty--panel">
-          <p className="mss-empty__title">Choose a manuscript</p>
-          <p className="mss-empty__text">Pick a manuscript or a text from the row above.</p>
-        </div>
-      );
-    }
-
-    const visible = expandedKey ? columns.filter(c => c.key === expandedKey) : columns;
-    const showAddHint = mode === 'compare' && columns.length === 1 && !expandedKey;
     return (
       <>
-        {columns.length > 1 && (
-          <div className="mss-tabs" role="tablist" aria-label="Columns">
-            {columns.map(column => (
+        {/* For all of them at once */}
+        {!alone && (
+          <div className="mss-all" role="group" aria-label="All the manuscripts on screen">
+            {withDetails.length > 1 && (
               <button
                 type="button"
-                key={column.key}
-                role="tab"
-                aria-selected={activeTab === column.key}
-                className={activeTab === column.key ? 'mss-tabs__tab mss-tabs__tab--active' : 'mss-tabs__tab'}
-                onClick={() => {
-                  setExpanded(null);
-                  setMobileTab(column.key);
-                }}
+                className={allDetailsOpen ? 'mss-fold mss-fold--open' : 'mss-fold'}
+                onClick={() => setDetailsOpen({ all: !allDetailsOpen, own: {} })}
               >
-                {columnLabel(column)}
+                <Info />{allDetailsOpen ? 'Hide all details' : 'Show all details'}<ChevronDown className="mss-fold__chevron" />
               </button>
-            ))}
+            )}
+            <button
+              type="button"
+              className={allTextsOpen ? 'mss-fold mss-fold--open' : 'mss-fold'}
+              onClick={() => setTextOpen({ all: !allTextsOpen, own: {} })}
+            >
+              <BookOpenText />{allTextsOpen ? 'Hide all texts' : 'Show all texts'}<ChevronDown className="mss-fold__chevron" />
+            </button>
           </div>
         )}
-        <div className="mss-columns" style={{ '--mss-cols': visible.length + (showAddHint ? 1 : 0) } as React.CSSProperties}>
-          {visible.map(column => (
-            <div key={column.key} className={`mss-column ${activeTab === column.key ? 'mss-column--active' : ''}`}>
-              {renderColumn(column, columns.indexOf(column))}
-            </div>
-          ))}
-          {showAddHint && (
-            <div className="mss-column mss-column--hint">
-              <div className="mss-empty mss-empty--panel">
-                <p className="mss-empty__title">Add something to compare</p>
-                <p className="mss-empty__text">Use + on a manuscript or an edition text above to set it beside this one.</p>
-              </div>
-            </div>
-          )}
+        <div className={alone ? 'mss-columns' : 'mss-columns mss-columns--several'}>
+          {columns.map(renderUnit)}
         </div>
       </>
     );
   };
 
   return (
-    <div ref={rootRef} className={`mss mss--${variant} ${isFullscreen ? 'mss--fullscreen' : ''}`}>
+    <div
+      ref={rootRef}
+      className={['mss', `mss--${variant}`, isFullscreen ? 'mss--fullscreen' : ''].filter(Boolean).join(' ')}
+    >
       <div className="mss-bar">
         {variant === 'modal' && (
           <div className="mss-bar__title">
-            <div className="mss-bar__title-text">
-              <p className="mss-bar__eyebrow">Manuscripts</p>
-              <h2 className="mss-bar__heading" title={title || sectionText}>{title || sectionText}</h2>
-            </div>
-            <button type="button" className="mss-icon-btn mss-icon-btn--bordered" onClick={onClose} title="Close">
-              <X /><span className="sr-only">Close</span>
-            </button>
-          </div>
-        )}
-
-        {modes.length > 1 && (
-          <div className="mss-seg mss-modes" role="tablist" aria-label="Viewing mode">
-            {modes.map(m => {
-              const Icon = MODE_META[m].icon;
-              return (
-                <button
-                  type="button"
-                  key={m}
-                  role="tab"
-                  aria-selected={mode === m}
-                  className={mode === m ? 'mss-seg__btn mss-seg__btn--active' : 'mss-seg__btn'}
-                  onClick={() => changeMode(m)}
-                >
-                  <Icon />
-                  <span>{MODE_META[m].label}</span>
-                </button>
-              );
-            })}
+            <p className="mss-bar__eyebrow">Manuscripts</p>
+            <h2 className="mss-bar__heading" title={title || sectionText}>{title || sectionText}</h2>
           </div>
         )}
 
@@ -2174,84 +1585,57 @@ export function ManuscriptStudio({
         )}
 
         <div className="mss-bar__end">
-          {mode === 'compare' && (
-            <button
-              type="button"
-              className={`mss-details-btn ${compareDetails ? 'mss-details-btn--active' : ''}`}
-              onClick={() => {
-                if (!compareDetails) revealCompareDetailsRef.current = true;
-                setCompareDetails(!compareDetails);
-              }}
-              aria-expanded={compareDetails}
-              aria-controls={showCompareDetails ? compareDetailsId : undefined}
-              title="The compared manuscripts’ catalogue details, side by side"
-            >
-              <Info /><span>Details</span>{compareDetails ? <ChevronUp /> : <ChevronDown />}
-            </button>
-          )}
-          {variant === 'page' && (
+          {variant === 'page' && canFullscreen && (
             <button type="button" className="mss-icon-btn mss-icon-btn--bordered" onClick={toggleFullscreen} title={isFullscreen ? 'Exit full screen' : 'Full screen'}>
               {isFullscreen ? <Minimize2 /> : <Maximize2 />}
               <span className="sr-only">{isFullscreen ? 'Exit full screen' : 'Full screen'}</span>
             </button>
           )}
+          {variant === 'modal' && (
+            <>
+              <Link href={`/manuscripts/view?${viewerQuery(section, state)}`} className="mss-text-btn mss-bar__page">
+                Full page <ArrowUpRight />
+              </Link>
+              <button type="button" className="mss-icon-btn mss-icon-btn--bordered" onClick={onClose} title="Close">
+                <X /><span className="sr-only">Close</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
-      <ManuscriptPicker
-        manuscripts={manuscriptCards}
-        editions={editionCards}
-        manuscriptCount={items.length}
-        mode={mode}
-        canSingle={canSingle}
-        shownKeys={columns.map(c => c.key)}
-        compareKeys={columns.map(c => c.key)}
-        sectionText={sectionText}
-        loading={!ready && !loadError}
-        editionsLoading={editionsLoading}
-        open={pickerOpen}
-        notice={notice}
-        onToggleOpen={() => setPickerOpen(o => !o)}
-        onShow={show}
-        onToggleCompare={toggleCompare}
-      />
+      {!loadError && (
+        <ManuscriptTiles
+          tiles={tiles}
+          count={items.length}
+          shown={shown}
+          oneAtATime={oneAtATime}
+          sectionText={sectionText}
+          loading={!ready}
+          onChoose={choose}
+          allShown={allShown}
+          onShowAll={() => setShown(allShown ? everyId.slice(0, 1) : everyId)}
+        />
+      )}
 
-      <div className={`mss-stage ${showInfo || infoPending ? 'mss-stage--with-info' : ''}`}>
-        <div className="mss-stage__main">
-          {showCompareDetails && compareDetailsSection()}
-          {stageBody()}
-        </div>
-        {showInfo && primaryEntry && (
-          <DetailsPanel
-            id={infoId}
-            panelRef={infoRef}
-            entry={primaryEntry}
-            pages={ready ? itemById.get(primaryEntry.id)?.pages.length ?? 0 : null}
-            sectionText={sectionText}
-            onClose={() => setInfoOpen(false)}
-          />
-        )}
-        {infoPending && <DetailsPanelSkeleton />}
-      </div>
+      <div className="mss-stage">{stageBody()}</div>
     </div>
   );
 }
 
 /**
- * The viewer page before it has read its address (the page's loading fallback), laid out as Single
- * opens: the picker, one manuscript and its details, so the viewer takes their places without a jump
+ * The viewer page before it has read its address (the page's loading fallback), laid out as it
+ * opens: the section's manuscripts, and one of them with its text, so nothing jumps
  */
 export function ManuscriptStudioSkeleton() {
   return (
     <div className="mss mss--page">
       <div className="mss-bar">
-        <Skeleton width="min(24rem, 100%)" height="2.5rem" />
         <div className="mss-sectionnav">
           <Skeleton width="2.25rem" height="2.25rem" style={{ flexShrink: 0 }} />
           <div className="mss-section-picker"><Skeleton height="2.25rem" /></div>
           <Skeleton width="2.25rem" height="2.25rem" style={{ flexShrink: 0 }} />
         </div>
-        <div className="mss-bar__end"><Skeleton width="2.25rem" height="2.25rem" /></div>
       </div>
       <div className="mss-picker">
         <div className="mss-picker__head">
@@ -2259,73 +1643,39 @@ export function ManuscriptStudioSkeleton() {
             <Skeleton inline width="16em" />
             <span className="sr-only">Finding manuscripts…</span>
           </p>
-          <span className="mss-text-btn"><Skeleton inline width="3.5em" /></span>
         </div>
-        <div className="mss-picker__row">
-          <div className="mss-picker__group">
-            <p className="mss-picker__group-label">Manuscripts</p>
-            <div className="mss-picker__cards">
-              {Array.from({ length: 6 }, (_, i) => <PickerCardSkeleton key={i} />)}
-            </div>
-          </div>
-          <div className="mss-picker__group mss-picker__group--editions">
-            <p className="mss-picker__group-label">Edition texts</p>
-            <div className="mss-picker__cards">
-              {Array.from({ length: 2 }, (_, i) => <PickerCardSkeleton key={i} edition />)}
-            </div>
-          </div>
-        </div>
+        <div className="mss-picker__tiles"><TilesSkeleton /></div>
       </div>
-      <div className="mss-stage mss-stage--with-info">
-        <div className="mss-stage__main">
-          <div className="mss-columns">
-            <div className="mss-column mss-column--active">
-              <ManuscriptPaneSkeleton label="Loading the manuscript" />
-            </div>
-          </div>
-        </div>
-        <DetailsPanelSkeleton />
+      <div className="mss-stage">
+        <div className="mss-columns"><ManuscriptUnitSkeleton /></div>
       </div>
     </div>
   );
 }
 
 // ============================================================================
-// Compare dialog (opened from reading pages, Raḍī's introduction and the conclusions)
+// The dialog on reading pages and on Raḍī's introduction: the same viewer, over the page
 // ============================================================================
 
-interface RadisContent {
-  id: number;
-  number: string;
-  arabic: string;
-  translation: string;
-  heading?: string;
-  sermonNumber?: string;
-  paragraphs?: any[];
-  title?: string;
-  translations?: any[];
-  footnotes?: any[];
-}
-
-interface ManuscriptComparisonModalProps {
+interface ManuscriptDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  content: Post | RadisContent | EditionTextSource;
-  contentType: 'orations' | 'letters' | 'sayings' | 'radis' | 'conclusion';
+  content: Post | EditionTextSource;
+  contentType: 'orations' | 'letters' | 'sayings' | 'radis';
 }
 
-/** The manuscript section a dialog opens on. All of Raḍī's introduction is recorded under 0.1. */
-export function comparisonSection(content: { sermonNumber?: string | null } | null | undefined, contentType: ManuscriptComparisonModalProps['contentType']) {
+/** The manuscript section a text's dialog opens on. All of Raḍī's introduction is recorded under 0.1. */
+export function manuscriptSectionOf(content: { sermonNumber?: string | null } | null | undefined, contentType: ManuscriptDialogProps['contentType']) {
   if (contentType === 'radis') return '0.1';
   const raw = (content?.sermonNumber || '').trim();
   // Some editions file a section under another prefix (Milani's Oration 1 is "4.1");
   // manuscripts use 1/2/3 for orations, letters and sayings
-  const prefix = ({ orations: '1', letters: '2', sayings: '3' } as Record<string, string>)[contentType];
+  const prefix = { orations: '1', letters: '2', sayings: '3' }[contentType];
   const number = raw.split('.')[1];
-  return prefix && number ? `${prefix}.${number}` : raw;
+  return number ? `${prefix}.${number}` : raw;
 }
 
-export function ManuscriptComparisonModal({ isOpen, onClose, content, contentType }: ManuscriptComparisonModalProps) {
+export function ManuscriptDialog({ isOpen, onClose, content, contentType }: ManuscriptDialogProps) {
   const [mounted, setMounted] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   // Callers pass a new onClose on every render; read the latest without re-running the setup
@@ -2334,7 +1684,7 @@ export function ManuscriptComparisonModal({ isOpen, onClose, content, contentTyp
   useEffect(() => setMounted(true), []);
 
   const source = content as EditionTextSource;
-  const section = comparisonSection(source, contentType);
+  const section = manuscriptSectionOf(source, contentType);
   const active = isOpen && mounted && !!section;
 
   // Modal behaviour: lock page scroll, close on Escape, move focus in, keep the rest of the page
@@ -2362,29 +1712,18 @@ export function ManuscriptComparisonModal({ isOpen, onClose, content, contentTyp
 
   if (!active) return null;
 
-  const sectionTitle = contentType === 'conclusion' && source.number
-    ? `Conclusion ${source.number}`
-    : contentType === 'radis' && source.number
-      ? `Introduction ${source.number}`
-      : undefined;
-  const label = sectionTitle ?? sectionLabel(section);
-  const heading = source.heading && source.heading !== sectionTitle ? `${label} · ${source.heading}` : label;
-
+  const label = sectionLabel(section);
   return createPortal(
-    <div className="mss-modal" role="dialog" aria-modal="true" aria-label={`Manuscripts for ${label}`}>
+    <div className="mss-modal" role="dialog" aria-modal="true" aria-label={`Manuscripts of ${label}`}>
       <div className="mss-modal__backdrop" onClick={onClose} />
       <div className="mss-modal__panel" ref={panelRef} tabIndex={-1}>
         <ManuscriptStudio
           variant="modal"
           section={section}
-          sectionTitle={sectionTitle}
-          introTextLabel={contentType === 'conclusion' ? 'Conclusion text' : 'Introduction text'}
-          modes={['edition', 'compare']}
-          initialMode="edition"
           // Open on the edition being read
-          initialEdition={getPostEditionTitles(source)[0]}
+          initial={{ editions: getPostEditionTitles(source).slice(0, 1) }}
           textSource={source}
-          title={heading}
+          title={source.heading ? `${label} · ${source.heading}` : label}
           onClose={onClose}
         />
       </div>

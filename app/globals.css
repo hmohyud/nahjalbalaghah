@@ -3857,6 +3857,8 @@ h6 {
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
   padding: 1rem;
   max-width: 24rem;
+  /* Keeps it off the window's edge, which it would otherwise grow to */
+  margin-right: 1rem;
   pointer-events: auto;
 }
 
@@ -16694,7 +16696,10 @@ ul.about-prose__body {
 }
 
 /* ================================================================
-   MANUSCRIPT VIEWER (mss-): /manuscripts/view and the compare dialog
+   MANUSCRIPT VIEWER (mss-): /manuscripts/view and the dialog on reading pages.
+   A section's manuscripts, with the ticked ones on screen. Each is a card with everything of its own
+   attached to it: its details unfold under its name, and its text stands beside its pages or, where
+   there is less room, under them. The widths are the viewer's own, at the reader's text size.
    ================================================================ */
 .mss-page {
   padding-top: calc(5rem + 2px);
@@ -16708,6 +16713,10 @@ ul.about-prose__body {
 }
 
 .mss {
+  container: mss / inline-size;
+  /* The least height a page is shown at, within what a short window (a phone on its side) can show */
+  --mss-page-min: min(26rem, max(15rem, 100svh - 7rem));
+  --mss-page-max: 62svh;
   display: flex;
   flex-direction: column;
   background: var(--color-parchment);
@@ -16715,20 +16724,20 @@ ul.about-prose__body {
   font-family: var(--font-body);
 }
 
+/* The viewer fills the window, and grows past it when it holds more */
 .mss--page {
-  height: calc(100dvh - 5rem - 2px);
-  min-height: 36rem;
+  min-height: calc(100dvh - 5rem - 2px);
 }
 
 @media (min-width: 1024px) {
   .mss--page {
-    height: calc(100dvh - 6rem - 2px);
+    min-height: calc(100dvh - 6rem - 2px);
   }
 }
 
 .mss--modal {
-  height: 100%;
-  min-height: 0;
+  flex: none;
+  min-height: 100%;
 }
 
 .mss--fullscreen,
@@ -16748,114 +16757,7 @@ ul.about-prose__body {
   to { transform: rotate(360deg); }
 }
 
-/* ── Top bar: mode, section, Compare's Details toggle ── */
-.mss-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.625rem 0.875rem;
-  padding: 0.75rem 1rem;
-  background: #ffffff;
-  border-bottom: 1px solid var(--color-stone);
-}
-
-@media (min-width: 1024px) {
-  .mss-bar {
-    padding: 0.75rem 1.5rem;
-  }
-}
-
-.mss-bar__title {
-  flex: 1 1 100%;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  min-width: 0;
-}
-
-.mss-bar__title-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.mss-bar__eyebrow {
-  font-size: 0.6875rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--color-accent-dark);
-}
-
-.mss-bar__heading {
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 500;
-  color: var(--color-ink);
-  line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mss-bar__end {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-/* Segmented controls (modes, language) */
-.mss-seg {
-  display: inline-flex;
-  flex-shrink: 0;
-  padding: 2px;
-  background: var(--color-cream);
-  border: 1px solid var(--color-stone);
-}
-
-.mss-seg__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.4375rem 0.75rem;
-  font-size: 0.71875rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: var(--color-charcoal);
-  transition: background-color 0.2s ease, color 0.2s ease;
-}
-
-.mss-seg__btn svg {
-  width: 0.875rem;
-  height: 0.875rem;
-}
-
-.mss-seg__btn:hover {
-  color: var(--color-primary);
-}
-
-.mss-seg__btn--active,
-.mss-seg__btn--active:hover {
-  background: var(--color-primary);
-  color: #ffffff;
-}
-
-.mss-seg--small .mss-seg__btn {
-  padding: 0.25rem 0.5rem;
-  font-size: 0.65625rem;
-}
-
-@media (max-width: 639px) {
-  .mss-modes .mss-seg__btn svg {
-    display: none;
-  }
-
-  .mss-seg__btn {
-    padding: 0.4375rem 0.5625rem;
-  }
-}
-
-/* Icon and text buttons */
+/* ── Buttons ── */
 .mss-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -16872,8 +16774,7 @@ ul.about-prose__body {
   height: 1rem;
 }
 
-.mss-icon-btn:hover:not(:disabled),
-.mss-icon-btn--active {
+.mss-icon-btn:hover:not(:disabled) {
   color: var(--color-primary);
   background: rgba(45, 90, 71, 0.08);
 }
@@ -16916,21 +16817,92 @@ ul.about-prose__body {
   text-underline-offset: 3px;
 }
 
-/* Section navigation */
+/* Shows and hides something: the text of a manuscript, or the texts or details of them all */
+.mss-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  font-size: 0.71875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-primary);
+  background: #ffffff;
+  border: 1px solid var(--color-stone);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.mss-fold:hover {
+  border-color: var(--color-primary);
+}
+
+.mss-fold svg {
+  flex-shrink: 0;
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+
+.mss-fold__chevron,
+.mss-more svg {
+  transition: transform 0.2s ease;
+}
+
+.mss-fold--open .mss-fold__chevron,
+.mss-more--open svg {
+  transform: rotate(180deg);
+}
+
+/* ── Top bar: the section, or the text the dialog was opened from ── */
+.mss-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  background: #ffffff;
+  border-bottom: 1px solid var(--color-stone);
+}
+
+.mss-bar__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.mss-bar__eyebrow {
+  font-size: 0.6875rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-accent-dark);
+}
+
+.mss-bar__heading {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 500;
+  color: var(--color-ink);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mss-bar__end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+/* The section list is anchored to the whole of this row */
 .mss-sectionnav {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.375rem;
-  flex: 1 1 20rem;
+  flex: 1;
   min-width: 0;
   max-width: 38rem;
-}
-
-/* On a phone it leaves room in its row for the full-screen button */
-@media (max-width: 639px) {
-  .mss-sectionnav {
-    flex-basis: 13.5rem;
-  }
 }
 
 .mss-section-picker {
@@ -16958,11 +16930,14 @@ ul.about-prose__body {
 }
 
 .mss-section-picker__label {
+  min-width: 0;
   font-family: var(--font-display);
   font-size: 1.0625rem;
   font-weight: 600;
   color: var(--color-ink);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mss-section-picker__heading {
@@ -16988,9 +16963,10 @@ ul.about-prose__body {
   z-index: 30;
   top: calc(100% + 0.375rem);
   left: 0;
+  right: 0;
   display: flex;
   flex-direction: column;
-  width: min(30rem, calc(100vw - 2rem));
+  max-width: 30rem;
   max-height: min(28rem, 70vh);
   background: #ffffff;
   border: 1px solid var(--color-stone);
@@ -16999,11 +16975,12 @@ ul.about-prose__body {
 
 .mss-section-picker__types {
   display: flex;
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--color-stone);
 }
 
 .mss-section-picker__type {
-  flex: 1;
+  flex: 1 1 auto;
   padding: 0.625rem 0.25rem;
   font-size: 0.6875rem;
   letter-spacing: 0.08em;
@@ -17039,6 +17016,7 @@ ul.about-prose__body {
 
 .mss-section-picker__search input {
   flex: 1;
+  min-width: 0;
   padding: 0.25rem 0;
   font-size: 0.875rem;
   color: var(--color-ink);
@@ -17088,38 +17066,49 @@ ul.about-prose__body {
 
 .mss-section-picker__status {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
   padding: 1.5rem;
   font-size: 0.875rem;
   color: var(--color-warm-gray);
 }
 
-/* ── Manuscript picker: first-page thumbnails ── */
+/* A small phone with large text: the section's name takes the row, with the arrows under it. There is
+   nothing to gain there from full screen */
+@container mss (max-width: 17rem) {
+  .mss-sectionnav + .mss-bar__end {
+    display: none;
+  }
+
+  .mss-sectionnav {
+    flex-wrap: wrap;
+  }
+
+  .mss-sectionnav .mss-section-picker {
+    order: -1;
+    flex: 1 0 100%;
+  }
+}
+
+/* ── The section's manuscripts: a list to tick ── */
 .mss-picker {
-  padding: 0.625rem 1rem 0.75rem;
+  padding: 0.625rem 0.75rem;
   /* A lighter band that lets the page backdrop show through */
   background: color-mix(in srgb, var(--color-cream) 55%, transparent);
   border-bottom: 1px solid var(--color-stone);
 }
 
-@media (min-width: 1024px) {
-  .mss-picker {
-    padding: 0.625rem 1.5rem 0.75rem;
-  }
-}
-
-.mss-picker--collapsed {
-  padding-bottom: 0.625rem;
-}
-
 .mss-picker__head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
 }
 
 .mss-picker__summary {
+  min-width: 0;
   font-size: 0.8125rem;
   color: var(--color-charcoal);
 }
@@ -17129,336 +17118,378 @@ ul.about-prose__body {
   color: var(--color-ink);
 }
 
-.mss-picker__hint {
-  color: var(--color-text-muted);
-}
-
-.mss-picker__notice {
-  font-size: 0.8125rem;
-  color: var(--color-accent-dark);
-}
-
-.mss-picker__head .mss-text-btn {
-  margin-left: auto;
-}
-
-.mss-picker__row {
-  display: flex;
-  gap: 0.625rem;
-  padding: 0.625rem 0.125rem 0.25rem;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  scrollbar-width: thin;
-}
-
-.mss-card {
+/* One row that scrolls sideways, to choose from; from 44rem all are in view, to tick */
+.mss-picker__tiles {
   position: relative;
-  flex: 0 0 7.75rem;
+  display: flex;
+  gap: 0.5rem;
+  /* Out to the window's edges, so a tile cut off there says there are more */
+  margin: 0 -0.75rem;
+  padding: 0 0.75rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.mss-picker__tiles::-webkit-scrollbar {
+  display: none;
+}
+
+.mss-tile {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 13.5rem;
+  padding: 0.375rem 0.625rem 0.375rem 0.375rem;
+  text-align: left;
   background: #ffffff;
   border: 1px solid var(--color-stone);
-  scroll-snap-align: start;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-/* The main button covers the card (view this manuscript); +/- sits on the thumbnail */
-.mss-card__main {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  width: 100%;
-  padding: 0.375rem;
-  text-align: left;
-}
-
-.mss-card__main:focus-visible,
-.mss-card__compare:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.mss-card__compare {
-  position: absolute;
-  top: 3.875rem;
-  right: 0.625rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  color: var(--color-primary);
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid var(--color-stone);
-  box-shadow: 0 1px 4px rgba(26, 24, 22, 0.2);
-  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
-}
-
-.mss-card__compare svg {
-  width: 0.9375rem;
-  height: 0.9375rem;
-}
-
-.mss-card__compare:hover {
-  color: #ffffff;
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-  transform: scale(1.06);
-}
-
-.mss-card__compare--remove {
-  color: #ffffff;
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-}
-
-.mss-card__compare--remove:hover {
-  background: var(--color-accent-dark);
-  border-color: var(--color-accent-dark);
-}
-
-.mss-card:hover {
+button.mss-tile:hover {
   border-color: var(--color-accent);
-  transform: translateY(-1px);
 }
 
-.mss-card--selected,
-.mss-card--selected:hover {
+.mss-tile--shown,
+button.mss-tile--shown:hover {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 1px var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
 }
 
-.mss-card__thumb {
+/* On screen, with no pages for this section */
+.mss-tile--missing {
+  border-style: dashed;
+}
+
+.mss-tile__box {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 5.5rem;
+  width: 1rem;
+  height: 1rem;
+  margin-left: 0.1875rem;
+  color: #ffffff;
+  background: #ffffff;
+  border: 1.5px solid var(--color-warm-gray);
+}
+
+.mss-tile__box svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  stroke-width: 3;
+}
+
+.mss-tile--shown .mss-tile__box {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.mss-tile__thumb {
+  flex: none;
+  width: 1.75rem;
+  height: 2.5rem;
   overflow: hidden;
   background: #ebe5da;
 }
 
-.mss-card__thumb img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
+.mss-tile__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-.mss-card__name {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  min-height: 1.875rem;
-  font-size: 0.75rem;
+.mss-tile__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.mss-tile__name {
+  font-size: 0.78125rem;
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 1.2;
   color: var(--color-ink);
 }
 
-.mss-card__meta {
+.mss-tile__meta {
   font-size: 0.6875rem;
-  color: var(--color-warm-gray);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mss-card__badge {
-  position: absolute;
-  top: 0.5rem;
-  left: 0.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.375rem;
-  height: 1.375rem;
-  padding: 0 0.25rem;
-  font-size: 0.71875rem;
-  font-weight: 600;
-  color: #ffffff;
-  background: var(--color-primary);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-}
-
-.mss-card__badge svg {
-  width: 0.8125rem;
-  height: 0.8125rem;
-}
-
-.mss-card--missing {
-  opacity: 0.8;
-}
-
-.mss-card--missing,
-.mss-card--missing:hover {
-  border-color: var(--color-warm-gray);
-  box-shadow: none;
-}
-
-.mss-card--missing .mss-card__badge {
-  background: var(--color-warm-gray);
-}
-
-.mss-card__none {
-  font-size: 0.65625rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  line-height: 1.3;
   color: var(--color-warm-gray);
 }
 
-/* ── Stage: columns of panes ── */
+@container mss (min-width: 44rem) {
+  /* Seven to a row from 1280px, where a small laptop has the height for only one */
+  .mss-picker__tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10.375rem, 1fr));
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .mss-tile {
+    gap: 0.375rem;
+    max-width: none;
+    padding-right: 0.375rem;
+  }
+}
+
+/* ── The manuscripts on screen: one under another, or side by side where two fit ── */
 .mss-stage {
-  position: relative;
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
   display: flex;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem 1rem;
+  flex-direction: column;
+  padding: 0.75rem;
 }
 
-@media (min-width: 1024px) {
+/* For all of them at once */
+.mss-all {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-bottom: 0.625rem;
+}
+
+.mss-columns {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.mss-unit {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template:
+    'head' auto
+    'record' auto
+    'pages' 1fr
+    'fold' auto
+    'text' auto
+    / minmax(0, 1fr);
+}
+
+/* The sheet a manuscript's parts lie on. It ends with the last of them: beside a manuscript whose
+   text is open, one whose text is closed is the shorter card */
+.mss-unit::before {
+  content: '';
+  grid-area: 1 / 1 / 5 / -1;
+  z-index: -1;
+  margin: -1px;
+  background: #ffffff;
+  border: 1px solid var(--color-stone);
+}
+
+.mss-unit--reading::before {
+  grid-row-end: 6;
+}
+
+@container mss (min-width: 44rem) {
+  .mss-stage {
+    --mss-page-max: clamp(var(--mss-page-min), 100svh - 24rem, 44rem);
+  }
+
+  .mss-columns--several {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(20rem, 50% - 0.375rem), 1fr));
+    grid-auto-rows: auto auto 1fr auto auto;
+    gap: 0 0.75rem;
+  }
+
+  /* The cards of a row share its lines, so their pages start level, and so do their texts, whatever
+     is open above them */
+  .mss-columns--several > .mss-unit {
+    grid-row: span 5;
+    grid-template-rows: subgrid;
+    margin-bottom: 0.75rem;
+  }
+
+  .mss-columns--several .mss-unit__head {
+    align-content: start;
+  }
+}
+
+@container mss (min-width: 56rem) {
+  /* Alone on screen, a manuscript fills it, with its text beside its pages */
+  .mss-unit:only-child {
+    flex: 1 0 auto;
+    grid-template:
+      'head fold' auto
+      'record record' auto
+      'pages pages' 1fr
+      / minmax(0, 1fr) auto;
+  }
+
+  .mss-unit--reading:only-child {
+    grid-template:
+      'head fold' auto
+      'record text' auto
+      'pages text' 1fr
+      / minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+
+  .mss-unit:only-child::before {
+    grid-row-end: -1;
+  }
+
+  .mss-unit:only-child .mss-pane__stage {
+    min-height: var(--mss-page-min);
+  }
+
+  .mss-unit:only-child .mss-pane__stage::before {
+    content: none;
+  }
+}
+
+@container mss (min-width: 64rem) {
+  .mss-bar,
+  .mss-picker {
+    padding-right: 1.5rem;
+    padding-left: 1.5rem;
+  }
+
   .mss-stage {
     padding: 0.75rem 1.5rem 1.25rem;
   }
 }
 
-.mss-stage__main {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
+/* ── A manuscript: its name, and its details when asked for ── */
+.mss-unit__head {
+  grid-area: head;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  gap: 0.0625rem 0.875rem;
+  min-height: 2.875rem;
+  padding: 0.6875rem 0.75rem 0.5rem;
 }
 
-.mss-columns {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(var(--mss-cols, 1), minmax(0, 1fr));
-  gap: 0.75rem;
+.mss-unit--closable .mss-unit__head {
+  padding-right: 2.75rem;
 }
 
-.mss-column {
-  display: flex;
-  min-width: 0;
-  min-height: 0;
-}
-
-.mss-column > * {
-  flex: 1;
-}
-
-.mss-tabs {
-  display: none;
-}
-
-@media (max-width: 1023px) {
-  .mss-tabs {
-    display: flex;
-    flex: none;
-    gap: 0.25rem;
-    margin-bottom: 0.5rem;
-    overflow-x: auto;
-  }
-
-  .mss-tabs__tab {
-    flex: 0 0 auto;
-    max-width: 14rem;
-    padding: 0.375rem 0.75rem;
-    font-size: 0.75rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: var(--color-charcoal);
-    background: #ffffff;
-    border: 1px solid var(--color-stone);
-  }
-
-  .mss-tabs__tab--active {
-    color: #ffffff;
-    background: var(--color-primary);
-    border-color: var(--color-primary);
-  }
-
-  .mss-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .mss-column:not(.mss-column--active) {
-    display: none;
-  }
-}
-
-/* ── Pane: header, page, footer ── */
-.mss-pane {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  background: #ffffff;
-  border: 1px solid var(--color-stone);
-}
-
-.mss-pane__header {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  min-height: 3.25rem;
-  padding: 0.375rem 0.5rem 0.375rem 0.75rem;
-  border-bottom: 1px solid var(--color-stone);
-}
-
-.mss-pane__order {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 1.375rem;
-  height: 1.375rem;
-  font-family: var(--font-body);
-  font-size: 0.71875rem;
-  font-weight: 600;
-  color: #ffffff;
-  background: var(--color-primary);
-}
-
-.mss-pane__titles {
-  flex: 1;
-  min-width: 0;
-}
-
-.mss-pane__title {
+.mss-unit__name {
   font-family: var(--font-display);
-  font-size: 1.0625rem;
+  font-size: 1.25rem;
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: 0;
   color: var(--color-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.mss-pane__meta {
-  font-size: 0.75rem;
-  color: var(--color-warm-gray);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mss-pane__actions {
+.mss-unit__facts {
   display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+}
+
+.mss-unit__meta {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--color-warm-gray);
+}
+
+.mss-more {
+  display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  flex-shrink: 0;
+  gap: 0.1875rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-primary) 35%, transparent);
+  text-underline-offset: 3px;
+}
+
+.mss-more:hover {
+  color: var(--color-primary-dark);
+  text-decoration-color: currentColor;
+}
+
+.mss-more svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.mss-unit__close {
+  position: absolute;
+  top: 0.4375rem;
+  right: 0.4375rem;
+}
+
+.mss-record {
+  grid-area: record;
+  padding: 0.75rem;
+  background: var(--color-cream);
+  border-top: 1px solid var(--color-stone);
+}
+
+/* Two entries to a row, four from 40rem. (Not a container query: with containers inside the viewer's own,
+   Chromium 139 dropped parts of a manuscript when a second one was opened beside it) */
+.mss-record__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(50% - 0.75rem, max(25% - 1rem, (40rem - 100%) * 999)), 1fr));
+  gap: 0.625rem 1.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.mss-record__row--long {
+  grid-column: span 2;
+}
+
+.mss-record__row dt {
+  margin-bottom: 0.0625rem;
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-warm-gray);
+}
+
+.mss-record__row dd {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-charcoal);
+}
+
+.mss-record__row .mss-record__none {
+  font-style: italic;
+  color: var(--color-warm-gray);
+}
+
+/* ── Its pages, on a stage in their own shape: no taller than they need, or than leaves room for the rest ── */
+.mss-unit__pages {
+  grid-area: pages;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-top: 1px solid var(--color-stone);
 }
 
 .mss-pane__stage {
   position: relative;
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
   overflow: hidden;
   background: #ebe5da;
   outline: none;
+}
+
+/* What gives it its height: the page's shape at the full width, with a little room */
+.mss-pane__stage::before {
+  content: '';
+  box-sizing: content-box;
+  display: block;
+  width: 100%;
+  min-height: 14rem;
+  max-height: calc(var(--mss-page-max) - 1rem);
+  padding-bottom: 1rem;
+  aspect-ratio: var(--mss-ratio, 1.6);
 }
 
 /* As on .ui-button, the clear outline is the ring in Windows contrast themes, which drop shadows */
@@ -17469,11 +17500,18 @@ ul.about-prose__body {
 }
 
 .mss-pane__stage--empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem;
+  display: grid;
+  place-items: center;
   color: var(--color-primary);
+}
+
+.mss-pane__stage--empty::before,
+.mss-pane__stage--empty > * {
+  grid-area: 1 / 1;
+}
+
+.mss-pane__stage--empty > .mss-empty {
+  padding: 1.5rem;
 }
 
 .mss-pane__loading {
@@ -17587,7 +17625,9 @@ ul.about-prose__body {
   cursor: not-allowed;
 }
 
+/* Thumbnails are measured from the strip itself, so the active one scrolls to the centre */
 .mss-strip {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -17661,16 +17701,121 @@ ul.about-prose__body {
   box-shadow: 0 2px 14px rgba(26, 24, 22, 0.2);
 }
 
-/* ── Edition text pane ── */
+/* A page image that failed to load */
+.mss-zoom__failed {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1.5rem;
+  text-align: center;
+  cursor: default;
+}
+
+/* ── Its text, under a bar that shows and hides it ── */
+.mss-unit__fold {
+  grid-area: fold;
+  width: 100%;
+  height: 2.75rem;
+  background: var(--color-cream);
+  border-width: 1px 0 0;
+}
+
+.mss-unit__fold:hover {
+  background: var(--color-parchment);
+  border-color: var(--color-stone);
+}
+
+.mss-unit__fold .mss-fold__chevron {
+  margin-left: auto;
+}
+
+.mss-unit__text {
+  grid-area: text;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 12rem;
+  border-top: 1px solid var(--color-stone);
+}
+
+.mss-unit__texthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--color-stone);
+}
+
+.mss-unit__edition {
+  font-size: 0.8125rem;
+  color: var(--color-charcoal);
+}
+
+.mss-edition .ui-select__trigger {
+  height: 2rem;
+  padding: 0 0.5rem 0 0.625rem;
+  font-size: 0.8125rem;
+  background: #ffffff;
+}
+
+.mss-edition .ui-select__dropdown {
+  width: max-content;
+  min-width: 100%;
+}
+
+.mss-edition .ui-select__option {
+  display: block;
+  padding: 0.5rem 0.625rem;
+  font-size: 0.8125rem;
+}
+
+.mss-seg {
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 2rem;
+  padding: 2px;
+  background: var(--color-cream);
+  border: 1px solid var(--color-stone);
+}
+
+.mss-seg__btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.5625rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  color: var(--color-charcoal);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.mss-seg__btn:hover {
+  color: var(--color-primary);
+}
+
+.mss-seg__btn--active,
+.mss-seg__btn--active:hover {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+/* It scrolls by itself, so its pages stay in sight */
 .mss-text {
   flex: 1;
   min-height: 0;
+  max-height: 60svh;
+  padding: 0 1rem 0.75rem;
   overflow-y: auto;
-  padding: 0.5rem 1.25rem 1.5rem;
 }
 
 .mss-text__block {
-  padding: 1rem 0;
+  padding: 0.875rem 0;
   border-bottom: 1px solid var(--color-stone);
 }
 
@@ -17680,7 +17825,7 @@ ul.about-prose__body {
 
 .mss-text__number {
   display: inline-block;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.375rem;
   padding: 0.0625rem 0.375rem;
   font-size: 0.6875rem;
   font-weight: 600;
@@ -17705,229 +17850,70 @@ ul.about-prose__body {
   color: var(--color-charcoal);
 }
 
+/* The English under the Arabic or, where the text is wide enough for both, to its left: laid out from the
+   right, the Arabic comes first either way */
+.mss-text__block:has(.mss-text__arabic + .mss-text__english) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  gap: 0.5rem 2rem;
+  direction: rtl;
+}
+
+.mss-text__block:has(.mss-text__arabic + .mss-text__english) .mss-text__number {
+  grid-column: 1 / -1;
+  justify-self: end;
+  margin-bottom: 0;
+  direction: ltr;
+}
+
 .mss-text__arabic + .mss-text__english {
-  margin-top: 0.625rem;
+  direction: ltr;
 }
 
-/* ── Details: side panel (single) ── */
-.mss-info {
-  flex: 0 0 20rem;
-  min-height: 0;
-  padding: 1rem 1.25rem 1.25rem;
-  overflow-y: auto;
-  background: #ffffff;
-  border: 1px solid var(--color-stone);
-}
-
-/* Beside the pages from 1024px (narrower until 1280px); under them below 1024px (end of file) */
-@media (min-width: 1024px) and (max-width: 1279px) {
-  .mss-info {
-    flex-basis: 17rem;
+@container mss (min-width: 44rem) {
+  .mss-text {
+    max-height: clamp(16rem, 45svh, 30rem);
   }
 }
 
-.mss-info__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.25rem;
-}
-
-.mss-info__eyebrow {
-  font-size: 0.6875rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--color-accent-dark);
-}
-
-.mss-info__title {
-  margin-bottom: 1rem;
-  font-family: var(--font-display);
-  font-size: 1.375rem;
-  line-height: 1.2;
-  color: var(--color-ink);
-}
-
-.mss-info__list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
-}
-
-.mss-info__row dt {
-  margin-bottom: 0.125rem;
-  font-size: 0.6875rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--color-warm-gray);
-}
-
-.mss-info__row dd {
-  font-size: 0.875rem;
-  line-height: 1.55;
-  color: var(--color-charcoal);
-}
-
-.mss-info__note {
-  margin-top: 1rem;
-  padding: 0.75rem;
-  font-size: 0.8125rem;
-  line-height: 1.5;
-  color: var(--color-warm-gray);
-  background: var(--color-cream);
-  border: 1px dashed var(--color-stone);
-}
-
-.mss-info__link {
-  margin-top: 1.25rem;
-}
-
-/* ── Details: comparison table (Compare, expanded above the pages) ── */
-.mss-compare-drawer {
-  flex: none;
-  margin-bottom: 0.75rem;
-  scroll-margin-top: 0.75rem;
-}
-
-/* On the page (not in full screen, where the site header isn't shown), clear the site's fixed header */
-.mss--page:not(.mss--fullscreen) .mss-compare-drawer {
-  scroll-margin-top: 6.5rem;
-}
-
-/* Short screens: a smaller thumbnail keeps the table's sticky header from crowding out its rows */
-@media (max-height: 540px) {
-  .mss-table .mss-table__thumb {
-    flex-basis: 2rem;
-    height: 2.5rem;
+/* Beside the pages: the bar is in line with the name, and the text is as tall as they are */
+@container mss (min-width: 56rem) {
+  .mss-unit:only-child .mss-unit__fold {
+    align-self: center;
+    justify-self: end;
+    width: auto;
+    height: 2rem;
+    margin-right: 0.4375rem;
+    background: #ffffff;
+    border-width: 1px;
   }
-}
 
-.mss-compare-drawer__empty {
-  padding: 0.875rem 1rem;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  color: var(--color-warm-gray);
-  background: #ffffff;
-  border: 1px dashed var(--color-stone);
-}
+  .mss-unit:only-child:not(.mss-unit--reading) .mss-unit__fold:hover {
+    border-color: var(--color-primary);
+  }
 
-.mss-compare-details {
-  display: flex;
-  flex-direction: column;
-  max-height: min(28rem, max(55svh, 20rem));
-  background: #ffffff;
-  border: 1px solid var(--color-stone);
-}
+  .mss-unit--reading:only-child .mss-unit__fold {
+    align-self: stretch;
+    justify-self: stretch;
+    height: auto;
+    margin-right: 0;
+    background: var(--color-cream);
+    border-width: 0 0 0 1px;
+  }
 
-.mss-compare-details__scroll {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow: auto;
-}
+  .mss-unit--reading:only-child .mss-unit__fold:hover {
+    background: var(--color-parchment);
+  }
 
-.mss-table {
-  width: 100%;
-  min-width: calc(9.5rem + var(--mss-table-cols, 2) * 13rem);
-  table-layout: fixed;
-  border-collapse: separate;
-  border-spacing: 0;
-}
+  .mss-unit:only-child .mss-unit__text {
+    contain: size;
+    min-height: 0;
+    border-left: 1px solid var(--color-stone);
+  }
 
-.mss-table th,
-.mss-table td {
-  padding: 0.75rem 1rem;
-  text-align: left;
-  vertical-align: top;
-  font-size: 0.875rem;
-  line-height: 1.55;
-  border-bottom: 1px solid var(--color-stone);
-}
-
-.mss-table td {
-  color: var(--color-charcoal);
-  border-left: 1px solid var(--color-stone);
-}
-
-.mss-table thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  padding-top: 0.875rem;
-  background: #ffffff;
-  border-bottom: 2px solid var(--color-stone);
-}
-
-.mss-table thead th + th {
-  border-left: 1px solid var(--color-stone);
-}
-
-.mss-table tbody th {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--color-warm-gray);
-  background: var(--color-cream);
-}
-
-.mss-table__corner {
-  left: 0;
-  z-index: 3 !important;
-  width: 9.5rem;
-}
-
-.mss-table__colhead {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.mss-table__thumb {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 2.75rem;
-  height: 3.5rem;
-  overflow: hidden;
-  background: #ebe5da;
-  border: 1px solid var(--color-stone);
-}
-
-.mss-table__thumb img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-}
-
-.mss-table__colname {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-family: var(--font-display);
-  font-size: 1.0625rem;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--color-ink);
-}
-
-.mss-table__empty {
-  font-style: italic;
-  color: var(--color-warm-gray) !important;
-}
-
-.mss-table__differs {
-  background: rgba(184, 149, 107, 0.08);
-}
-
-.mss-compare-details__note {
-  padding: 0.75rem 1rem;
-  font-size: 0.8125rem;
-  color: var(--color-warm-gray);
-  background: var(--color-cream);
-  border-top: 1px solid var(--color-stone);
+  .mss-unit:only-child .mss-text {
+    max-height: none;
+  }
 }
 
 /* ── Empty and error states ── */
@@ -17942,9 +17928,15 @@ ul.about-prose__body {
   text-align: center;
 }
 
+.mss-text > .mss-empty {
+  padding: 1.5rem 0;
+}
+
 .mss-empty--panel {
   flex: 1;
+  width: 100%;
   max-width: none;
+  min-height: 16rem;
   padding: 2rem;
   background: #ffffff;
   border: 1px dashed var(--color-stone);
@@ -17984,9 +17976,22 @@ ul.about-prose__body {
   flex-direction: column;
   width: 100%;
   height: 100%;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   background: var(--color-parchment);
   animation: mss-pop 0.2s ease-out;
+}
+
+/* The panel takes focus when it opens */
+.mss-modal__panel:focus {
+  outline: none;
+}
+
+/* The title, and the button that closes it, stay while the rest scrolls */
+.mss--modal .mss-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
 }
 
 @media (min-width: 1024px) {
@@ -18011,6 +18016,139 @@ ul.about-prose__body {
   }
 }
 
+/* Windows contrast themes drop backgrounds and shadows, which say what is chosen */
+@media (forced-colors: active) {
+  /* Icons with a colour of their own would keep it, however dark the reader's background */
+  .mss svg,
+  .ms-hub-start .mss-section-picker svg {
+    color: inherit;
+  }
+
+  .mss-tile--shown,
+  .mss-strip__thumb--active {
+    outline: 2px solid Highlight;
+  }
+
+  .mss-tile--shown .mss-tile__box,
+  .mss-seg__btn--active {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+  }
+}
+
+/* On paper: the section, then each manuscript on screen with its page and the whole of its text, without
+   the buttons that work them */
+@media print {
+  .mss-sectionnav > .mss-icon-btn,
+  .mss-section-picker__chevron,
+  .mss-bar__end,
+  .mss-picker,
+  .mss-all,
+  .mss-unit__close,
+  .mss .mss-fold,
+  .mss-seg,
+  .mss-zoombar,
+  .mss-pane__footer,
+  .mss-edition .ui-select__chevron,
+  .mss .mss-more,
+  .mss .mss-text-btn,
+  .mss-modal__backdrop,
+  body:has(> .mss-modal) > :not(.mss-modal) {
+    display: none;
+  }
+
+  .mss-modal,
+  .mss-modal__panel,
+  .mss,
+  .mss-stage,
+  .mss .mss-columns,
+  .mss .mss-unit {
+    display: block;
+    position: static;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+    animation: none;
+  }
+
+  .mss .mss-bar {
+    position: static;
+    padding: 0 0.75rem;
+    border: 0;
+  }
+
+  .mss-section-picker__button,
+  .mss-edition .ui-select__trigger {
+    height: auto;
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+
+  .mss-section-picker__heading {
+    white-space: normal;
+  }
+
+  .mss .mss-unit {
+    margin-top: 1rem;
+  }
+
+  .mss .mss-unit::before {
+    content: none;
+  }
+
+  .mss-unit__head {
+    break-after: avoid;
+  }
+
+  .mss-unit__pages {
+    break-inside: avoid;
+  }
+
+  /* The whole page, whatever part of it the screen shows (its inline styles hold the screen's sizes) */
+  .mss .mss-unit .mss-pane__stage {
+    min-height: 0;
+  }
+
+  .mss .mss-pane__stage::before {
+    content: none;
+  }
+
+  .mss-zoom,
+  .mss-zoom__layer {
+    position: static;
+    transform: none !important;
+  }
+
+  .mss-zoom__img {
+    width: auto !important;
+    height: auto !important;
+    max-width: 100%;
+    max-height: 62vh;
+    margin: 0 auto;
+    box-shadow: none;
+  }
+
+  .mss .mss-unit .mss-unit__text {
+    display: block;
+    contain: none;
+    border: 0;
+  }
+
+  .mss-text__number {
+    break-after: avoid;
+  }
+
+  .mss .mss-unit .mss-text {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
 /* ================================================================
    MANUSCRIPTS LANDING (ms-hub-): /manuscripts
    ================================================================ */
@@ -18030,11 +18168,12 @@ ul.about-prose__body {
   }
 }
 
-/* Head: the title, with the ways into the viewer beside it, so the collection starts high on the page */
+/* Head: the title, with the way into the viewer beside it, so the collection starts high on the page */
 .ms-hub-head {
   --ms-hub-top: calc(5rem + 2px + 2rem);
   position: relative;
-  isolation: isolate;
+  /* Over the collection, where the list of sections opens */
+  z-index: 1;
   padding: var(--ms-hub-top) 0 1.5rem;
 }
 
@@ -18051,7 +18190,7 @@ ul.about-prose__body {
 }
 
 /* Side by side from 62.5rem at the reader's text size (1000px at the default), so larger text
-   stacks the title above the ways instead of squeezing it */
+   stacks the title above the card instead of squeezing it */
 .ms-hub-head {
   container: ms-hub-head / inline-size;
 }
@@ -18061,6 +18200,8 @@ ul.about-prose__body {
     grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
     align-items: center;
     gap: 3.5rem;
+    /* The book (GOLDWORK) is drawn to this height, the title in its opening */
+    min-height: 17.375rem;
   }
 }
 
@@ -18120,151 +18261,101 @@ ul.about-prose__body {
   }
 }
 
-/* Ways to study: a compact row each. Measured in rem at the reader's text size: below 20rem (a
-   360px phone at the default size, any phone at the largest) the diagrams give way, so the rows stay
-   short and never overflow. */
-.ms-hub-ways {
-  container: ms-hub-ways / inline-size;
-}
-
-.ms-hub-ways__list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.625rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ms-hub-way {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.625rem 1rem 0.625rem 0.625rem;
+/* Into the viewer: what it shows, and the text to open it at */
+.ms-hub-start {
+  container: ms-hub-start / inline-size;
+  padding: 1.25rem;
   background: #ffffff;
   border: 1px solid var(--color-stone);
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
-.ms-hub-way:hover {
-  border-color: var(--color-accent);
-  box-shadow: 0 8px 20px rgba(26, 24, 22, 0.07);
-}
-
-.ms-hub-way:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.ms-hub-way__body {
+.ms-hub-start__about {
   display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.125rem;
-  min-width: 0;
+  align-items: center;
+  gap: 1.25rem;
 }
 
-.ms-hub-way__title {
+.ms-hub-start__title {
   font-family: var(--font-display);
-  font-size: 1.125rem;
-  line-height: 1.3;
+  font-size: 1.5rem;
+  line-height: 1.2;
   color: var(--color-ink);
 }
 
-.ms-hub-way__desc {
-  font-size: 0.8125rem;
-  line-height: 1.5;
-  color: var(--color-text-muted);
+.ms-hub-start__desc {
+  margin-top: 0.375rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--color-charcoal);
 }
 
-.ms-hub-way__arrow {
-  flex-shrink: 0;
+/* Two pages with their text attached under them, the second one's folded away */
+.ms-hub-start__art {
+  flex: none;
+  width: 7rem;
+  fill: none;
+  stroke-width: 1;
+}
+
+.ms-hub-start__page {
+  fill: #f3e9d2;
+  stroke: #d9c9a6;
+}
+
+.ms-hub-start__ink {
+  stroke: rgb(26 24 22 / 0.5);
+}
+
+.ms-hub-start__text {
+  fill: #ffffff;
+  stroke: color-mix(in srgb, var(--color-primary) 45%, var(--color-stone));
+}
+
+.ms-hub-start__lines {
+  stroke: var(--color-primary);
+}
+
+/* The list of sections is anchored to this row */
+.ms-hub-start__open {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.125rem;
+}
+
+/* Side by side the choice takes the room; where a section's name wouldn't fit, the button goes under it */
+.ms-hub-start__open .mss-section-picker {
+  flex: 999 1 10rem;
+}
+
+.ms-hub-start__open .ui-button {
+  flex: 1 0 auto;
+}
+
+.ms-hub-start__open .mss-section-picker__button,
+.ms-hub-start__open .ui-button {
+  height: 2.75rem;
+}
+
+.ms-hub-start__open .ui-button svg {
+  display: inline;
   width: 1rem;
   height: 1rem;
-  color: var(--color-primary);
-  transition: transform 0.3s ease;
+  margin-left: 0.375rem;
+  vertical-align: -0.1875rem;
 }
 
-.ms-hub-way:hover .ms-hub-way__arrow {
-  transform: translateX(3px);
-}
-
-/* Small page diagrams */
-.ms-hub-way__art {
-  display: flex;
-  flex-shrink: 0;
-  align-items: stretch;
-  justify-content: center;
-  gap: 0.25rem;
-  width: 4.75rem;
-  height: 3.5rem;
-  padding: 0.375rem;
-  background: var(--color-parchment);
-  border: 1px solid var(--color-stone);
-}
-
-.ms-hub-way__page,
-.ms-hub-way__text {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.2rem;
-  width: 1.75rem;
-  padding: 0.25rem;
-  background: #f3e9d2;
-  border: 1px solid #d9c9a6;
-  box-shadow: 0 2px 5px rgba(26, 24, 22, 0.12);
-  transition: transform 0.3s ease;
-}
-
-.ms-hub-way__page i {
-  display: block;
-  height: 1px;
-  background: rgba(26, 24, 22, 0.45);
-}
-
-.ms-hub-way__page i:nth-child(2n) {
-  width: 80%;
-  margin-left: auto;
-}
-
-.ms-hub-way__text {
-  width: 2rem;
-  background: #ffffff;
-  border-color: var(--color-stone);
-}
-
-.ms-hub-way__text i {
-  display: block;
-  height: 1px;
-  background: var(--color-primary);
-  opacity: 0.55;
-}
-
-.ms-hub-way__text i:nth-child(2n) {
-  width: 70%;
-}
-
-.ms-hub-way__art--compare .ms-hub-way__page:first-child {
-  transform: rotate(-2.5deg);
-}
-
-.ms-hub-way__art--compare .ms-hub-way__page:last-child {
-  background: #efe0bf;
-  transform: rotate(2.5deg);
-}
-
-.ms-hub-way:hover .ms-hub-way__art--compare .ms-hub-way__page:first-child {
-  transform: rotate(-4deg) translateX(-2px);
-}
-
-.ms-hub-way:hover .ms-hub-way__art--compare .ms-hub-way__page:last-child {
-  transform: rotate(4deg) translateX(2px);
-}
-
-@container ms-hub-ways (max-width: 20rem) {
-  .ms-hub-way__art {
+/* On a small phone, or with large text, the words take the drawing's room */
+@container ms-hub-start (max-width: 19rem) {
+  .ms-hub-start__art {
     display: none;
+  }
+}
+
+@container ms-hub-start (max-width: 9rem) {
+  .ms-hub-start__open .mss-section-picker__button {
+    padding: 0 0.5rem;
   }
 }
 
@@ -18458,228 +18549,6 @@ ul.about-prose__body {
   color: var(--color-text-muted);
 }
 
-/* Phones (and landscape phones): let the viewer scroll as a page and give the page image most of the screen */
-@media (max-width: 767px), (max-height: 540px) {
-  .mss--page,
-  .mss--modal {
-    height: auto;
-    min-height: 0;
-  }
-
-  .mss-modal__panel {
-    overflow-y: auto;
-  }
-
-  .mss-stage,
-  .mss-columns,
-  .mss-column {
-    flex: none;
-    min-height: 0;
-  }
-
-  .mss-pane__stage {
-    flex: none;
-    height: 62svh;
-  }
-
-  .mss-text {
-    max-height: 70svh;
-  }
-
-  .mss-empty--panel {
-    min-height: 16rem;
-  }
-
-  .mss-picker__hint {
-    display: none;
-  }
-
-  .mss-card {
-    flex-basis: 6.5rem;
-  }
-
-  .mss-card__thumb {
-    height: 4.5rem;
-  }
-
-  .mss-card__compare {
-    top: 2.875rem;
-  }
-}
-
-/* Picker groups: manuscripts and edition texts */
-.mss-picker__row {
-  gap: 1.25rem;
-  align-items: flex-start;
-}
-
-.mss-picker__group {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.mss-picker__group--editions {
-  padding-left: 1.25rem;
-  border-left: 1px solid var(--color-stone);
-}
-
-.mss-picker__group-label {
-  font-size: 0.625rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
-.mss-picker__cards {
-  display: flex;
-  gap: 0.625rem;
-}
-
-.mss-card--edition .mss-card__thumb {
-  background: var(--color-cream);
-}
-
-/* A small illustrated page of text, standing in for a scan on edition cards */
-.mss-card__text-art {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.3rem;
-  width: 3.25rem;
-  height: 4.25rem;
-  padding: 0.4rem 0.45rem;
-  background: #ffffff;
-  border: 1px solid var(--color-stone);
-  box-shadow: 0 2px 6px rgba(26, 24, 22, 0.1);
-}
-
-.mss-card__text-art b {
-  font-family: var(--font-display);
-  font-size: 0.875rem;
-  line-height: 1;
-  color: var(--color-accent-dark);
-}
-
-.mss-card__text-art i {
-  display: block;
-  height: 2px;
-  background: var(--color-primary);
-  opacity: 0.5;
-}
-
-.mss-card__text-art i:nth-of-type(odd) {
-  width: 75%;
-  margin-left: auto;
-}
-
-@media (max-width: 767px), (max-height: 540px) {
-  .mss-card__text-art {
-    width: 2.75rem;
-    height: 3.5rem;
-  }
-
-  .mss-picker__group--editions {
-    padding-left: 0.875rem;
-  }
-}
-
-/* Review fixes ---------------------------------------------------------- */
-
-/* The section list is anchored to the whole section bar */
-.mss-sectionnav {
-  position: relative;
-}
-
-.mss-section-picker__panel {
-  right: 0;
-  width: auto;
-  max-width: 30rem;
-}
-
-.mss-section-picker__status {
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-/* Thumbnails are measured from the strip itself, so the active one scrolls to the centre */
-.mss-strip {
-  position: relative;
-}
-
-/* Edition texts stay in view: only the manuscript cards scroll sideways */
-.mss-picker__row {
-  overflow-x: visible;
-  scroll-snap-type: none;
-}
-
-.mss-picker__group:not(.mss-picker__group--editions) {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.mss-picker__cards {
-  overflow-x: auto;
-  padding: 0.125rem 0.125rem 0.25rem;
-  scroll-snap-type: x proximity;
-  scrollbar-width: thin;
-}
-
-/* Stack the two groups only where the viewer scrolls as a page (phones, landscape phones) */
-@media (max-width: 767px), (max-width: 1023px) and (max-height: 540px) {
-  .mss-picker__row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.625rem;
-  }
-
-  .mss-picker__group {
-    min-width: 0;
-  }
-
-  .mss-picker__group--editions {
-    padding-left: 0;
-    border-left: 0;
-  }
-}
-
-/* Tablets and narrow windows keep a fixed-height viewer, so the picker stays one row that scrolls as a whole */
-@media (min-width: 768px) and (max-width: 1023px) and (min-height: 541px) {
-  .mss-picker__row {
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-
-  .mss-picker__group:not(.mss-picker__group--editions) {
-    flex: none;
-  }
-
-  .mss-picker__cards {
-    overflow-x: visible;
-  }
-}
-
-/* Text panes in narrow columns: the controls drop to a second row before the title is lost */
-.mss-pane--text .mss-pane__header {
-  flex-wrap: wrap;
-  row-gap: 0.25rem;
-}
-
-.mss-pane--text .mss-pane__titles {
-  flex: 1 1 8rem;
-}
-
-.mss-pane--text .mss-pane__actions {
-  margin-left: auto;
-}
-
-/* The dialog panel takes focus when it opens */
-.mss-modal__panel:focus {
-  outline: none;
-}
-
 /* Catalogue page: manuscripts with no pages yet */
 .ms-info__not-digitized {
   margin-top: 1.25rem;
@@ -18687,136 +18556,6 @@ ul.about-prose__body {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--color-text-muted);
-}
-
-/* A page image that failed to load */
-.mss-zoom__failed {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 1.5rem;
-  text-align: center;
-  cursor: default;
-}
-
-/* Panels keep a usable height. When the bar and picker leave too little room (laptop screens,
-   short windows), the viewer grows past the screen and the page scrolls instead of squeezing them. */
-.mss {
-  --mss-panel-min: 34rem;
-}
-
-.mss--page {
-  height: auto;
-  min-height: calc(100dvh - 5rem - 2px);
-}
-
-@media (min-width: 1024px) {
-  .mss--page {
-    min-height: calc(100dvh - 6rem - 2px);
-  }
-}
-
-.mss--modal {
-  flex-shrink: 0;
-  height: auto;
-  min-height: 100%;
-}
-
-.mss-modal__panel {
-  overflow-y: auto;
-}
-
-.mss-pane,
-.mss-info {
-  min-height: var(--mss-panel-min);
-}
-
-/* Phones: the page image fills whatever the minimum leaves, with no gap under it */
-@media (max-width: 767px), (max-height: 540px) {
-  .mss-pane__stage {
-    flex: 1 0 auto;
-    height: auto;
-    min-height: 62svh;
-  }
-
-  .mss-text {
-    max-height: max(70svh, 26rem);
-  }
-}
-
-/* Scrolling contents (edition text, details) never set the viewer's height;
-   only the screen and the minimum above do, and they scroll inside their panel */
-.mss-text,
-.mss-info {
-  contain: size;
-}
-
-/* Narrow screens: the manuscript details sit under the pages at their natural height */
-@media (max-width: 1023px) {
-  .mss-stage--with-info {
-    flex: 1 0 auto;
-    flex-direction: column;
-  }
-
-  .mss-stage--with-info .mss-stage__main {
-    flex: 1 0 auto;
-  }
-
-  .mss-stage--with-info .mss-info {
-    flex: none;
-    min-height: 0;
-    overflow: visible;
-    contain: none;
-    scroll-margin-top: 6rem;
-  }
-}
-
-/* Tablets: the pages still fill the screen, and the details follow below it */
-@media (min-width: 768px) and (max-width: 1023px) and (min-height: 541px) {
-  .mss-stage--with-info .mss-stage__main {
-    min-height: max(var(--mss-panel-min), calc(100svh - 19rem));
-  }
-}
-
-/* Details buttons: each manuscript's (Single, Manuscript + text) and Compare's in the top bar */
-.mss-details-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  flex-shrink: 0;
-  height: 2rem;
-  padding: 0 0.625rem;
-  font-size: 0.6875rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--color-primary);
-  background: #ffffff;
-  border: 1px solid var(--color-stone);
-  transition: background-color 0.2s ease, border-color 0.2s ease;
-}
-
-.mss-details-btn svg {
-  width: 0.875rem;
-  height: 0.875rem;
-}
-
-.mss-details-btn:hover {
-  border-color: var(--color-primary);
-}
-
-.mss-details-btn--active {
-  background: rgba(45, 90, 71, 0.08);
-  border-color: var(--color-primary);
-}
-
-/* In the top bar (Compare), the Details button matches the bar's other controls */
-.mss-bar .mss-details-btn {
-  height: 2.25rem;
 }
 
 /* ── Landing page: manuscript information, folded away until asked for ── */
@@ -22154,14 +21893,10 @@ html[data-contrast="high"] .flourish {
     display: none;
   }
 
-  /* The ways' diagrams draw their lines as backgrounds, and the arrow sets its own colour */
-  .ms-hub-way__page i,
-  .ms-hub-way__text i {
-    background: CanvasText;
-  }
-
-  .ms-hub-way__arrow {
-    color: inherit;
+  /* Drawings keep the colours they set themselves */
+  .ms-hub-start__art > g > * {
+    fill: Canvas;
+    stroke: CanvasText;
   }
 
   /* A filled button would otherwise lose its box */
@@ -22593,7 +22328,7 @@ html[data-contrast="high"] .flourish {
   }
 }
 
-/* Where the ways leave no room for the inkpot, it stays away, not half behind a card */
+/* Where the card leaves no room for the inkpot, it stays away, not half behind it */
 @container ms-hub-head (min-width: 62.5rem) and (max-width: 70.5rem) {
   .goldwork--leaves {
     clip-path: polygon(0 0, 100% 0, 100% 66%, 85% 66%, 85% 100%, 0 100%);

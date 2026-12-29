@@ -62,7 +62,9 @@ export const formatTextWithFootnotes = (
   text: string,
   footnotes: Footnote[],
   isArabic: boolean = false,
-  currentSection?: string
+  currentSection?: string,
+  /** Marks get ids the list of footnotes links to; leave them out where a text can be on the page twice */
+  { anchors = true }: { anchors?: boolean } = {}
 ): React.ReactNode => {
   if (!text) return text;
   if (!footnotes || footnotes.length === 0) return formatWords(text, 0, text.length, isArabic);
@@ -210,7 +212,7 @@ export const formatTextWithFootnotes = (
         matchedLanguage={isArabic ? "arabic" : "english"}
       >
         <span
-          id={`footnote-ref-${fn.id}-${isArabic ? "arabic" : "english"}`}
+          id={anchors ? `footnote-ref-${fn.id}-${isArabic ? "arabic" : "english"}` : undefined}
           className="scroll-mt-32"
         >
           {formatWords(text, occurrence.position, occurrence.position + occurrence.word.length, isArabic)}

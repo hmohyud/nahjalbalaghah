@@ -5,7 +5,7 @@ import ManuscriptsContent from '../sections/content';
 
 export const metadata: Metadata = {
   title: "Manuscript Viewer",
-  description: "View, compare and read manuscripts of Nahj al-Balaghah alongside the critical edition.",
+  description: "Read the manuscripts of Nahj al-Balaghah, one or several side by side, each with its Arabic text and English translation attached.",
 };
 
 export default function ManuscriptViewerPage() {

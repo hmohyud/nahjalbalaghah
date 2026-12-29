@@ -1,11 +1,11 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Search, GitCompare, Book } from 'lucide-react';
+import { Search, Book } from 'lucide-react';
 import type { RadisIntroduction } from '@/api/posts';
-import { Button, ButtonLink, Input } from '@/app/components/ui';
+import { Button, Input } from '@/app/components/ui';
 import { MarkedText } from '@/app/components/marked';
-import { ManuscriptComparisonModal } from '@/app/components/manuscripts';
+import { ManuscriptDialog } from '@/app/components/manuscripts';
 import { cleanText } from '@/app/utils/cms-text';
 import { findForm, wordForms } from '@/app/utils/index-words';
 import { findMatches, normalizeQuery } from '@/app/utils/search';
@@ -40,7 +40,7 @@ export default function CompilerText({ name, sections, manuscripts = false, orna
   const word = searchParams.get('word') || searchParams.get('arabicWord');
   const [query, setQuery] = useState('');
   const [lit, setLit] = useState(false);
-  const [comparing, setComparing] = useState(false);
+  const [manuscriptsOpen, setManuscriptsOpen] = useState(false);
 
   const forms = useMemo(() => (word ? wordForms(word).forms : []), [word]);
   const searching = normalizeQuery(query).length > 1;
@@ -135,17 +135,9 @@ export default function CompilerText({ name, sections, manuscripts = false, orna
                     {/* The manuscripts' pages are of the whole text */}
                     {manuscripts && section.id === first.id && (
                       <div className="static-page__card-actions">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          icon={<GitCompare className="w-4 h-4" />}
-                          onClick={() => setComparing(true)}
-                        >
-                          Compare Manuscripts
+                        <Button variant="outline" size="sm" icon={<Book className="w-4 h-4" />} onClick={() => setManuscriptsOpen(true)}>
+                          Manuscripts
                         </Button>
-                        <ButtonLink href="/manuscripts/view?section=0.1" variant="outline" size="sm" icon={<Book className="w-4 h-4" />}>
-                          View Manuscripts
-                        </ButtonLink>
                       </div>
                     )}
                   </div>
@@ -186,9 +178,9 @@ export default function CompilerText({ name, sections, manuscripts = false, orna
       </div>
 
       {manuscripts && first && (
-        <ManuscriptComparisonModal
-          isOpen={comparing}
-          onClose={() => setComparing(false)}
+        <ManuscriptDialog
+          isOpen={manuscriptsOpen}
+          onClose={() => setManuscriptsOpen(false)}
           // The manuscripts' pages hold the whole text, so it stands beside them whole
           content={{
             sermonNumber: '0.1',

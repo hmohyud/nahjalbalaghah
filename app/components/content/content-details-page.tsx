@@ -5,12 +5,12 @@ import { type Post, type TextType, postsApi } from '@/api/posts';
 import { audioApi } from '@/api/audio';
 import ContentDescription from './content-description';
 import ParallelView from './parallel-view';
-import { ArrowLeft, Book, GitCompare, ChevronLeft, ChevronRight, Split } from 'lucide-react';
+import { ArrowLeft, Book, ChevronLeft, ChevronRight, Split } from 'lucide-react';
 import { Button, ButtonLink, Select } from '../ui';
 import AdjacentCard from './adjacent-card';
 import TextDrawing from './text-drawing';
 import { Skeleton, SkeletonRegion, SkeletonText } from '../skeleton';
-import { ManuscriptComparisonModal, comparisonSection } from '../manuscripts';
+import { ManuscriptDialog, manuscriptSectionOf } from '../manuscripts';
 import { isSeparatelyNumbered } from '@/api/manuscripts';
 import AudioPlayer from './audio-player';
 import { editionInfo } from '@/app/utils/editions';
@@ -70,10 +70,10 @@ export default function ContentDetailsPage({ contentType, title, api, id: propId
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isComparisonModalOpen, setIsComparisonModalOpen] = useState(false);
+  const [manuscriptsOpen, setManuscriptsOpen] = useState(false);
   // Manuscript pages are filed under Qutbuddin's numbering; editions numbered on their own
   // (ʿAṭṭār) can't be matched to them by number
-  const manuscriptSection = comparisonSection(content, contentType);
+  const manuscriptSection = manuscriptSectionOf(content, contentType);
   const contentEditions = getPostEditionTitles(content);
   const hasManuscriptSection = !!manuscriptSection
     && !(contentEditions.length > 0 && contentEditions.every(isSeparatelyNumbered));
@@ -365,12 +365,12 @@ export default function ContentDetailsPage({ contentType, title, api, id: propId
           </div>
 
           <SkeletonRegion label={`Loading the ${getContentTypeLabel().toLowerCase()}`}>
-            {/* Parallel View, Compare, Manuscripts */}
+            {/* Parallel View, Manuscripts, Notes */}
             <div className="content-details__toolbar">
               <div className="content-details__actions">
                 <Skeleton width="12rem" height="3.125rem" />
-                <Skeleton width="9rem" height="3.125rem" />
                 <Skeleton width="11rem" height="3.125rem" />
+                <Skeleton width="8.5rem" height="3.125rem" />
               </div>
             </div>
 
@@ -530,25 +530,27 @@ export default function ContentDetailsPage({ contentType, title, api, id: propId
             >
               Parallel View
             </Button>
-            {/* Manuscripts follow Qutbuddin's numbering, so they're only linked from posts that share it */}
-            {hasManuscriptSection && (
+            {/* This text's manuscripts, over the page. They follow Qutbuddin's numbering, so an edition
+                with its own leads to the collection instead */}
+            {hasManuscriptSection ? (
               <Button
                 variant='outlined'
-                icon={<GitCompare className='w-4 h-4' />}
-                onClick={() => setIsComparisonModalOpen(true)}
+                icon={<Book className='w-4 h-4' />}
+                onClick={() => setManuscriptsOpen(true)}
                 className="content-details__action-btn"
               >
-                Compare
+                Manuscripts
               </Button>
+            ) : (
+              <ButtonLink
+                href='/manuscripts'
+                variant='outlined'
+                icon={<Book className='w-4 h-4' />}
+                className="content-details__action-btn"
+              >
+                Manuscripts
+              </ButtonLink>
             )}
-            <ButtonLink
-              href={hasManuscriptSection ? `/manuscripts/view?section=${manuscriptSection}` : '/manuscripts'}
-              variant='outlined'
-              icon={<Book className='w-4 h-4' />}
-              className="content-details__action-btn"
-            >
-              Manuscripts
-            </ButtonLink>
             <NotesButton className="content-details__action-btn" />
           </div>
         </div>
@@ -583,10 +585,9 @@ export default function ContentDetailsPage({ contentType, title, api, id: propId
         </div>
       </div>
 
-      {/* Manuscript Comparison Modal */}
-      <ManuscriptComparisonModal
-        isOpen={isComparisonModalOpen}
-        onClose={() => setIsComparisonModalOpen(false)}
+      <ManuscriptDialog
+        isOpen={manuscriptsOpen}
+        onClose={() => setManuscriptsOpen(false)}
         content={content}
         contentType={contentType}
       />
