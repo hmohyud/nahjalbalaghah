@@ -3,7 +3,7 @@ import { requestOrigin } from './utils/request-origin';
 
 // The pages the site's own navigation leads to, at whichever address the sitemap was asked from. Left
 // out: a reader's own notes, search, /contact-us (the same page as /contact), the pages nothing links to
-// (/explore, /toc, /scholarly-notes, /manuscripts/information and the older timelines under /orations and
+// (/toc, /scholarly-notes, /manuscripts/information and the older timelines under /orations and
 // /letters), the manuscript viewer and /editions/about, which open at a chosen section or edition, and
 // each text's own page
 const PAGES = [

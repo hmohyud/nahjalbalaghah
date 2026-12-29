@@ -1,10 +1,10 @@
 import React from 'react';
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { ArrowDown, ArrowRight } from 'lucide-react';
+import { ArrowDown } from 'lucide-react';
 import ManuscriptCollection from './sections/collection';
 import ManuscriptInformationSection from './sections/information-section';
+import ManuscriptStart from './sections/start';
 import { linkPreview } from '../utils/link-preview';
 import { requestOrigin } from '../utils/request-origin';
 
@@ -15,36 +15,6 @@ export async function generateMetadata(): Promise<Metadata> {
     description: "Explore rare and ancient manuscripts of Nahj al-Balaghah from renowned libraries across the Islamic world. Discover the rich history and preservation of this timeless text.",
   };
 }
-
-const ways = [
-  {
-    key: 'single',
-    title: 'Read a manuscript',
-    description: 'Turn one manuscript’s pages, section by section, and zoom into the script.',
-    href: '/manuscripts/view?section=1.1',
-  },
-  {
-    key: 'edition',
-    title: 'Manuscript + text',
-    description: 'Set a page beside an edition’s text of the same passage, in Arabic and English.',
-    href: '/manuscripts/view?section=1.1&mode=edition',
-  },
-  {
-    key: 'compare',
-    title: 'Compare manuscripts',
-    description: 'Set up to four manuscripts and edition texts side by side.',
-    href: '/manuscripts/view?section=1.1&mode=compare',
-  },
-] as const;
-
-/** Small page diagrams for the three ways of studying */
-const WayIllustration = ({ kind }: { kind: typeof ways[number]['key'] }) => (
-  <span className={`ms-hub-way__art ms-hub-way__art--${kind}`} aria-hidden="true">
-    <span className="ms-hub-way__page"><i /><i /><i /><i /><i /></span>
-    {kind === 'edition' && <span className="ms-hub-way__text"><i /><i /><i /><i /></span>}
-    {kind === 'compare' && <span className="ms-hub-way__page"><i /><i /><i /><i /><i /></span>}
-  </span>
-);
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
@@ -61,7 +31,7 @@ export default async function ManuscriptsPage({ searchParams }: { searchParams: 
 
   return (
     <div className="ms-hub">
-      {/* The title and the ways into the viewer share one band, so the manuscripts start high on the page */}
+      {/* The title and the way into the viewer share one band, so the manuscripts start high on the page */}
       <section className="ms-hub-head">
         {/* A codex with turning leaves, a reed pen and an inkpot: the Imam's advice to his scribe (Saying 301) */}
         <span className="goldwork goldwork--leaves" aria-hidden="true" />
@@ -75,22 +45,7 @@ export default async function ManuscriptsPage({ searchParams }: { searchParams: 
             </p>
           </div>
 
-          <nav className="ms-hub-ways" aria-label="Ways to study the manuscripts">
-            <ul className="ms-hub-ways__list">
-              {ways.map(way => (
-                <li key={way.key}>
-                  <Link href={way.href} className="ms-hub-way group">
-                    <WayIllustration kind={way.key} />
-                    <span className="ms-hub-way__body">
-                      <span className="ms-hub-way__title">{way.title}</span>
-                      <span className="ms-hub-way__desc">{way.description}</span>
-                    </span>
-                    <ArrowRight className="ms-hub-way__arrow" aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <ManuscriptStart />
         </div>
       </section>
 
