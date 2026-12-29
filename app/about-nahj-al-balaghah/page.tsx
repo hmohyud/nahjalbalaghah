@@ -42,7 +42,7 @@ export default function AboutNahjPage() {
         <div className="static-page__hero-light-inner">
           {/* Icon */}
           <div
-            className={`static-page__icon-box-wrapper transition-all duration-700 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}
+            className={`static-page__icon-box-wrapper transition-all duration-700 ${isVisible ? 'fade-in-up--visible' : 'fade-in-up--hidden'}`}
           >
             <div className="static-page__icon-box">
               <BookOpen className="w-8 h-8 text-white" />
@@ -51,14 +51,14 @@ export default function AboutNahjPage() {
 
           {/* Title */}
           <h1
-            className={`static-page__title static-page__title--ink transition-all duration-700 delay-100 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}
+            className={`static-page__title static-page__title--ink transition-all duration-700 delay-100 ${isVisible ? 'fade-in-up--visible' : 'fade-in-up--hidden'}`}
           >
             About Nahj al-Balaghah
           </h1>
 
           {/* Decorative ornament */}
           <div
-            className={`static-page__ornament transition-all duration-700 delay-200 ${isVisible ? 'opacity-100' : 'opacity-0'}`}
+            className={`static-page__ornament transition-all duration-700 delay-200 ${isVisible ? 'fade-in--visible' : 'fade-in--hidden'}`}
           >
             <div className="static-page__ornament-line--right" />
             <div className="static-page__ornament-diamond" />
@@ -66,7 +66,7 @@ export default function AboutNahjPage() {
           </div>
 
           <p
-            className={`static-page__subtitle static-page__subtitle--muted transition-all duration-700 delay-300 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}
+            className={`static-page__subtitle static-page__subtitle--muted transition-all duration-700 delay-300 ${isVisible ? 'fade-in-up--visible' : 'fade-in-up--hidden'}`}
           >
             "The Way of Eloquence" — A masterpiece of Islamic literature containing the sermons,
             letters, and sayings of Imam Ali ibn Abi Talib (AS).
@@ -74,7 +74,7 @@ export default function AboutNahjPage() {
 
           {/* Download CTA */}
           <div
-            className={`static-page__hero-action transition-all duration-700 delay-400 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}
+            className={`static-page__hero-action transition-all duration-700 delay-400 ${isVisible ? 'fade-in-up--visible' : 'fade-in-up--hidden'}`}
           >
             {/* A plain link: Next's own fetches what it points at ahead of the click, here a 22 MB file */}
             <a

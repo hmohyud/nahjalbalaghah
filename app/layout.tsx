@@ -6,6 +6,7 @@ import Footer from "./components/ui/footer";
 import { DISPLAY_SETTINGS_SCRIPT } from "./utils/display-settings";
 import { AuthProvider } from "./components/auth/auth-provider";
 import NewerBuild from "./components/newer-build";
+import ScriptsRunning from "./components/scripts-running";
 import SiteLoader, { SITE_LOADER_SCRIPT } from "./components/site-loader";
 import { linkPreview } from "./utils/link-preview";
 
@@ -61,6 +62,7 @@ export default function RootLayout({
           cz-shortcut-listen, Grammarly's data-gr-ext-installed); the page sets none of its own there */}
       <body suppressHydrationWarning>
         <SiteLoader />
+        <ScriptsRunning />
         <NewerBuild />
         <AuthProvider>
           <Header />

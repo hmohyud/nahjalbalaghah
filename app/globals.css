@@ -2419,6 +2419,33 @@ h6 {
   transform: translateX(0);
 }
 
+/* What an entrance hides shows by itself after 2s, unless the page's scripts are running by then
+   (scripts-running.tsx). Without that, a page whose scripts were late or never came stayed blank */
+@keyframes shown-anyway {
+  from {
+    transform: none;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+html:not([data-scripts]) :is(
+  .fade-in-up--hidden,
+  .fade-in-up-lg--hidden,
+  .fade-in--hidden,
+  .fade-in-right--hidden,
+  .manuscripts-view-all--hidden,
+  .indexes-page__icon-wrap,
+  .indexes-page__title,
+  .indexes-page__ornament,
+  .indexes-page__description,
+  .indexes-page__card-link
+) {
+  animation: shown-anyway 0.7s ease 2s forwards;
+}
+
 /* Delay modifiers */
 .fade-delay-100 { transition-delay: 100ms; }
 .fade-delay-200 { transition-delay: 200ms; }
