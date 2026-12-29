@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Metadata, Viewport } from "next";
 import "./fonts";
 import "./globals.css";
@@ -67,7 +68,10 @@ export default function RootLayout({
         <AuthProvider>
           <Header />
           <main>
-            {children}
+            {/* The fragment has to stay. With an app/error.tsx, React may have to wait for the page while it hydrates
+                <main>, and one that waits right inside an element makes it take the server's HTML for wrong and draw
+                everything anew (a fault of React's, in Next.js 16.0.8) */}
+            <Fragment key="page">{children}</Fragment>
           </main>
           <Footer />
         </AuthProvider>
