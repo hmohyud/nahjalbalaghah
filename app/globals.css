@@ -16715,7 +16715,7 @@ ul.about-prose__body {
 .mss {
   container: mss / inline-size;
   /* The least height a page is shown at, within what a short window (a phone on its side) can show */
-  --mss-page-min: min(26rem, max(15rem, 100svh - 7rem));
+  --mss-page-min: min(22rem, max(15rem, 100svh - 7rem));
   --mss-page-max: 62svh;
   display: flex;
   flex-direction: column;
@@ -17290,8 +17290,9 @@ button.mss-tile--shown:hover {
 }
 
 @container mss (min-width: 44rem) {
+  /* What leaves room in the window for the buttons under the pages and the bar of their text */
   .mss-stage {
-    --mss-page-max: clamp(var(--mss-page-min), 100svh - 24rem, 44rem);
+    --mss-page-max: clamp(var(--mss-page-min), 100svh - 30rem, 44rem);
   }
 
   .mss-columns--several {
