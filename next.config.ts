@@ -5,10 +5,6 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "images.unsplash.com",
-      },
-      {
-        protocol: "https",
         hostname: "images.stockcake.com",
       },
       // Manuscript scans, for the sizes the CMS hasn't made (see toPageImage)
