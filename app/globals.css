@@ -15635,6 +15635,91 @@ ul.about-prose__body {
   border-color: var(--color-primary);
 }
 
+/* ── Searching an index or a list of texts: a note when there are only close spellings, a label where another group
+      of entries begins, and the texts the words were found in shown whole ── */
+.closest-note {
+  margin-bottom: 0.75rem;
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+
+.index-content__group-row {
+  background-color: var(--color-cream);
+}
+
+.content-listing__group-label,
+.index-content__group-label {
+  padding: 0.625rem 1.5rem;
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  text-align: start;
+  color: var(--color-text-muted);
+}
+
+.index-content__mobile-only > .index-content__group-label {
+  padding: 0.5rem 0 0;
+}
+
+.content-listing__group-label {
+  padding: 0.5rem 0;
+}
+
+.index-content__text--whole,
+.list-item__text--found {
+  display: block;
+  overflow: visible;
+}
+
+/* Where a text has the words, when its heading and opening lines don't */
+.list-item__passage {
+  margin-top: 0.5rem;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 2px solid var(--color-accent-light);
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--color-charcoal);
+}
+
+@media (min-width: 640px) {
+  .list-item__passage {
+    font-size: 0.875rem;
+  }
+}
+
+.list-item__passage--ar {
+  font-family: 'UthmanTaha', serif;
+  font-size: 1.125rem;
+  line-height: 1.9;
+}
+
+.list-item__passage-number {
+  margin-inline-end: 0.5rem;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+
+/* (The number is written from left to right there too) */
+.list-item__passage--ar .list-item__passage-number {
+  margin-inline: 0.5rem 0;
+}
+
+/* In a lighter ink, what is marked is in the full one, to stay as clear as the rest */
+.index-content__cell-secondary .highlight-word,
+.index-content__cell-arabic--muted .highlight-word,
+.index-content__mobile-card-meta .highlight-word,
+.index-content__mobile-card-text--arabic-muted .highlight-word,
+.sources-page__muted .highlight-word,
+.my-notes__text .highlight-word {
+  color: var(--color-ink);
+}
+
 /* ================================================================
    CONTENT - editions, sidebar filter, parallel view, audio, sources, TOC
    ================================================================ */
@@ -20209,6 +20294,15 @@ html[data-contrast="high"] .highlight-word {
   color: #000000;
   background: #ffe27a;
   border-bottom-color: #000000;
+}
+
+/* Forced colours keep how see-through a background is, which would leave their black text on nearly black */
+@media (forced-colors: active) {
+  .highlight-word,
+  .search-hit mark {
+    color: MarkText;
+    background: Mark;
+  }
 }
 
 .search-hit__go {

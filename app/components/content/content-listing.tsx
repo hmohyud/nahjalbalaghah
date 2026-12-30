@@ -1,8 +1,10 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import { ListViewItem, Pagination } from '@/app/components/content-widgets';
+import { ClosestNote, groupLabels } from '@/app/components/marked';
 import { Skeleton, SkeletonRegion } from '@/app/components/skeleton';
 import { type Post } from '@/api/posts';
+import type { Found } from '@/app/utils/word-filter';
 import { useInfiniteScroll } from '@/app/hooks/useInfiniteScroll';
 import { ListItemSkeletons } from './content-skeletons';
 
@@ -27,6 +29,8 @@ interface ContentListingProps {
     display?: string;
   };
   showTopPagination?: boolean;
+  /** What was searched for, and all that it found */
+  results?: { query: string; found: Found<Post>[] } | null;
 }
 
 export default function ContentListing({
@@ -43,7 +47,8 @@ export default function ContentListing({
   isTransitioning = false,
   displayMode = 'both',
   listingParams,
-  showTopPagination = false
+  showTopPagination = false,
+  results
 }: ContentListingProps) {
   const [isMobile, setIsMobile] = useState(false);
   const [expandedItems, setExpandedItems] = useState<Set<number>>(new Set());
@@ -78,6 +83,9 @@ export default function ContentListing({
     threshold: 300
   });
 
+  const foundAs = new Map(results?.found.map(one => [one.item.id, one]));
+  const labels = results ? groupLabels(content.flatMap(item => foundAs.get(item.id) ?? []), results.found, results.query) : [];
+
   const renderListView = () => (
     <div className="content-listing__list">
       {content.map((item, index) => (
@@ -85,6 +93,7 @@ export default function ContentListing({
           key={item.id || index}
           ref={index === content.length - 1 && isMobile ? lastElementRef : undefined}
         >
+          {labels[index] && <p className="content-listing__group-label">{labels[index]}</p>}
           <ListViewItem
             item={item}
             contentType={contentType}
@@ -92,6 +101,7 @@ export default function ContentListing({
             isExpanded={expandedItems.has(item.id)}
             onToggleExpand={() => toggleExpanded(item.id)}
             listingParams={listingParams}
+            found={foundAs.get(item.id)}
           />
         </div>
       ))}
@@ -103,6 +113,7 @@ export default function ContentListing({
 
   return (
     <div className="content-listing__wrapper">
+      {results && <ClosestNote {...results} />}
       <div className="content-listing__header">
         <p className="content-listing__subtitle">
           {showInitialSkeleton ? <Skeleton inline width="14em" /> : subtitle}

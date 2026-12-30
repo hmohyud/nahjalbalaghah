@@ -1,34 +1,32 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useRouter, useSearchParams, usePathname } from 'next/navigation';
-import { X, BookOpen, BookA, ArrowRight } from 'lucide-react';
+import { X, BookA, ArrowRight } from 'lucide-react';
 import { namePlacesApi, GlossaryItem } from '@/api';
 import { Button, Input } from '@/app/components/ui';
 import { Pagination } from '@/app/components/content-widgets';
 import { IndexListingSkeleton } from '@/app/components/indexes/index-skeletons';
-import { Showing } from '@/app/components/indexes/index-row';
+import { GroupRow, NothingFound, Showing } from '@/app/components/indexes/index-row';
+import { ClosestNote, Marked, groupLabels } from '@/app/components/marked';
+import { useIndexFilters } from '@/app/hooks/useIndexFilters';
+import { normalizeForSort } from '@/app/utils/text-formatting';
+import { filterByWords, type Found } from '@/app/utils/word-filter';
+
+const FILTERS = { word: '' };
+
+const searched = (item: GlossaryItem) => ({ names: [item.word], texts: [item.description] });
+
+// What was looked for, then what is spelled close to it, and then what only mentions it
+const standing = ({ by, close }: Found<GlossaryItem>) => (by === 'text' ? 2 : close ? 1 : 0);
 
 export default function GlossaryContent() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-
-  const page = parseInt(searchParams.get('page') || '1');
-  const appliedSearchWord = searchParams.get('word') || '';
-  const [searchWord, setSearchWord] = useState(appliedSearchWord);
+  const { filters, setFilters, applied: { word: query }, page, anyApplied, clear, goToPage } = useIndexFilters(FILTERS);
 
   const [allItems, setAllItems] = useState<GlossaryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [expandedId, setExpandedId] = useState<number | null>(null);
-
   const pageSize = 20;
-
-  useEffect(() => {
-    setSearchWord(searchParams.get('word') || '');
-  }, [searchParams]);
 
   useEffect(() => {
     const fetchAllData = async () => {
@@ -47,53 +45,29 @@ export default function GlossaryContent() {
     fetchAllData();
   }, []);
 
-  const filteredItems = React.useMemo(() => {
-    let result = [...allItems];
-    if (appliedSearchWord) {
-      const q = appliedSearchWord.toLowerCase();
-      result = result.filter(item => 
-        item.word.toLowerCase().includes(q) || 
-        (item.description && item.description.toLowerCase().includes(q))
-      );
-    }
-    result.sort((a, b) => a.word.localeCompare(b.word));
-    return result;
-  }, [allItems, appliedSearchWord]);
+  const items = React.useMemo(() => [...allItems]
+    .sort((a, b) => normalizeForSort(a.word).localeCompare(normalizeForSort(b.word))), [allItems]);
+  const found = React.useMemo(
+    () => filterByWords(items, query, searched).sort((a, b) => standing(a) - standing(b)),
+    [items, query]
+  );
 
-  const total = filteredItems.length;
+  const total = found.length;
   const totalPages = Math.ceil(total / pageSize);
-  const items = filteredItems.slice((page - 1) * pageSize, page * pageSize);
+  const currentPage = Math.min(page, Math.max(totalPages, 1));
+  const rows = found.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const labels = groupLabels(rows, found, query, ({ by }) => (by === 'text' ? 'Mentioned in the description' : null));
 
-  const handleApplyFilters = () => {
-    const params = new URLSearchParams();
-    if (searchWord) params.set('word', searchWord);
-    params.set('page', '1');
-    if (params.toString() !== searchParams.toString()) {
-      router.replace(`${pathname}?${params.toString()}`);
-    }
-  };
-
-  useEffect(() => {
-    // Only reset to page 1 when the search actually changed
-    if (searchWord === appliedSearchWord) return;
-    const timeout = window.setTimeout(handleApplyFilters, 500);
-    return () => window.clearTimeout(timeout);
-  }, [searchWord]);
-
-  const handleClearFilters = () => {
-    setSearchWord('');
-    router.push(pathname);
-  };
-
-  const handlePageChange = (newPage: number) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set('page', newPage.toString());
-    router.push(`${pathname}?${params.toString()}`);
-    setExpandedId(null); // Reset expansion on page change
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const hasActiveFilters = !!appliedSearchWord;
+  // One description is open at a time. A search opens them all, as they are searched too, and each can then be folded.
+  // Another page or search starts afresh.
+  const view = `${currentPage} ${query}`;
+  const [turned, setTurned] = useState<{ view: string; ids: number[] }>({ view, ids: [] });
+  const ids = turned.view === view ? turned.ids : [];
+  const isOpen = (id: number) => ids.includes(id) !== !!query;
+  const toggle = (id: number) => setTurned({
+    view,
+    ids: ids.includes(id) ? ids.filter(other => other !== id) : query ? [...ids, id] : [id],
+  });
 
   // The table's columns and header, the same while the glossary loads
   const tableCols = (
@@ -140,9 +114,9 @@ export default function GlossaryContent() {
             <div className="index-content__filter-inner">
               <div className="index-content__filter-header">
                 <h2 className="index-content__filter-title">Filters</h2>
-                {hasActiveFilters && (
+                {anyApplied && (
                   <Button
-                    onClick={handleClearFilters}
+                    onClick={clear}
                     variant='outlined'
                     size='sm'
                     icon={<X className="w-4 h-4" />}
@@ -156,8 +130,8 @@ export default function GlossaryContent() {
                 <Input
                   label="Search Word or Description"
                   placeholder="Search…"
-                  value={searchWord}
-                  onChange={(e) => setSearchWord(e.target.value)}
+                  value={filters.word}
+                  onChange={(e) => setFilters({ word: e.target.value })}
                 />
               </div>
             </div>
@@ -183,29 +157,20 @@ export default function GlossaryContent() {
                 </Button>
               </div>
             </div>
-          ) : items.length === 0 ? (
-            <div className="index-content__state-wrapper">
-              <div className="index-content__state-card">
-                <div className="index-content__corner-tl" />
-                <div className="index-content__corner-br" />
-                <div className="index-content__empty-icon">
-                  <BookOpen className="w-16 h-16" />
-                </div>
-                <h3 className="index-content__state-heading">No items found</h3>
-                <p className="index-content__state-text--sm">Try adjusting your search criteria</p>
-              </div>
-            </div>
+          ) : rows.length === 0 ? (
+            <NothingFound query={query} />
           ) : (
             <>
+              <ClosestNote query={query} found={found} />
               <div className="index-content__results-bar">
                 <div className="index-content__results-count">
-                  <Showing page={page} pageSize={pageSize} total={total} of={['entry', 'entries']} />
+                  <Showing page={currentPage} pageSize={pageSize} total={total} of={['entry', 'entries']} />
                 </div>
                 {totalPages > 1 && (
                   <Pagination
-                    currentPage={page}
+                    currentPage={currentPage}
                     totalPages={totalPages}
-                    onPageChange={handlePageChange}
+                    onPageChange={goToPage}
                     loading={loading}
                     showRange={false}
                   />
@@ -224,18 +189,20 @@ export default function GlossaryContent() {
                         <tr>{tableHead}</tr>
                       </thead>
                       <tbody className="index-content__tbody">
-                        {items.map((item) => {
-                          const isExpanded = expandedId === item.id;
+                        {rows.map((row, i) => {
+                          const { item } = row;
+                          const isExpanded = isOpen(item.id);
                           return (
                             <React.Fragment key={item.id}>
+                              <GroupRow label={labels[i]} columns={2} />
                               <tr
                                 className={`index-content__tr ${isExpanded ? 'index-content__tr--expanded' : ''}`}
-                                onClick={() => setExpandedId(isExpanded ? null : item.id)}
+                                onClick={() => toggle(item.id)}
                               >
                                 <td className="index-content__td">
                                   {/* The row answers a click anywhere; this is for the keyboard and screen readers */}
                                   <button type="button" aria-expanded={isExpanded} className="index-content__cell-word">
-                                    {item.word}
+                                    <Marked text={item.word} found={row} />
                                   </button>
                                 </td>
                                 <td className="index-content__td">
@@ -250,7 +217,7 @@ export default function GlossaryContent() {
                                 <tr className="index-content__glossary-row">
                                   <td colSpan={2} className="index-content__td">
                                     <p className="index-content__glossary-description">
-                                      {item.description}
+                                      <Marked text={item.description} found={row} />
                                     </p>
                                   </td>
                                 </tr>
@@ -266,42 +233,45 @@ export default function GlossaryContent() {
 
               {/* Mobile Cards */}
               <div className="index-content__mobile-only">
-                {items.map((item) => {
-                  const isExpanded = expandedId === item.id;
+                {rows.map((row, i) => {
+                  const { item } = row;
+                  const isExpanded = isOpen(item.id);
                   return (
-                    <div
-                      key={item.id}
-                      className={`index-content__mobile-card ${isExpanded ? 'index-content__mobile-card--expanded' : ''}`}
-                      dir="ltr"
-                      onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                    >
-                      <div className="index-content__corner-tl--hover" />
-                      <div className="index-content__corner-br--hover" />
-                      <div className="index-content__mobile-card-inner">
-                        <div className="index-content__mobile-card-content">
-                          <button type="button" aria-expanded={isExpanded} className="index-content__mobile-card-word">
-                            {item.word}
-                          </button>
+                    <React.Fragment key={item.id}>
+                      {labels[i] && <p className="index-content__group-label">{labels[i]}</p>}
+                      <div
+                        className={`index-content__mobile-card ${isExpanded ? 'index-content__mobile-card--expanded' : ''}`}
+                        dir="ltr"
+                        onClick={() => toggle(item.id)}
+                      >
+                        <div className="index-content__corner-tl--hover" />
+                        <div className="index-content__corner-br--hover" />
+                        <div className="index-content__mobile-card-inner">
+                          <div className="index-content__mobile-card-content">
+                            <button type="button" aria-expanded={isExpanded} className="index-content__mobile-card-word">
+                              <Marked text={item.word} found={row} />
+                            </button>
+                          </div>
+                          <div className={`index-content__arrow-btn ${isExpanded ? 'index-content__arrow-btn--expanded' : ''}`}>
+                            <ArrowRight className="w-4 h-4" />
+                          </div>
                         </div>
-                        <div className={`index-content__arrow-btn ${isExpanded ? 'index-content__arrow-btn--expanded' : ''}`}>
-                          <ArrowRight className="w-4 h-4" />
-                        </div>
+                        {isExpanded && (
+                          <p className="index-content__glossary-description index-content__glossary-description--mobile">
+                            <Marked text={item.description} found={row} />
+                          </p>
+                        )}
                       </div>
-                      {isExpanded && (
-                        <p className="index-content__glossary-description index-content__glossary-description--mobile">
-                          {item.description}
-                        </p>
-                      )}
-                    </div>
+                    </React.Fragment>
                   );
                 })}
               </div>
               {totalPages > 1 && (
                 <div className="index-content__pagination">
                   <Pagination
-                    currentPage={page}
+                    currentPage={currentPage}
                     totalPages={totalPages}
-                    onPageChange={handlePageChange}
+                    onPageChange={goToPage}
                     loading={loading}
                     showRange={false}
                     label="Pages, below the list"

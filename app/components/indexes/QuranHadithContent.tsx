@@ -2,58 +2,45 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams, usePathname } from 'next/navigation';
-import { X, Book, ArrowRight, Bookmark } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { X, ArrowRight, Bookmark } from 'lucide-react';
 import { quranHadithApi, QuranHadith, QuranHadithFilters } from '@/api';
 import { Button, Input, Select } from '@/app/components/ui';
 import { Pagination, AlphabetChips } from '@/app/components/content-widgets';
 import { IndexListingSkeleton, QuranHadithCardSkeleton, QuranHadithRowSkeleton } from '@/app/components/indexes/index-skeletons';
-import { Showing } from '@/app/components/indexes/index-row';
+import { GroupRow, NothingFound, Showing } from '@/app/components/indexes/index-row';
+import { ClosestNote, Marked, groupLabels } from '@/app/components/marked';
+import { useIndexFilters } from '@/app/hooks/useIndexFilters';
 import { normalizeForSort } from '@/app/utils/text-formatting';
+import { filterByWords, type Found } from '@/app/utils/word-filter';
+
+const FILTERS = {
+  reference_type: 'Quran' as NonNullable<QuranHadithFilters['reference_type']>,
+  surah_name: '',
+  surah_number: '',
+  verse_translation: '',
+  verse_text: '',
+  startsWith_surah: '',
+  startsWith_verse: '',
+  language: 'English' as 'English' | 'Arabic',
+};
 
 export default function QuranHadithContent() {
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-
-  const page = parseInt(searchParams.get('page') || '1');
-  const appliedFilters: QuranHadithFilters = {
-    reference_type: (searchParams.get('reference_type') as any) || 'Quran',
-    surah_name: searchParams.get('surah_name') || '',
-    surah_number: searchParams.get('surah_number') || '',
-    verse_translation: searchParams.get('verse_translation') || '',
-    verse_text: searchParams.get('verse_text') || '',
-    startsWith_surah: searchParams.get('startsWith_surah') || '',
-    startsWith_verse: searchParams.get('startsWith_verse') || '',
-    language: (searchParams.get('language') as 'English' | 'Arabic') || 'English',
-  };
+  const { filters, setFilters, applied, page, anyApplied, apply, clear, goToPage } = useIndexFilters(FILTERS);
 
   const [allItems, setAllItems] = useState<QuranHadith[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [surahNames, setSurahNames] = useState<{ name: string; arabicName: string }[]>([]);
 
-  const [filters, setFilters] = useState<QuranHadithFilters>(appliedFilters);
   const isArabic = filters.language === 'Arabic';
 
-  // Sync filters with URL params when they change (e.g. back button)
-  useEffect(() => {
-    setFilters({
-      reference_type: (searchParams.get('reference_type') as any) || 'Quran',
-      surah_name: searchParams.get('surah_name') || '',
-      surah_number: searchParams.get('surah_number') || '',
-      verse_translation: searchParams.get('verse_translation') || '',
-      verse_text: searchParams.get('verse_text') || '',
-      startsWith_surah: searchParams.get('startsWith_surah') || '',
-      startsWith_verse: searchParams.get('startsWith_verse') || '',
-      language: (searchParams.get('language') as 'English' | 'Arabic') || 'English',
-    });
-  }, [searchParams]);
-
   const pageSize = 20;
+  const isArabicResults = applied.language === 'Arabic';
 
   const getReferenceLabel = (item: QuranHadith) => {
-    if (appliedFilters.language === 'Arabic') {
+    if (isArabicResults) {
       return item.arabic_name || item.surah_name_arabic || '-';
     }
     return item.reference || item.surah_name || item.title || '-';
@@ -62,7 +49,7 @@ export default function QuranHadithContent() {
   const getTitleLabel = (item: QuranHadith) => item.title || '-';
 
   const getDetailText = (item: QuranHadith) =>
-    appliedFilters.language === 'Arabic' ? (item.verse_text || item.arabic_text || '-') : (item.verse_translation || item.english_translation || '-');
+    isArabicResults ? (item.verse_text || item.arabic_text || '-') : (item.verse_translation || item.english_translation || '-');
 
   const getArabicDetailText = (item: QuranHadith) => item.verse_text || item.arabic_text || '';
 
@@ -102,134 +89,49 @@ export default function QuranHadithContent() {
     fetchAllData();
   }, []);
 
-  // Local Filter Logic
-  const filteredItems = React.useMemo(() => {
-    let result = [...allItems];
+  const query = isArabicResults ? applied.verse_text : applied.verse_translation;
+  const letter = isArabicResults ? applied.startsWith_verse : applied.startsWith_surah;
 
-    const { reference_type, surah_name, surah_number, verse_translation, verse_text, startsWith_surah, startsWith_verse, language } = appliedFilters;
+  // The references of the chosen kind and surah that have a text in this language, in the order of their sources
+  const references = React.useMemo(() => {
+    const { reference_type, surah_name } = applied;
+    const source = (item: QuranHadith) => (isArabicResults && item.surah_name_arabic) || item.surah_name || '';
+    return allItems
+      .filter(item => (item as any).reference_type === reference_type)
+      .filter(item => !surah_name || reference_type !== 'Quran' || item.surah_name === surah_name)
+      .filter(item => ((isArabicResults ? item.verse_text : item.verse_translation) || '').trim() !== '')
+      .sort((a, b) => isArabicResults
+        ? source(a).localeCompare(source(b), 'ar')
+        : normalizeForSort(source(a)).localeCompare(normalizeForSort(source(b))));
+  }, [allItems, applied, isArabicResults]);
 
-    // Filter by Reference Type
-    if (reference_type) {
-      result = result.filter(item => (item as any).reference_type === reference_type);
-    }
+  // The words are looked for in all that is shown of a reference: its source, and the text in either language
+  const searched = (item: QuranHadith) => ({
+    names: applied.reference_type === 'Poetry' ? [getPoetLabel(item)] : [getReferenceLabel(item), isArabicResults ? '' : item.title],
+    texts: [getDetailText(item), isArabicResults ? '' : getArabicDetailText(item)],
+  });
 
-    // Filter by Surah Name (if selected and reference type is Quran)
-    if (surah_name && (!reference_type || reference_type === 'Quran')) {
-      result = result.filter(item => item.surah_name === surah_name);
-    }
+  const found = React.useMemo(() => filterByWords(
+    references.filter(item => isArabicResults
+      ? item.verse_text.startsWith(letter)
+      : normalizeForSort(item.surah_name).startsWith(letter.toLowerCase())),
+    query,
+    searched,
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [references, letter, query]);
 
-    // Language Filter
-    if (language === 'English') {
-      result = result.filter(item => item.verse_translation && item.verse_translation.trim() !== '');
-    } else {
-      result = result.filter(item => item.verse_text && item.verse_text.trim() !== '');
-    }
-
-    // Search Filter
-    if (language === 'English' && verse_translation) {
-      const q = verse_translation.toLowerCase();
-      result = result.filter(item => item.verse_translation.toLowerCase().includes(q));
-    } else if (language === 'Arabic' && verse_text) {
-      result = result.filter(item => item.verse_text.includes(verse_text));
-    }
-
-    // Alphabet Filter
-    if (language === 'English' && startsWith_surah) {
-      const letter = startsWith_surah.toLowerCase();
-      result = result.filter(item => {
-        return normalizeForSort(item.surah_name).startsWith(letter);
-      });
-    } else if (language === 'Arabic' && startsWith_verse) {
-      result = result.filter(item => item.verse_text.startsWith(startsWith_verse));
-    }
-
-    // Sort Alphabetically
-    result.sort((a, b) => {
-      const isArabic = appliedFilters.language === 'Arabic';
-      const wordA = (isArabic && a.surah_name_arabic) ? a.surah_name_arabic : (a.surah_name || '');
-      const wordB = (isArabic && b.surah_name_arabic) ? b.surah_name_arabic : (b.surah_name || '');
-      
-      if (isArabic) {
-        return wordA.localeCompare(wordB, 'ar');
-      }
-      return normalizeForSort(wordA).localeCompare(normalizeForSort(wordB));
-    });
-
-    return result;
-  }, [allItems, appliedFilters]);
-
-  // Pagination totals
-  const total = filteredItems.length;
+  const total = found.length;
   const totalPages = Math.ceil(total / pageSize);
-  const items = filteredItems.slice((page - 1) * pageSize, page * pageSize);
+  const currentPage = Math.min(page, Math.max(totalPages, 1));
+  const rows = found.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const labels = groupLabels(rows, found, query);
 
-  const handleApplyFilters = (newFilters?: QuranHadithFilters) => {
-    const filtersToUse = newFilters || filters;
-    const params = new URLSearchParams();
-    if (filtersToUse.reference_type) params.set('reference_type', filtersToUse.reference_type);
-    if (filtersToUse.surah_name) params.set('surah_name', filtersToUse.surah_name);
-    if (filtersToUse.surah_number) params.set('surah_number', filtersToUse.surah_number);
-    if (filtersToUse.verse_translation) params.set('verse_translation', filtersToUse.verse_translation);
-    if (filtersToUse.verse_text) params.set('verse_text', filtersToUse.verse_text);
-    if (filtersToUse.startsWith_surah) params.set('startsWith_surah', filtersToUse.startsWith_surah);
-    if (filtersToUse.startsWith_verse) params.set('startsWith_verse', filtersToUse.startsWith_verse);
-    if (filtersToUse.language && filtersToUse.language !== 'English') params.set('language', filtersToUse.language);
+  // A text is cut after two lines, but not one that was found, as what was found may be further on
+  const whole = (row: Found<QuranHadith>, text: string) => (row.marks(text).length > 0 ? 'index-content__text--whole' : '');
 
-    params.set('page', '1');
-    if (params.toString() !== searchParams.toString()) {
-      router.replace(`${pathname}?${params.toString()}`);
-    }
-  };
-
-  useEffect(() => {
-    // Only reset to page 1 when a filter actually changed (not on page changes)
-    const filtersChanged = (Object.keys(filters) as (keyof typeof filters)[])
-      .some(key => (filters[key] ?? "") !== (appliedFilters[key] ?? ""));
-    if (!filtersChanged) return;
-
-    const timeout = window.setTimeout(() => {
-      handleApplyFilters(filters);
-    }, 500);
-    return () => window.clearTimeout(timeout);
-  }, [filters]);
-
-  const handleClearFilters = () => {
-    setFilters({
-      reference_type: 'Quran',
-      surah_name: '',
-      surah_number: '',
-      verse_translation: '',
-      verse_text: '',
-      startsWith_surah: '',
-      startsWith_verse: '',
-      language: 'English',
-    });
-    router.push(pathname);
-  };
-
-  const handlePageChange = (newPage: number) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set('page', newPage.toString());
-    router.push(`${pathname}?${params.toString()}`);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const hasActiveFilters = appliedFilters.surah_name || appliedFilters.surah_number || appliedFilters.verse_translation || appliedFilters.verse_text || appliedFilters.startsWith_surah || appliedFilters.startsWith_verse || appliedFilters.language !== 'English';
-
-  const handleLetterSelect = (letter: string) => {
-    const updatedFilters = { ...filters };
-    if (filters.language === 'English') {
-      updatedFilters.startsWith_surah = letter;
-      updatedFilters.startsWith_verse = '';
-    } else {
-      updatedFilters.startsWith_verse = letter;
-      updatedFilters.startsWith_surah = '';
-    }
-    setFilters(updatedFilters);
-    handleApplyFilters(updatedFilters);
-  };
-
-  const isArabicResults = appliedFilters.language === 'Arabic';
+  const handleLetterSelect = (chosen: string) => apply(filters.language === 'English'
+    ? { ...filters, startsWith_surah: chosen, startsWith_verse: '' }
+    : { ...filters, startsWith_verse: chosen, startsWith_surah: '' });
 
   // The table's columns and header, the same while the references load
   const tableCols = (
@@ -243,7 +145,7 @@ export default function QuranHadithContent() {
   const tableHead = (
     <>
       <th className={`index-content__th ${isArabicResults ? 'index-content__th--right' : ''}`}>
-        {appliedFilters.reference_type === 'Poetry'
+        {applied.reference_type === 'Poetry'
           ? (isArabicResults ? 'الشاعر' : 'Poet')
           : (isArabicResults ? 'المصدر' : 'Source')}
       </th>
@@ -286,9 +188,9 @@ export default function QuranHadithContent() {
             <div className="index-content__filter-inner">
               <div className="index-content__filter-header">
                 <h2 className="index-content__filter-title">{isArabic ? 'عوامل التصفية' : 'Filters'}</h2>
-                {hasActiveFilters && (
+                {anyApplied && (
                   <Button
-                    onClick={handleClearFilters}
+                    onClick={clear}
                     variant='outlined'
                     size='sm'
                     icon={<X className="w-4 h-4" />}
@@ -408,35 +310,31 @@ export default function QuranHadithContent() {
                 </Button>
               </div>
             </div>
-          ) : items.length === 0 ? (
-            <div className="index-content__state-wrapper">
-              <div className="index-content__state-card">
-                <div className="index-content__corner-tl" />
-                <div className="index-content__corner-br" />
-                <div className="index-content__empty-icon">
-                  <Book className="w-16 h-16" />
-                </div>
-                <h3 className="index-content__state-heading">No Results Found</h3>
-                <p className="index-content__state-text">Try adjusting your filters or search criteria.</p>
-              </div>
-            </div>
+          ) : rows.length === 0 ? (
+            <NothingFound
+              query={query}
+              letter={letter}
+              elsewhere={letter ? filterByWords(references, query, searched).length : 0}
+              onEveryLetter={() => handleLetterSelect('')}
+            />
           ) : (
             <>
+              <ClosestNote query={query} found={found} />
               <div className="index-content__results-bar">
                 <div className="index-content__results-count">
                   {isArabicResults ? (
                     <>
-                      عرض <span className="index-content__results-count-bold">{items.length}</span> من <span className="index-content__results-count-bold">{total}</span> نتائج
+                      عرض <span className="index-content__results-count-bold">{rows.length}</span> من <span className="index-content__results-count-bold">{total}</span> نتائج
                     </>
                   ) : (
-                    <Showing page={page} pageSize={pageSize} total={total} of={['reference', 'references']} />
+                    <Showing page={currentPage} pageSize={pageSize} total={total} of={['reference', 'references']} />
                   )}
                 </div>
                 {totalPages > 1 && (
                   <Pagination
-                    currentPage={page}
+                    currentPage={currentPage}
                     totalPages={totalPages}
-                    onPageChange={handlePageChange}
+                    onPageChange={goToPage}
                     loading={loading}
                     showRange={false}
                   />
@@ -454,7 +352,8 @@ export default function QuranHadithContent() {
                         <tr>{tableHead}</tr>
                       </thead>
                       <tbody className="index-content__tbody">
-                        {items.map((item) => {
+                        {rows.map((row, i) => {
+                          const { item } = row;
                           const displayText = getDetailText(item);
                           const arabicDetailText = getArabicDetailText(item);
                           const poetLabel = getPoetLabel(item);
@@ -462,72 +361,74 @@ export default function QuranHadithContent() {
                           const targetUrl = getTargetUrl(item);
 
                           return (
-                            <tr
-                              key={item.id}
-                              className="index-content__tr"
-                              onClick={() => router.push(targetUrl)}
-                            >
-                              <td className={`index-content__td ${isArabicResults ? 'index-content__td--right' : ''}`}>
-                                {appliedFilters.reference_type === 'Poetry' ? (
-                                  <Link href={targetUrl} onClick={event => event.stopPropagation()} className="index-content__cell-primary">
-                                    {poetLabel || '–'}
-                                  </Link>
-                                ) : (
-                                  <div className="index-content__source-cell">
-                                    <Link
-                                      href={targetUrl}
-                                      onClick={event => event.stopPropagation()}
-                                      className={`index-content__cell-primary ${isArabicResults ? 'font-taha' : ''}`}
-                                    >
-                                      {getReferenceLabel(item)}
+                            <React.Fragment key={item.id}>
+                              <GroupRow label={labels[i]} columns={isArabicResults ? 3 : 4} />
+                              <tr
+                                className="index-content__tr"
+                                onClick={() => router.push(targetUrl)}
+                              >
+                                <td className={`index-content__td ${isArabicResults ? 'index-content__td--right' : ''}`}>
+                                  {applied.reference_type === 'Poetry' ? (
+                                    <Link href={targetUrl} onClick={event => event.stopPropagation()} className="index-content__cell-primary">
+                                      <Marked text={poetLabel || '–'} found={row} />
                                     </Link>
-                                    {!isArabicResults && getTitleLabel(item) !== '-' && (
-                                      <span className="index-content__cell-secondary">
-                                        {getTitleLabel(item)}
-                                      </span>
-                                    )}
-                                    {item.category && !['Quran', 'Hadith', 'Proverbs'].includes(item.category) && (
-                                      <span className="index-content__category-pill">
-                                        {item.category}
-                                      </span>
-                                    )}
-                                  </div>
-                                )}
-                              </td>
-                              {!isArabicResults && (
-                                <td className="index-content__td">
-                                  <span className="index-content__cell-text--hoverable">
-                                    {displayText}
-                                  </span>
-                                </td>
-                              )}
-                              {!isArabicResults ? (
-                                <td className="index-content__td index-content__td--right">
-                                  {arabicDetailText && (
-                                    <span className="index-content__cell-arabic--muted font-taha" dir="rtl">
-                                      {arabicDetailText}
-                                    </span>
+                                  ) : (
+                                    <div className="index-content__source-cell">
+                                      <Link
+                                        href={targetUrl}
+                                        onClick={event => event.stopPropagation()}
+                                        className={`index-content__cell-primary ${isArabicResults ? 'font-taha' : ''}`}
+                                      >
+                                        <Marked text={getReferenceLabel(item)} found={row} />
+                                      </Link>
+                                      {!isArabicResults && getTitleLabel(item) !== '-' && (
+                                        <span className="index-content__cell-secondary">
+                                          <Marked text={getTitleLabel(item)} found={row} />
+                                        </span>
+                                      )}
+                                      {item.category && !['Quran', 'Hadith', 'Proverbs'].includes(item.category) && (
+                                        <span className="index-content__category-pill">
+                                          {item.category}
+                                        </span>
+                                      )}
+                                    </div>
                                   )}
                                 </td>
-                              ) : (
-                                <td className="index-content__td index-content__td--right">
-                                  <span className="index-content__cell-text--hoverable font-taha" dir="rtl">
-                                    {displayText}
-                                  </span>
-                                </td>
-                              )}
-                              <td className={`index-content__td ${isArabicResults ? 'index-content__td--right' : ''}`}>
-                                {textNumbers.length > 0 && (
-                                  <div className="index-content__text-numbers">
-                                    {textNumbers.map((num, idx) => (
-                                      <span key={idx} className="index-content__text-number">
-                                        {num}
-                                      </span>
-                                    ))}
-                                  </div>
+                                {!isArabicResults && (
+                                  <td className="index-content__td">
+                                    <span className={`index-content__cell-text--hoverable ${whole(row, displayText)}`}>
+                                      <Marked text={displayText} found={row} />
+                                    </span>
+                                  </td>
                                 )}
-                              </td>
-                            </tr>
+                                {!isArabicResults ? (
+                                  <td className="index-content__td index-content__td--right">
+                                    {arabicDetailText && (
+                                      <span className={`index-content__cell-arabic--muted font-taha ${whole(row, arabicDetailText)}`} dir="rtl">
+                                        <Marked text={arabicDetailText} found={row} />
+                                      </span>
+                                    )}
+                                  </td>
+                                ) : (
+                                  <td className="index-content__td index-content__td--right">
+                                    <span className={`index-content__cell-text--hoverable font-taha ${whole(row, displayText)}`} dir="rtl">
+                                      <Marked text={displayText} found={row} />
+                                    </span>
+                                  </td>
+                                )}
+                                <td className={`index-content__td ${isArabicResults ? 'index-content__td--right' : ''}`}>
+                                  {textNumbers.length > 0 && (
+                                    <div className="index-content__text-numbers">
+                                      {textNumbers.map((num, idx) => (
+                                        <span key={idx} className="index-content__text-number">
+                                          {num}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            </React.Fragment>
                           );
                         })}
                       </tbody>
@@ -537,74 +438,77 @@ export default function QuranHadithContent() {
               </div>
               {/* Mobile Cards */}
               <div className="index-content__mobile-only">
-                {items.map((item) => {
+                {rows.map((row, i) => {
+                  const { item } = row;
                   const displayText = getDetailText(item);
                   const arabicDetailText = getArabicDetailText(item);
                   const poetLabel = getPoetLabel(item);
                   const targetUrl = getTargetUrl(item);
 
                   return (
-                    <Link
-                      key={item.id}
-                      href={targetUrl}
-                      className="index-content__mobile-card"
-                      dir={isArabicResults ? 'rtl' : 'ltr'}
-                    >
-                      <div className="index-content__corner-tl--hover" />
-                      <div className="index-content__corner-br--hover" />
-                      <div className="index-content__mobile-card-inner--top">
-                        <div className="index-content__mobile-card-content">
-                          <div className="index-content__mobile-card-title-row">
-                            <span className={`index-content__mobile-card-surah ${isArabicResults ? 'font-taha' : ''}`}>
-                              {getReferenceLabel(item)}
-                            </span>
-                            {item.category && (
-                              <span className="index-content__mobile-card-verse">
-                                {item.category}
+                    <React.Fragment key={item.id}>
+                      {labels[i] && <p className="index-content__group-label">{labels[i]}</p>}
+                      <Link
+                        href={targetUrl}
+                        className="index-content__mobile-card"
+                        dir={isArabicResults ? 'rtl' : 'ltr'}
+                      >
+                        <div className="index-content__corner-tl--hover" />
+                        <div className="index-content__corner-br--hover" />
+                        <div className="index-content__mobile-card-inner--top">
+                          <div className="index-content__mobile-card-content">
+                            <div className="index-content__mobile-card-title-row">
+                              <span className={`index-content__mobile-card-surah ${isArabicResults ? 'font-taha' : ''}`}>
+                                <Marked text={getReferenceLabel(item)} found={row} />
                               </span>
+                              {item.category && (
+                                <span className="index-content__mobile-card-verse">
+                                  {item.category}
+                                </span>
+                              )}
+                            </div>
+                            {poetLabel && (
+                              <div className="index-content__mobile-card-meta">
+                                {isArabicResults ? 'الشاعر: ' : 'Poet: '}<Marked text={poetLabel} found={row} />
+                              </div>
+                            )}
+                            {!isArabicResults && getTitleLabel(item) !== '-' && (
+                              <div className="index-content__mobile-card-meta">
+                                <Marked text={getTitleLabel(item)} found={row} />
+                              </div>
+                            )}
+                            {!isArabicResults ? (
+                              <>
+                                <div className={`index-content__mobile-card-text ${whole(row, displayText)}`}>
+                                  <Marked text={displayText} found={row} />
+                                </div>
+                                {arabicDetailText && (
+                                  <div className={`index-content__mobile-card-text index-content__mobile-card-text--arabic-muted font-taha ${whole(row, arabicDetailText)}`} dir="rtl">
+                                    <Marked text={arabicDetailText} found={row} />
+                                  </div>
+                                )}
+                              </>
+                            ) : (
+                              <div className={`index-content__mobile-card-text font-taha ${whole(row, displayText)}`} dir="rtl">
+                                <Marked text={displayText} found={row} />
+                              </div>
                             )}
                           </div>
-                          {poetLabel && (
-                            <div className="index-content__mobile-card-meta">
-                              {isArabicResults ? 'الشاعر: ' : 'Poet: '}{poetLabel}
-                            </div>
-                          )}
-                          {!isArabicResults && getTitleLabel(item) !== '-' && (
-                            <div className="index-content__mobile-card-meta">
-                              {getTitleLabel(item)}
-                            </div>
-                          )}
-                          {!isArabicResults ? (
-                            <>
-                              <div className="index-content__mobile-card-text">
-                                {displayText}
-                              </div>
-                              {arabicDetailText && (
-                                <div className="index-content__mobile-card-text index-content__mobile-card-text--arabic-muted font-taha" dir="rtl">
-                                  {arabicDetailText}
-                                </div>
-                              )}
-                            </>
-                          ) : (
-                            <div className="index-content__mobile-card-text font-taha" dir="rtl">
-                              {displayText}
-                            </div>
-                          )}
+                          <div className={`index-content__arrow-btn index-content__arrow-btn--shrink ${isArabicResults ? 'rotate-180' : ''}`}>
+                            <ArrowRight className="w-4 h-4" />
+                          </div>
                         </div>
-                        <div className={`index-content__arrow-btn index-content__arrow-btn--shrink ${isArabicResults ? 'rotate-180' : ''}`}>
-                          <ArrowRight className="w-4 h-4" />
-                        </div>
-                      </div>
-                    </Link>
+                      </Link>
+                    </React.Fragment>
                   );
                 })}
               </div>
               {totalPages > 1 && (
                 <div className="index-content__pagination">
                   <Pagination
-                    currentPage={page}
+                    currentPage={currentPage}
                     totalPages={totalPages}
-                    onPageChange={handlePageChange}
+                    onPageChange={goToPage}
                     loading={loading}
                     showRange={false}
                     label="Pages, below the list"

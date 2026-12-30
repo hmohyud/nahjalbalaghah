@@ -9,8 +9,9 @@ import ContentListing from './content-listing';
 import { ListItemSkeletons } from './content-skeletons';
 import { postsApi, type Post, type Edition, type TextType } from '@/api/posts';
 
-import { normalizeTextForSearch } from '@/app/utils/text-formatting';
 import { textPreview } from '@/app/utils/cms-text';
+import { searchTexts } from '@/app/utils/text-search';
+import type { Found } from '@/app/utils/word-filter';
 import { getPreference, setPreference, parseDisplayMode, type DisplayMode } from '@/app/utils/preferences';
 import { editionInfo } from '@/app/utils/editions';
 import { Input } from '@/app/components/ui';
@@ -122,6 +123,8 @@ function ContentPageContent({ config }: ContentPageProps) {
   const [goToMissing, setGoToMissing] = useState<number | null>(null);
   const [content, setContent] = useState<Post[]>([]);
   const [allContent, setAllContent] = useState<Post[]>([]);
+  // What was searched for in the texts listed, and all it found; null without a search
+  const [results, setResults] = useState<{ query: string; found: Found<Post>[] } | null>(null);
   // The edition the last load found none of these in (one still being added): a message, not an
   // error. Kept as the edition, so the message only ever names the edition that was looked at.
   const [emptyEdition, setEmptyEdition] = useState<string | null>(null);
@@ -179,47 +182,19 @@ function ContentPageContent({ config }: ContentPageProps) {
     window.history.pushState(null, '', newUrl);
   };
 
-  const clientSideSearchFilter = (posts: Post[], searchQuery: string): Post[] => {
-    if (!searchQuery || searchQuery.trim() === '') {
-      return posts;
+  // Every text of an edition: as a list shows them, or, to search in, with all their words. They are kept for as long
+  // as the page is open, so that only the first search has to read them.
+  const asked = useRef(new Map<string, Promise<Post[]>>());
+  const fetchTexts = (edition: string, forSearch: boolean) => {
+    const key = `${forSearch} ${edition}`;
+    let texts = asked.current.get(key);
+    if (!texts) {
+      texts = postsApi.getTexts(TEXT_TYPES[config.contentType], edition, { full: forSearch });
+      asked.current.set(key, texts);
+      texts.catch(() => asked.current.delete(key));
     }
-
-    const query = normalizeTextForSearch(searchQuery);
-
-    return posts.filter(post => {
-      if (normalizeTextForSearch(post.title || '').includes(query)) return true;
-
-      if (normalizeTextForSearch(post.heading || '').includes(query)) return true;
-
-      if (post.translations && Array.isArray(post.translations)) {
-        const matchesTranslation = post.translations.some(trans =>
-          normalizeTextForSearch(trans.text || '').includes(query)
-        );
-        if (matchesTranslation) return true;
-      }
-
-      if (post.paragraphs && Array.isArray(post.paragraphs)) {
-        const matchesArabic = post.paragraphs.some(para =>
-          normalizeTextForSearch(para.arabic || '').includes(query)
-        );
-        if (matchesArabic) return true;
-
-        const matchesParaTranslations = post.paragraphs.some(para =>
-          para.translations?.some(trans =>
-            normalizeTextForSearch(trans.text || '').includes(query)
-          )
-        );
-        if (matchesParaTranslations) return true;
-      }
-
-      return false;
-    });
+    return texts;
   };
-
-  // Every text of an edition: as a list shows them, or, to search in, with all their words. The
-  // answers are kept (lib/api/api.ts), so asking again costs nothing.
-  const fetchTexts = (edition: string, forSearch: boolean) =>
-    postsApi.getTexts(TEXT_TYPES[config.contentType], edition, { full: forSearch });
 
   // Asked for at once, while the editions load (the first load, below, waits for those)
   useEffect(() => {
@@ -270,7 +245,10 @@ function ContentPageContent({ config }: ContentPageProps) {
       const texts = await fetchTexts(edition, !!search);
       if (superseded()) return;
       setEmptyEdition(texts.length === 0 ? edition : null);
-      showPage(sortTexts(search ? clientSideSearchFilter(texts, search) : texts, sort), page);
+      const inOrder = sortTexts(texts, sort);
+      const found = search ? searchTexts(inOrder, search, sort === 'relevance') : null;
+      setResults(found && { query: search, found });
+      showPage(found ? found.map(({ item }) => item) : inOrder, page);
 
       // Update URL after state updates
       if (updateUrl) {
@@ -444,6 +422,7 @@ function ContentPageContent({ config }: ContentPageProps) {
       }
       setSearchTerm(search);
       setAppliedSearchTerm(search);
+      if (!search) setResults(null);
       const page = Math.floor(index / PAGE_SIZE) + 1;
       showPage(texts, page);
       updateUrlParams(page, search, sortBy, selectedEdition, displayMode);
@@ -636,6 +615,7 @@ function ContentPageContent({ config }: ContentPageProps) {
                 display: effectiveDisplayMode
               }}
               showTopPagination={true}
+              results={results}
             />
           )}
         </div>

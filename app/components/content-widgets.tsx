@@ -19,6 +19,9 @@ import {
 } from '@/app/utils/text-reference';
 import { orationsApi, lettersApi, sayingsApi, conclusionsApi, postsApi } from '@/api/posts';
 import { textPreview } from '@/app/utils/cms-text';
+import { foundPassage } from '@/app/utils/text-search';
+import type { Found } from '@/app/utils/word-filter';
+import { Marked } from '@/app/components/marked';
 import { Skeleton, SkeletonRegion, SkeletonText } from '@/app/components/skeleton';
 
 // ============================================================================
@@ -33,6 +36,7 @@ interface CollapsibleSectionProps {
   displayMode: 'both' | 'english-only' | 'arabic-only';
   isEven: boolean;
   defaultOpen: boolean;
+  found?: Found<Post>;
 }
 
 const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
@@ -41,7 +45,8 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
   english,
   displayMode,
   isEven,
-  defaultOpen
+  defaultOpen,
+  found
 }) => {
   const [isOpen, setIsOpen] = React.useState(true); // Always start expanded
 
@@ -98,7 +103,7 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
           {(displayMode === 'both' || displayMode === 'arabic-only') && arabic && (
             <div className="collapsible-section__arabic-block">
               <p className="collapsible-section__arabic-text" dir="rtl">
-                {arabic}
+                {found ? <Marked text={arabic} found={found} /> : arabic}
               </p>
             </div>
           )}
@@ -107,7 +112,7 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
           {(displayMode === 'both' || displayMode === 'english-only') && english && (
             <div className="collapsible-section__english-block">
               <p className="collapsible-section__english-text">
-                {english}
+                {found ? <Marked text={english} found={found} /> : english}
               </p>
             </div>
           )}
@@ -130,6 +135,8 @@ interface ListViewItemProps {
     edition?: string;
     display?: string;
   };
+  /** What a search found it by */
+  found?: Found<Post>;
 }
 
 export const ListViewItem: React.FC<ListViewItemProps> = ({
@@ -138,7 +145,8 @@ export const ListViewItem: React.FC<ListViewItemProps> = ({
   displayMode = 'both',
   isExpanded = false,
   onToggleExpand,
-  listingParams
+  listingParams,
+  found
 }) => {
   const searchParams = useSearchParams();
   const currentPage = listingParams?.page ?? searchParams.get('page');
@@ -146,6 +154,8 @@ export const ListViewItem: React.FC<ListViewItemProps> = ({
   const currentSearch = listingParams?.search ?? searchParams.get('search');
   const currentEdition = listingParams?.edition ?? searchParams.get('edition');
   const currentDisplay = listingParams?.display ?? searchParams.get('display');
+
+  const passage = useMemo(() => (found ? foundPassage(found) : null), [found]);
 
   // Build return URL params
   const buildReturnParams = () => {
@@ -155,6 +165,12 @@ export const ListViewItem: React.FC<ListViewItemProps> = ({
     if (currentSearch) params.set('returnSearch', currentSearch);
     if (currentEdition) params.set('edition', currentEdition);
     if (currentDisplay && currentDisplay !== 'both') params.set('display', currentDisplay);
+    // A text that was searched for opens at the passage that has the words, as from the search page
+    if (passage) {
+      const ref = passage.paragraph || item.sermonNumber;
+      if (ref) params.set('highlightRef', ref);
+      params.set(passage.lang === 'ar' ? 'arabicWord' : 'word', passage.word);
+    }
     return params.toString();
   };
 
@@ -174,6 +190,11 @@ export const ListViewItem: React.FC<ListViewItemProps> = ({
                            contentType === 'letters' ? 'Letter' : 'Saying';
 
   const { heading, english: englishPreview, arabic: arabicPreview } = textPreview(item);
+  const showsEnglish = displayMode !== 'arabic-only' && !!englishPreview;
+  const showsArabic = displayMode !== 'english-only' && !!arabicPreview;
+  // What was searched for is marked in what the row shows of the text, or, if that hasn't it, in the passage that has
+  const isFound = (text: string) => !!found && found.marks(text).length > 0;
+  const seen = isFound(heading) || (showsEnglish && isFound(englishPreview)) || (showsArabic && isFound(arabicPreview));
 
   // A list has only the opening words of its texts: the whole of one comes when it is first shown
   const [loadedText, setLoadedText] = useState<Post | null>(null);
@@ -272,19 +293,30 @@ export const ListViewItem: React.FC<ListViewItemProps> = ({
             className="list-item__content-link"
           >
             {/* Heading (an edition in Arabic alone has none in English) */}
-            {heading && <h3 className="list-item__heading">{heading}</h3>}
+            {heading && <h3 className="list-item__heading">{found ? <Marked text={heading} found={found} /> : heading}</h3>}
 
             {/* English Preview */}
-            {(displayMode === 'both' || displayMode === 'english-only') && englishPreview && (
-              <p className="list-item__english-preview">
-                {englishPreview}
+            {showsEnglish && (
+              <p className={`list-item__english-preview ${isFound(englishPreview) ? 'list-item__text--found' : ''}`}>
+                {found ? <Marked text={englishPreview} found={found} around={90} /> : englishPreview}
               </p>
             )}
 
             {/* Arabic Preview */}
-            {(displayMode === 'both' || displayMode === 'arabic-only') && arabicPreview && (
-              <p className="list-item__arabic-preview" dir="rtl">
-                {arabicPreview}
+            {showsArabic && (
+              <p className={`list-item__arabic-preview ${isFound(arabicPreview) ? 'list-item__text--found' : ''}`} dir="rtl">
+                {found ? <Marked text={arabicPreview} found={found} around={90} /> : arabicPreview}
+              </p>
+            )}
+
+            {found && passage && !seen && (
+              <p
+                className={`list-item__passage ${passage.lang === 'ar' ? 'list-item__passage--ar' : ''}`}
+                dir={passage.lang === 'ar' ? 'rtl' : 'ltr'}
+                lang={passage.lang}
+              >
+                {passage.paragraph && <span className="list-item__passage-number" dir="ltr">¶ {passage.paragraph}</span>}
+                <Marked text={passage.text} found={found} around={110} />
               </p>
             )}
 
@@ -369,7 +401,7 @@ export const ListViewItem: React.FC<ListViewItemProps> = ({
                       {(displayMode === 'both' || displayMode === 'arabic-only') && interleavedParagraphs[0].arabic && (
                         <div className="list-item__single-arabic-block">
                           <p className="list-item__single-arabic-text" dir="rtl">
-                            {interleavedParagraphs[0].arabic}
+                            {found ? <Marked text={interleavedParagraphs[0].arabic} found={found} /> : interleavedParagraphs[0].arabic}
                           </p>
                         </div>
                       )}
@@ -378,7 +410,7 @@ export const ListViewItem: React.FC<ListViewItemProps> = ({
                       {(displayMode === 'both' || displayMode === 'english-only') && interleavedParagraphs[0].english && (
                         <div className="list-item__single-english-block">
                           <p className="list-item__single-english-text">
-                            {interleavedParagraphs[0].english}
+                            {found ? <Marked text={interleavedParagraphs[0].english} found={found} /> : interleavedParagraphs[0].english}
                           </p>
                         </div>
                       )}
@@ -396,6 +428,7 @@ export const ListViewItem: React.FC<ListViewItemProps> = ({
                         displayMode={displayMode}
                         isEven={idx % 2 === 0}
                         defaultOpen={idx === 0}
+                        found={found}
                       />
                     ))}
                   </div>

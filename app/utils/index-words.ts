@@ -1,6 +1,6 @@
 // How the words of the indexes are found in the texts they point to: on an entry's own page, where
 // each reference shows the passage, and on the text's page, where the word is marked.
-import { findMatches, normalizeQuery } from './search';
+import { findMatches, normalizeQuery, singulars } from './search';
 import { isArabicText } from './text-formatting';
 
 // An ending index words give in brackets: "column(s)", "child(ren)"
@@ -9,16 +9,12 @@ const OPTIONAL_ENDING = /(\p{L})\((\p{L}+)\)/gu;
 // where the text reads "ʿAbbās ibn Mirdās al-Sulamī", and "the Prophet" may be "his Prophet"
 const LEADING_ARTICLE = /^(?:al[-\s']+|the\s+)/i;
 
-// How a plural's singular is made of it: "calamities", "thieves", "branches", "desires". Only words of their own are
-// looked for, so what isn't one ("thieve") does no harm.
-const PLURALS: [ending: RegExp, singular: string][] = [[/ies$/, 'y'], [/ves$/, 'f'], [/([sxh])es$/, '$1'], [/([^siu])s$/, '$1']];
-
 /**
  * What the text may have where it hasn't the index's own words: one of what the index gives as many, or part of a name it
  * gives in full ("Ṭalḥah" for "Ṭalḥah ibn ʿUbaydallāh", "the Messenger" for "Messenger of God")
  */
 function lesserForms(item: string): string[] {
-  if (/^\p{L}\p{Ll}{3,}$/u.test(item)) return PLURALS.filter(([ending]) => ending.test(item)).map(([ending, singular]) => item.replace(ending, singular));
+  if (/^\p{L}\p{Ll}{3,}$/u.test(item)) return singulars(item);
   if (!/\p{Lu}/u.test(item)) return [];
   const names = item.replace(/\s+of\s.*$/, '').split(/\s+(?:ibn|bint)\s+|(?<!ʿAbd)\s+(?=al-)/);
   // (Not a part as short as "Age" or "Ibn")

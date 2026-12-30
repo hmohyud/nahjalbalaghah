@@ -2,40 +2,29 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams, usePathname } from 'next/navigation';
-import { X, Book, Languages } from 'lucide-react';
-import { indexTermsApi, IndexTerm, IndexTermsFilters } from '@/api';
+import { useRouter } from 'next/navigation';
+import { X, Languages } from 'lucide-react';
+import { indexTermsApi, IndexTerm } from '@/api';
 import { Button, Input } from '@/app/components/ui';
 import { Pagination, AlphabetChips } from '@/app/components/content-widgets';
 import { IndexListingSkeleton } from '@/app/components/indexes/index-skeletons';
-import { RowEnd, Showing } from '@/app/components/indexes/index-row';
+import { GroupRow, NothingFound, RowEnd, Showing } from '@/app/components/indexes/index-row';
+import { ClosestNote, Marked, groupLabels } from '@/app/components/marked';
+import { useIndexFilters } from '@/app/hooks/useIndexFilters';
 import { normalizeForSort } from '@/app/utils/text-formatting';
+import { filterByWords } from '@/app/utils/word-filter';
+
+const FILTERS = { word_english: '', startsWith_english: '' };
+
+const searched = (term: IndexTerm) => ({ names: [term.word_english.trim()] });
 
 export default function IndexTermsContent() {
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-
-  const page = parseInt(searchParams.get('page') || '1');
-  const appliedFilters: IndexTermsFilters = {
-    word_english: searchParams.get('word_english') || '',
-    startsWith_english: searchParams.get('startsWith_english') || '',
-    language: 'English',
-  };
+  const { filters, setFilters, applied, page, anyApplied, apply, clear, goToPage } = useIndexFilters(FILTERS);
 
   const [allTerms, setAllTerms] = useState<IndexTerm[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const [filters, setFilters] = useState<IndexTermsFilters>(appliedFilters);
-
-  useEffect(() => {
-    setFilters({
-      word_english: searchParams.get('word_english') || '',
-      startsWith_english: searchParams.get('startsWith_english') || '',
-      language: 'English',
-    });
-  }, [searchParams]);
 
   const pageSize = 20;
 
@@ -57,90 +46,25 @@ export default function IndexTermsContent() {
     fetchAllData();
   }, []);
 
-  // Local Filter Logic
-  const filteredTerms = React.useMemo(() => {
-    let result = [...allTerms];
+  const { word_english: query, startsWith_english: letter } = applied;
 
-    const { word_english, startsWith_english } = appliedFilters;
+  const terms = React.useMemo(() => allTerms
+    .filter(term => term.word_english && term.word_english.trim() !== '')
+    .sort((a, b) => normalizeForSort(a.word_english).localeCompare(normalizeForSort(b.word_english))), [allTerms]);
 
-    result = result.filter(item => item.word_english && item.word_english.trim() !== '');
+  const found = React.useMemo(() => filterByWords(
+    terms.filter(term => normalizeForSort(term.word_english).startsWith(letter.toLowerCase())),
+    query,
+    searched,
+  ), [terms, letter, query]);
 
-    // Search Filter
-    if (word_english) {
-      const q = word_english.toLowerCase();
-      result = result.filter(item => item.word_english.toLowerCase().includes(q));
-    }
-
-    // Alphabet Filter
-    if (startsWith_english) {
-      const letter = startsWith_english.toLowerCase();
-      result = result.filter(item => {
-        return normalizeForSort(item.word_english).startsWith(letter);
-      });
-    }
-
-    // Sort Alphabetically
-    result.sort((a, b) => {
-      const wordA = a.word_english || '';
-      const wordB = b.word_english || '';
-      return normalizeForSort(wordA).localeCompare(normalizeForSort(wordB));
-    });
-
-    return result;
-  }, [allTerms, appliedFilters]);
-
-  // Pagination totals
-  const total = filteredTerms.length;
+  const total = found.length;
   const totalPages = Math.ceil(total / pageSize);
-  const terms = filteredTerms.slice((page - 1) * pageSize, page * pageSize);
+  const currentPage = Math.min(page, Math.max(totalPages, 1));
+  const rows = found.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const labels = groupLabels(rows, found, query);
 
-  const handleApplyFilters = (newFilters?: IndexTermsFilters) => {
-    const filtersToUse = newFilters || filters;
-    const params = new URLSearchParams();
-    if (filtersToUse.word_english) params.set('word_english', filtersToUse.word_english);
-    if (filtersToUse.startsWith_english) params.set('startsWith_english', filtersToUse.startsWith_english);
-
-    params.set('page', '1');
-    if (params.toString() !== searchParams.toString()) {
-      router.replace(`${pathname}?${params.toString()}`);
-    }
-  };
-
-  useEffect(() => {
-    // Only reset to page 1 when a filter actually changed (not on page changes)
-    const filtersChanged = (Object.keys(filters) as (keyof typeof filters)[])
-      .some(key => (filters[key] ?? "") !== (appliedFilters[key] ?? ""));
-    if (!filtersChanged) return;
-
-    const timeout = window.setTimeout(() => {
-      handleApplyFilters(filters);
-    }, 500);
-    return () => window.clearTimeout(timeout);
-  }, [filters]);
-
-  const handleClearFilters = () => {
-    setFilters({
-      word_english: '',
-      startsWith_english: '',
-      language: 'English',
-    });
-    router.push(pathname);
-  };
-
-  const handlePageChange = (newPage: number) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set('page', newPage.toString());
-    router.push(`${pathname}?${params.toString()}`);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const hasActiveFilters = appliedFilters.word_english || appliedFilters.startsWith_english;
-
-  const handleLetterSelect = (letter: string) => {
-    const updatedFilters = { ...filters, startsWith_english: letter };
-    setFilters(updatedFilters);
-    handleApplyFilters(updatedFilters);
-  };
+  const handleLetterSelect = (chosen: string) => apply({ ...filters, startsWith_english: chosen });
 
   // The letters some term begins with, so that none of the others leads to an empty list
   const hasLetter = (letter: string) => allTerms.length === 0 || allTerms.some(item =>
@@ -194,9 +118,9 @@ export default function IndexTermsContent() {
             <div className="index-content__filter-inner">
               <div className="index-content__filter-header">
                 <h2 className="index-content__filter-title">Filters</h2>
-                {hasActiveFilters && (
+                {anyApplied && (
                   <Button
-                    onClick={handleClearFilters}
+                    onClick={clear}
                     variant='outlined'
                     size='sm'
                     icon={<X className="w-4 h-4" />}
@@ -253,29 +177,25 @@ export default function IndexTermsContent() {
                 </Button>
               </div>
             </div>
-          ) : terms.length === 0 ? (
-            <div className="index-content__state-wrapper">
-              <div className="index-content__state-card">
-                <div className="index-content__corner-tl" />
-                <div className="index-content__corner-br" />
-                <div className="index-content__empty-icon">
-                  <Book className="w-16 h-16" />
-                </div>
-                <h3 className="index-content__state-heading">No terms found</h3>
-                <p className="index-content__state-text--sm">Try adjusting your filters</p>
-              </div>
-            </div>
+          ) : rows.length === 0 ? (
+            <NothingFound
+              query={query}
+              letter={letter}
+              elsewhere={letter ? filterByWords(terms, query, searched).length : 0}
+              onEveryLetter={() => handleLetterSelect('')}
+            />
           ) : (
             <>
+              <ClosestNote query={query} found={found} />
               <div className="index-content__results-bar">
                 <div className="index-content__results-count">
-                  <Showing page={page} pageSize={pageSize} total={total} of={['term', 'terms']} />
+                  <Showing page={currentPage} pageSize={pageSize} total={total} of={['term', 'terms']} />
                 </div>
                 {totalPages > 1 && (
                   <Pagination
-                    currentPage={page}
+                    currentPage={currentPage}
                     totalPages={totalPages}
-                    onPageChange={handlePageChange}
+                    onPageChange={goToPage}
                     loading={loading}
                     showRange={false}
                   />
@@ -294,7 +214,8 @@ export default function IndexTermsContent() {
                         <tr>{tableHead}</tr>
                       </thead>
                       <tbody className="index-content__tbody">
-                        {terms.map((term) => {
+                        {rows.map((row, i) => {
+                          const term = row.item;
                           const word = term.word_english;
                           const refs = term.text_numbers?.map(t => t.value).join(',') || '';
                           const targetUrl = word
@@ -305,25 +226,27 @@ export default function IndexTermsContent() {
                             : '#';
 
                           return (
-                            <tr
-                              key={term.id}
-                              className="index-content__tr"
-                              onClick={() => word && router.push(targetUrl)}
-                            >
-                              <td className="index-content__td">
-                                <span className="index-content__section-badge">
-                                  {term.section}
-                                </span>
-                              </td>
-                              <td className="index-content__td">
-                                <Link href={targetUrl} onClick={event => event.stopPropagation()} className="index-content__cell-word">
-                                  {term.word_english?.trim() || '–'}
-                                </Link>
-                              </td>
-                              <td className="index-content__td">
-                                <RowEnd references={term.text_numbers} />
-                              </td>
-                            </tr>
+                            <React.Fragment key={term.id}>
+                              <GroupRow label={labels[i]} columns={3} />
+                              <tr
+                                className="index-content__tr"
+                                onClick={() => word && router.push(targetUrl)}
+                              >
+                                <td className="index-content__td">
+                                  <span className="index-content__section-badge">
+                                    {term.section}
+                                  </span>
+                                </td>
+                                <td className="index-content__td">
+                                  <Link href={targetUrl} onClick={event => event.stopPropagation()} className="index-content__cell-word">
+                                    <Marked text={word.trim()} found={row} />
+                                  </Link>
+                                </td>
+                                <td className="index-content__td">
+                                  <RowEnd references={term.text_numbers} />
+                                </td>
+                              </tr>
+                            </React.Fragment>
                           );
                         })}
                       </tbody>
@@ -334,7 +257,8 @@ export default function IndexTermsContent() {
 
               {/* Mobile Cards */}
               <div className="index-content__mobile-only">
-                {terms.map((term) => {
+                {rows.map((row, i) => {
+                  const term = row.item;
                   const word = term.word_english;
                   const refs = term.text_numbers?.map(t => t.value).join(',') || '';
                   const targetUrl = word
@@ -345,35 +269,37 @@ export default function IndexTermsContent() {
                     : '#';
 
                   return (
-                    <Link
-                      key={term.id}
-                      href={targetUrl}
-                      className="index-content__mobile-card"
-                      dir="ltr"
-                    >
-                      <div className="index-content__corner-tl--hover" />
-                      <div className="index-content__corner-br--hover" />
-                      <div className="index-content__mobile-card-inner">
-                        <span className="index-content__section-badge--inline">
-                          {term.section}
-                        </span>
-                        <div className="index-content__mobile-card-content">
-                          <div className="index-content__mobile-card-word">
-                            {term.word_english?.trim() || '–'}
+                    <React.Fragment key={term.id}>
+                      {labels[i] && <p className="index-content__group-label">{labels[i]}</p>}
+                      <Link
+                        href={targetUrl}
+                        className="index-content__mobile-card"
+                        dir="ltr"
+                      >
+                        <div className="index-content__corner-tl--hover" />
+                        <div className="index-content__corner-br--hover" />
+                        <div className="index-content__mobile-card-inner">
+                          <span className="index-content__section-badge--inline">
+                            {term.section}
+                          </span>
+                          <div className="index-content__mobile-card-content">
+                            <div className="index-content__mobile-card-word">
+                              <Marked text={word.trim()} found={row} />
+                            </div>
                           </div>
+                          <RowEnd references={term.text_numbers} />
                         </div>
-                        <RowEnd references={term.text_numbers} />
-                      </div>
-                    </Link>
+                      </Link>
+                    </React.Fragment>
                   );
                 })}
               </div>
               {totalPages > 1 && (
                 <div className="index-content__pagination">
                   <Pagination
-                    currentPage={page}
+                    currentPage={currentPage}
                     totalPages={totalPages}
-                    onPageChange={handlePageChange}
+                    onPageChange={goToPage}
                     loading={loading}
                     showRange={false}
                     label="Pages, below the list"
