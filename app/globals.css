@@ -2419,6 +2419,33 @@ h6 {
   transform: translateX(0);
 }
 
+/* What an entrance hides shows by itself after 2s, unless the page's scripts are running by then
+   (scripts-running.tsx). Without that, a page whose scripts were late or never came stayed blank */
+@keyframes shown-anyway {
+  from {
+    transform: none;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+html:not([data-scripts]) :is(
+  .fade-in-up--hidden,
+  .fade-in-up-lg--hidden,
+  .fade-in--hidden,
+  .fade-in-right--hidden,
+  .manuscripts-view-all--hidden,
+  .indexes-page__icon-wrap,
+  .indexes-page__title,
+  .indexes-page__ornament,
+  .indexes-page__description,
+  .indexes-page__card-link
+) {
+  animation: shown-anyway 0.7s ease 2s forwards;
+}
+
 /* Delay modifiers */
 .fade-delay-100 { transition-delay: 100ms; }
 .fade-delay-200 { transition-delay: 200ms; }
@@ -23396,7 +23423,7 @@ html[data-contrast="high"] .about-content-grid {
 }
 
 /* ================================================================
-   PAGE NOT FOUND (not-found-page)
+   PAGE NOT FOUND, and a page that broke (not-found-page)
    ================================================================ */
 .not-found-page {
   padding: calc(5rem + 2px + 3rem) 1.5rem 5rem;
@@ -23407,6 +23434,16 @@ html[data-contrast="high"] .about-content-grid {
   .not-found-page {
     padding: calc(6rem + 2px + 4.5rem) 2rem 6rem;
   }
+}
+
+/* An error page that is about to load the page afresh: room for it, without a word */
+.not-found-page--waiting {
+  min-height: 60vh;
+}
+
+/* Alone in the window, when the header or the footer is what broke (app/global-error.tsx) */
+.not-found-page--alone {
+  min-height: 100vh;
 }
 
 .not-found-page__layout {

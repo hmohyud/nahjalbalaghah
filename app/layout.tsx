@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Metadata, Viewport } from "next";
 import "./fonts";
 import "./globals.css";
@@ -5,6 +6,8 @@ import Header from "./components/ui/header";
 import Footer from "./components/ui/footer";
 import { DISPLAY_SETTINGS_SCRIPT } from "./utils/display-settings";
 import { AuthProvider } from "./components/auth/auth-provider";
+import NewerBuild from "./components/newer-build";
+import ScriptsRunning from "./components/scripts-running";
 import SiteLoader, { SITE_LOADER_SCRIPT } from "./components/site-loader";
 import { linkPreview } from "./utils/link-preview";
 
@@ -51,7 +54,7 @@ export default function RootLayout({
   return (
     // The scripts below set the reader's display settings, and whether the load screen shows, on
     // <html> before React hydrates
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-build={process.env.NEXT_PUBLIC_BUILD} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: DISPLAY_SETTINGS_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: SITE_LOADER_SCRIPT }} />
@@ -60,10 +63,15 @@ export default function RootLayout({
           cz-shortcut-listen, Grammarly's data-gr-ext-installed); the page sets none of its own there */}
       <body suppressHydrationWarning>
         <SiteLoader />
+        <ScriptsRunning />
+        <NewerBuild />
         <AuthProvider>
           <Header />
           <main>
-            {children}
+            {/* The fragment has to stay. With an app/error.tsx, React may have to wait for the page while it hydrates
+                <main>, and one that waits right inside an element makes it take the server's HTML for wrong and draw
+                everything anew (a fault of React's, in Next.js 16.0.8) */}
+            <Fragment key="page">{children}</Fragment>
           </main>
           <Footer />
         </AuthProvider>
