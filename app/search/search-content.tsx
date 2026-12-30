@@ -121,6 +121,15 @@ export default function SearchContent() {
     setInput(query);
   }, [query]);
 
+  // Back and Forward let go of the box (before the router acts on them, hence the capture). Its words change then, and
+  // Safari scrolls to a box that has the focus when its words change: away from the place the reader has come back to.
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const letGo = () => box.current?.blur();
+    window.addEventListener('popstate', letGo, { capture: true });
+    return () => window.removeEventListener('popstate', letGo, { capture: true });
+  }, []);
+
   useEffect(() => {
     postsApi.getEditions()
       .then(res => {
@@ -297,6 +306,7 @@ export default function SearchContent() {
         <form className="search-page__form" role="search" onSubmit={submit}>
           <SearchIcon className="search-page__form-icon" aria-hidden="true" />
           <input
+            ref={box}
             type="search"
             className="search-page__input"
             value={input}
