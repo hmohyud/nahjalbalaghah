@@ -1,5 +1,4 @@
-// Two things that Next.js 16.5 leaves to the site when a reader goes from page to page. This file runs before the rest
-// of the site.
+// What Next.js 16.5 leaves to the site when a reader goes from page to page. This file runs before the rest of the site.
 
 /**
  * The address that is being opened, the history's entry as it was then (the router writes to it on arrival), and
@@ -7,16 +6,56 @@
  */
 let opening: { address: URL; entry: unknown; loads: boolean } | undefined;
 
+const isFirefox = CSS.supports('-moz-appearance', 'none');
+let held: ReturnType<typeof setTimeout> | undefined;
+
 /** Next.js calls this whenever a link or the code opens an address. */
 export function onRouterTransitionStart(url: string, type: 'push' | 'replace' | 'traverse') {
-  const { href, hash } = window.location;
+  const { href, pathname, search, hash } = window.location;
   const address = new URL(url, href);
   opening = { address, entry: window.history.state, loads: false };
+  if (type === 'traverse') {
+    if (isFirefox) holdStill(); // (after this, the browser puts the page back to where the reader was)
+    return;
+  }
 
   // Asking for the very page one is on (the logo on the home page, "Orations" on the orations, the same search again)
   // leads back to its top. Next.js 16.0 did that by itself; 16.5 only fetches the page's data again and leaves the
   // reader where they are. (This hook isn't told of `scroll: false`; nothing on the site uses that.)
-  if (type !== 'traverse' && !hash && address.href === href) window.scrollTo({ top: 0 });
+  if (!hash && address.href === href) window.scrollTo({ top: 0 });
+
+  // So does asking for it with something else after the "?" ("Orations" on page 3 of them, another word on the search
+  // page), which Next.js takes for the same page still. But not to a passage in it: there the page goes by itself.
+  if (address.pathname === pathname && address.search !== search && !address.hash && !address.searchParams.has('highlightRef')) {
+    onArrival(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  }
+}
+
+/** Has Firefox go back to the reader's place at once, and stay there while the page's parts come in. Otherwise it glides
+ * there, as Chrome does (`scroll-behavior: smooth` in globals.css), but breaks off part way when the page changes
+ * meanwhile; and it moves on with what changes above the place, which is counted in the finished page. */
+function holdStill() {
+  const { style } = document.documentElement;
+  style.scrollBehavior = 'auto';
+  style.overflowAnchor = 'none';
+  document.documentElement.getClientRects(); // (so that this holds at once)
+  clearTimeout(held);
+  held = setTimeout(() => {
+    style.removeProperty('scroll-behavior');
+    style.removeProperty('overflow-anchor');
+  }, 1000);
+}
+
+/** Does something when the page that is being opened is there, before it is drawn. By then the browser has noted where
+ * the reader was on the page before, for Back. */
+function onArrival(then: () => void) {
+  const awaited = opening;
+  const look = () => {
+    if (opening !== awaited) return; // (they have gone elsewhere meanwhile)
+    if (awaited?.entry === window.history.state) requestAnimationFrame(look);
+    else then();
+  };
+  requestAnimationFrame(look);
 }
 
 /** Whether a page that was fetched ahead can be shown: it is all there, and from the build that this page is of */

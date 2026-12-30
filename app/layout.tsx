@@ -52,8 +52,10 @@ export default function RootLayout({
 }>) {
   return (
     // The scripts below set the reader's display settings, and whether the load screen shows, on
-    // <html> before React hydrates
-    <html lang="en" data-build={process.env.NEXT_PUBLIC_BUILD} suppressHydrationWarning>
+    // <html> before React hydrates. data-scroll-behavior has Next.js jump to the top of a page that it opens, not glide
+    // there (`scroll-behavior: smooth` in globals.css): Safari and Firefox break the glide off, part way down, when the
+    // page's text comes in as it begins.
+    <html lang="en" data-build={process.env.NEXT_PUBLIC_BUILD} data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: DISPLAY_SETTINGS_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: SITE_LOADER_SCRIPT }} />
