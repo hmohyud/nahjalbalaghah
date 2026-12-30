@@ -53,7 +53,7 @@ export default function RootLayout({
   return (
     // The scripts below set the reader's display settings, and whether the load screen shows, on
     // <html> before React hydrates
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-build={process.env.NEXT_PUBLIC_BUILD} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: DISPLAY_SETTINGS_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: SITE_LOADER_SCRIPT }} />
