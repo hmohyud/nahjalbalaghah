@@ -19,6 +19,12 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // For pages that were opened before the upgrade to Next.js 16.5 and are still open: only by this header, when it isn't
+  // their own build's name, can they tell that the site has been updated since, and load the address of a link that
+  // would otherwise do nothing. Pages of 16.5 do that by themselves, so it can go when no such page is left.
+  async headers() {
+    return [{ source: '/:path*', headers: [{ key: 'x-build', value: 'next-16.5' }] }];
+  },
   // Google sign-in runs through the site's own address (NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN set to the
   // site's domain), so it works in browsers that keep other sites' storage apart. See FIREBASE_SETUP.md.
   async rewrites() {
