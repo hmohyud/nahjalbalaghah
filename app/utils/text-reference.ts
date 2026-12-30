@@ -7,9 +7,14 @@ export interface ParsedTextRef {
   sectionNumber: string;
 }
 
-/** The references of an index entry, each once. Some in the CMS end with a stray full stop ("1.221.3."). */
-export const cleanReferences = (values: string[]) => [
-  ...new Set(values.flatMap(value => value.split(/[\s,]+/)).map(value => value.replace(/\.+$/, '')).filter(Boolean)),
+/**
+ * The references of an index entry, each once. Some in the CMS end with a stray full stop ("1.221.3."), and some are
+ * there without a value.
+ */
+export const cleanReferences = (values: (string | null)[]) => [
+  ...new Set(
+    values.flatMap(value => value?.split(/[\s,]+/) ?? []).map(value => value.replace(/\.+$/, '')).filter(Boolean),
+  ),
 ];
 
 export function parseTextReference(textRef: string): ParsedTextRef | null {
