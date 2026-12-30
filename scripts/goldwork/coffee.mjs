@@ -3,7 +3,7 @@
  * house that is too large for one man). What an Arab house sets before whoever comes to its door: a coffee pot, its
  * beak turned to the guest, and small cups, poured, on an engraved tray. The tray is cut off by the window's edge.
  */
-import { add, beside, cell, draw, f, fill, flow, go, group, mix, picture, ribbon, shapes, steps, times, trace, wash } from './tools.mjs';
+import { add, beside, cell, draw, f, fill, flow, go, group, lift, mix, picture, ribbon, shapes, steps, times, trace, wash } from './tools.mjs';
 import { cable, fronds, hatched, plain, plait, star } from './bands.mjs';
 import { flatten } from './build.mjs';
 import { arm, vessel } from './vessels.mjs';
@@ -72,7 +72,9 @@ export function wisp(p, h, lean, side, sway = 34, coil = 1) {
 }
 /** Steam: two wisps, the second shorter */
 const steam = (p, h, lean, side = 1) =>
-  fill([wisp(add(p, [-2, 0]), h, lean, side), wisp(add(p, [3, 0]), h * 0.66, lean * 0.6, -side, 30, 0)].map((l) => shapes([ribbon(l, (s) => 0.5 + 1.5 * Math.sin(Math.PI * Math.min(1, s * 0.86 + 0.06)) ** 1.1)])).join(''), 0.6);
+  [wisp(add(p, [-2, 0]), h, lean, side), wisp(add(p, [3, 0]), h * 0.66, lean * 0.6, -side, 30, 0)].map((l, i) => lift(`steam${p[0]}-${i}`, fill(shapes([ribbon(l, (s) => 0.5 + 1.5 * Math.sin(Math.PI * Math.min(1, s * 0.86 + 0.06)) ** 1.1)]), 0.6))).join('');
+/** Over the cups at `list` the steam wavers and thins out; q: -1 where the picture is mirrored */
+const rising = (list, q = 1) => Object.fromEntries(list.flatMap(([x, y], k) => [0, 1].map((i) => [`steam${x}-${i}`, { lean: 4.4 - i, at: [q * x, y], every: 5.6 + k * 0.9 + i * 1.3, late: k * 0.8 + i * 0.5, breathe: 0.42, pulse: 6.6 + k + i * 1.7 }])));
 
 /** The tray, `r` wide from its middle, seen with `k` of its round */
 function tray(r, k, line) {
@@ -95,12 +97,13 @@ function tray(r, k, line) {
 /** What stands on the ground at a place throws a little shade there */
 const shade = ([x, y], w, k, a) => wash(shapes([steps(40, 0, 360).map((t) => { const q = go([0, 0], t, w); return [x + q[0] + w * 0.16, y + q[1] * k]; })]), a);
 
-function scene(frame, { at, r, k, things, veils, mirrored = false, line = 1.05 }) {
+function scene(frame, { at, r, k, things, veils, moves, mirrored = false, line = 1.05 }) {
   const t = tray(r, k, line);
   const put = ([x, y]) => `transform='translate(${f(x)} ${f(y)})'`;
   // a wide window has it at its left edge, the beak to the right
   const flip = mirrored ? "transform='scale(-1 1)'" : '';
   return {
+    moves,
     under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${frame.join(' ')}' width='${frame[2]}' height='${frame[3]}'><g ${flip}><path ${put(at)} d='${t.ground}'/>${things.map(([q, p]) => (q.ground ? `<path ${put(p)} d='${q.ground}'/>` : '')).join('')}</g></svg>`,
     gold: picture(frame, [group(flip, group(put(at), t.paint), things.map(([q, p, w]) => (w ? shade(p, w, 0.24, 0.16) : '')).join(''), things.map(([q, p]) => group(put(p), [q.paint].flat(9).join(''))).join(''))], { veils }),
   };
@@ -110,7 +113,7 @@ function scene(frame, { at, r, k, things, veils, mirrored = false, line = 1.05 }
  *  232 above it */
 export const wide = () =>
   scene([0, -250, 520, 252], {
-    mirrored: true, at: [-150, -62], r: 226, k: 0.235,
+    mirrored: true, at: [-150, -62], r: 226, k: 0.235, moves: rising([[-236, -111], [-282, -85]], -1),
     things: [[cup(1, 1), [-236, -84], 11], [{ paint: steam([-236, -111], 84, -20) }, [0, 0]], [pot(0.86, 1.1), [-98, -58], 37], [cup(1.06, 1), [-206, -44], 11], [cup(1.02, 1, 0.94), [-282, -58], 11], [{ paint: steam([-282, -85], 92, -26) }, [0, 0]]],
     veils: [{ from: [290, 0], to: [392, 0], stops: [[0, 1], [1, 0.12]] }],
   });
@@ -118,7 +121,7 @@ export const wide = () =>
 /** On a tablet, at the window's right edge beside the reasons to write */
 export const middle = () =>
   scene([-400, -250, 400, 252], {
-    at: [-86, -56], r: 206, k: 0.235,
+    at: [-86, -56], r: 206, k: 0.235, moves: rising([[-184, -104]]),
     things: [[cup(0.96, 1), [-184, -78], 11], [{ paint: steam([-184, -104], 84, -20) }, [0, 0]], [pot(0.86, 1.1), [-60, -52], 37], [cup(1.02, 1), [-160, -40], 11], [cup(0.96, 1, 0.94), [-228, -56], 11]],
     veils: [{ from: [-250, 0], to: [-310, 0], stops: [[0, 1], [1, 0.3]] }],
   });

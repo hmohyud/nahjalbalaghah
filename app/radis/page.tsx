@@ -8,6 +8,7 @@ import EditionPicker from '@/app/components/edition-picker';
 import Flourish from '@/app/components/flourish';
 import { HomeEditionProvider, useHomeEdition } from '@/app/sections/home-edition';
 import { DEFAULT_EDITION } from '@/app/utils/editions';
+import Goldwork from '@/app/components/goldwork';
 
 // The page's heading, which needs nothing from the CMS
 function RadisHero() {
@@ -117,13 +118,13 @@ function RadisContent() {
       {/* Content Section */}
       <div className="goldwork-host">
         {/* Where there is no margin, the wheel is at the foot of the page */}
-        <span className="goldwork goldwork--noria-foot" aria-hidden="true" />
+        <Goldwork className="goldwork--noria-foot" />
         <CompilerText
           name="Introduction"
           sections={sections}
           manuscripts
           ornament={number => sections.length > 1 && ORNAMENTS[number] && (
-            <span className={`goldwork goldwork--${ORNAMENTS[number]}`} aria-hidden="true" />
+            <Goldwork className={`goldwork--${ORNAMENTS[number]}`} />
           )}
         />
       </div>

@@ -4,7 +4,7 @@
  * on the pivot, on the hide that is spread under it for the flour; and behind it the mountain, with the stream that comes
  * down from it, its ridges going away over the page.
  */
-import { add, beside, cell, chance, draw, ease, fill, flow, go, mix, ribbon, ruler, shapes, steps, times, trace, wash } from './tools.mjs';
+import { add, beside, cell, chance, draw, ease, extra, fill, flow, go, mix, ribbon, ruler, shapes, steps, times, trace, wash } from './tools.mjs';
 import { turned } from './vessel.mjs';
 import { plain } from './bands.mjs';
 import { MIDDLE, SMALL, WIDE, onPage, thinning } from './page.mjs';
@@ -78,14 +78,15 @@ const ridge = (points, { n, deep, v = 1 }, any, line) => {
 };
 
 /** The stream: strands of water side by side along `points`, w(s) broad */
-const stream = (points, broad, n, any, line, gold = 0.05) => {
+const stream = (points, broad, n, any, line, way, gold = 0.05) => {
   const l = trace(points, 3);
   // it runs out to a point, like the end of a brush stroke
   const w = (s) => broad(s) * ease(1.01, 0.7, s) + 0.01;
   const { at } = ruler(l);
   const d = shapes([ribbon(l, w)], { near: 0.3 });
   const strands = times(n, (i) => { const q = mix(-0.4, 0.4, (i + 0.5) / n); const [a, b] = [any() * 0.12, 1 - any() * 0.08]; const p = any() * 6; return steps(60, a, b).map((s) => at(s, q * w(s) + Math.sin(s * 26 + p) * w(s) * 0.035).p); });
-  return { ground: d, paint: [fill(d, gold), draw(flow(strands, { near: 0.25 }), line * 0.7, 0.85), draw(flow([beside(l, (s) => w(s) / 2), beside(l, (s) => -w(s) / 2)], { near: 0.25 }), line * 0.9)] };
+  const banks = [beside(l, (s) => w(s) / 2), beside(l, (s) => -w(s) / 2)];
+  return { ground: d, paint: [fill(d, gold), draw(flow(strands, { near: 0.25 }), line * 0.7, 0.85), draw(flow(banks, { near: 0.25 }), line * 0.9), extra('running', draw(flow([...strands, ...banks], { near: 0.25 }), line * 2.4))], moves: { running: { flow: way, every: 2.6, deep: 0.75 } } };
 };
 
 export const wide = () => {
@@ -95,7 +96,7 @@ export const wide = () => {
     ridge([[6, 26], [-22, -8], [-52, -34], [-78, -14], [-104, 14], [-140, 22], [-176, 50], [-222, 64], [-262, 92], [-318, 98], [-372, 124], [-448, 132], [-520, 152], [-610, 160]], { n: 120, deep: 78 }, any, line),
     ridge([[6, 176], [-20, 150], [-44, 160], [-70, 196]], { n: 20, deep: 60 }, any, line),
     ridge([[-128, 172], [-152, 158], [-178, 184], [-206, 214], [-248, 240]], { n: 28, deep: 66 }, any, line),
-    stream([[-64, -14], [-72, 26], [-64, 74], [-86, 128], [-108, 178], [-96, 236], [-110, 300], [-146, 362], [-200, 414], [-280, 454], [-380, 474]], (s) => mix(3, 64, s ** 1.4), 9, any, line),
+    stream([[-64, -14], [-72, 26], [-64, 74], [-86, 128], [-108, 178], [-96, 236], [-110, 300], [-146, 362], [-200, 414], [-280, 454], [-380, 474]], (s) => mix(3, 64, s ** 1.4), 9, any, line, [-30, 56]),
     ridge([[6, 330], [-16, 296], [-42, 306], [-62, 344], [-78, 392]], { n: 24, deep: 64 }, any, line),
     ridge([[-160, 316], [-184, 292], [-206, 310], [-228, 346], [-262, 366]], { n: 22, deep: 50 }, any, line),
     { ...mill(1, line, any), at: [-121, 556] },
@@ -106,7 +107,7 @@ export const middle = () => {
   const line = 0.95;
   return onPage(MIDDLE, [
     ridge([[-4, -110], [-26, -150], [-50, -184], [-78, -164], [-112, -140], [-146, -118], [-178, -112], [-214, -84], [-256, -72], [-296, -44], [-340, -30], [-388, -8]], { n: 76, deep: 50 }, any, line),
-    stream([[-60, -168], [-72, -146], [-68, -122], [-100, -98], [-150, -74], [-176, -46], [-226, -26], [-300, -12], [-372, -6]], (s) => mix(2, 24, s ** 1.4), 6, any, line),
+    stream([[-60, -168], [-72, -146], [-68, -122], [-100, -98], [-150, -74], [-176, -46], [-226, -26], [-300, -12], [-372, -6]], (s) => mix(2, 24, s ** 1.4), 6, any, line, [-44, 24]),
     { ...mill(0.7, line, any), at: [-96, -36] },
   ], [thinning(-170, -385, 0.35)]);
 };

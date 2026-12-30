@@ -22255,16 +22255,17 @@ html[data-contrast="high"] .flourish {
    theme's colours, so the display settings reach it; a second file, its silhouette, lays the
    section's ground under it, so that what is behind the drawing does not show through. The section is
    its stacking context, as with the flourishes.
+   What would move in life moves gently here, for as long as it is in view: flames flicker, water runs,
+   leaves and lamps sway, the wheel and the sky turn (each file in scripts/goldwork says how, and
+   app/components/goldwork.tsx sets it going). It all stands still where the device asks for less motion or
+   the reader turns off "Moving drawings" in the display settings (data-motion="off" on <html>).
    ================================================================ */
 .goldwork {
   --goldwork-ground: var(--color-parchment);
-  --goldwork-gold: linear-gradient(
-    250deg,
-    var(--color-accent-dark) 10%,
-    color-mix(in srgb, var(--color-accent) 65%, var(--color-accent-dark)) 34%,
-    var(--color-accent-dark) 58%,
-    var(--color-accent)
-  );
+  --goldwork-stops:
+    var(--color-accent-dark) 10%, color-mix(in srgb, var(--color-accent) 65%, var(--color-accent-dark)) 34%,
+    var(--color-accent-dark) 58%, var(--color-accent);
+  --goldwork-gold: linear-gradient(250deg, var(--goldwork-stops));
   position: absolute;
   z-index: -1;
   pointer-events: none;
@@ -22276,8 +22277,8 @@ html[data-contrast="high"] .flourish {
   position: absolute;
   inset: 0;
   /* The empty layer last: a drawing that doesn't load then leaves nothing, not a sheet of gold */
-  -webkit-mask: var(--goldwork-mask) var(--goldwork-fit, center / 100% 100%) no-repeat, linear-gradient(transparent 0 0);
-  mask: var(--goldwork-mask) var(--goldwork-fit, center / 100% 100%) no-repeat, linear-gradient(transparent 0 0);
+  -webkit-mask: var(--goldwork-mask) var(--goldwork-fit, var(--goldwork-place, center / 100% 100%)) no-repeat, linear-gradient(transparent 0 0);
+  mask: var(--goldwork-mask) var(--goldwork-fit, var(--goldwork-place, center / 100% 100%)) no-repeat, linear-gradient(transparent 0 0);
 }
 
 .goldwork::before {
@@ -22287,7 +22288,203 @@ html[data-contrast="high"] .flourish {
 
 .goldwork::after {
   --goldwork-mask: var(--goldwork-lines);
-  background: var(--goldwork-gold);
+  background: var(--goldwork-gold) var(--goldwork-place, center / 100% 100%) no-repeat;
+}
+
+/* Many of them move (app/components/goldwork.tsx): the same drawing, cut into layers, is laid over the still one, which
+   gives way to it. Only places and strengths change (transform, opacity), so nothing is ever drawn again. --layer: a layer's
+   lines, --layer-ground: the bare ground under them, --sheen: its share of the gold over the whole; --x, --y, --w and --h:
+   its place; --to and --fro: how far it goes, --dim: how faint it gets, --by: how much it flickers (scripts/goldwork/moving.mjs
+   writes them) */
+.goldwork[data-moving]::after {
+  display: none;
+}
+
+/* As large as the picture: where that doesn't fill its span, --goldwork-w by --goldwork-h at the span's foot, on the right */
+.goldwork__parts {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--goldwork-w, 100%);
+  height: var(--goldwork-h, 100%);
+}
+
+.goldwork__window,
+.goldwork__part,
+.goldwork__flow,
+.goldwork__flow > i {
+  position: absolute;
+  left: var(--x, 0);
+  top: var(--y, 0);
+  width: var(--w, 100%);
+  height: var(--h, 100%);
+}
+
+/* As large as the way a part goes and no larger, so that only words which really lie over it are drawn apart from the page */
+.goldwork__window,
+.goldwork__flow {
+  overflow: hidden;
+  overflow: clip;
+}
+
+.goldwork__part {
+  transform-origin: calc(100% * var(--ox, 0.5)) calc(100% * var(--oy, 0.5));
+}
+
+/* On an ordinary screen lines get soft as they turn. There a moving part is drawn --k times as large, about what it turns on
+   (--ox, --oy), and shown at its own size */
+@supports (scale: 1) {
+  @media (max-resolution: 1.49dppx) {
+    .goldwork__window > .goldwork__part {
+      --k: 2;
+      left: calc(var(--x) - var(--ox) * (var(--k) - 1) * var(--w));
+      top: calc(var(--y) - var(--oy) * (var(--k) - 1) * var(--h));
+      width: calc(var(--k) * var(--w));
+      height: calc(var(--k) * var(--h));
+      scale: calc(1 / var(--k));
+      will-change: transform;
+    }
+  }
+}
+
+.goldwork__part::before,
+.goldwork__part::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.goldwork__part::before {
+  -webkit-mask: var(--layer-ground, linear-gradient(transparent 0 0)) center / 100% 100% no-repeat;
+  mask: var(--layer-ground, linear-gradient(transparent 0 0)) center / 100% 100% no-repeat;
+  background: var(--goldwork-ground);
+}
+
+.goldwork__part::after {
+  -webkit-mask: var(--layer) center / 100% 100% no-repeat;
+  mask: var(--layer) center / 100% 100% no-repeat;
+  background: var(--gold, var(--goldwork-gold)) var(--sheen, 0 0 / 100% 100%) no-repeat;
+}
+
+/* Water that runs: bands of the bare ground pass over its lines, one after the other. They come up softly */
+.goldwork__flow {
+  -webkit-mask: var(--layer) center / 100% 100% no-repeat;
+  mask: var(--layer) center / 100% 100% no-repeat;
+  animation: goldwork-come 2.4s ease-out backwards;
+}
+
+.goldwork__flow > i {
+  background-image: linear-gradient(transparent 20%, var(--goldwork-ground) 50%, transparent 80%);
+}
+
+/* Unseen until all of it is there; at rest while it is out of view */
+.goldwork:not([data-moving]) .goldwork__parts {
+  visibility: hidden;
+}
+
+.goldwork:not([data-moving]) .goldwork__parts i,
+.goldwork[data-away] .goldwork__parts i {
+  animation-play-state: paused !important;
+}
+
+@keyframes goldwork-come {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes goldwork-start {
+  to {
+    transform: var(--to);
+  }
+}
+
+@keyframes goldwork-swing {
+  from {
+    transform: var(--to);
+  }
+  to {
+    transform: var(--fro);
+  }
+}
+
+@keyframes goldwork-breathe {
+  to {
+    opacity: var(--dim);
+  }
+}
+
+/* A drop: it falls faster and faster, and is gone; the next one gathers where it was */
+@keyframes goldwork-drop {
+  from {
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    transform: var(--to);
+    opacity: 0;
+  }
+}
+
+@keyframes goldwork-fall {
+  from {
+    transform: none;
+    opacity: 0;
+  }
+  18% {
+    transform: none;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33);
+  }
+  68% {
+    opacity: 1;
+  }
+  to {
+    transform: var(--to);
+    opacity: 0;
+  }
+}
+
+/* A shower: one sheet of it comes as the other goes */
+@keyframes goldwork-stream {
+  from {
+    transform: var(--fro);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    transform: var(--to);
+    opacity: 0;
+  }
+}
+
+@keyframes goldwork-flicker {
+  from,
+  to {
+    transform: none;
+  }
+  11% {
+    transform: scale(calc(1 - var(--by) * 0.3), calc(1 + var(--by) * 0.6)) skewX(1.5deg);
+  }
+  23% {
+    transform: scale(calc(1 + var(--by) * 0.3), calc(1 - var(--by) * 0.4)) skewX(-1deg);
+  }
+  38% {
+    transform: scale(calc(1 - var(--by) * 0.5), calc(1 + var(--by))) skewX(-2.4deg);
+  }
+  52% {
+    transform: scale(1, calc(1 + var(--by) * 0.2)) skewX(1.8deg);
+  }
+  66% {
+    transform: scale(calc(1 + var(--by) * 0.4), calc(1 - var(--by) * 0.6)) skewX(0.4deg);
+  }
+  81% {
+    transform: scale(calc(1 - var(--by) * 0.2), calc(1 + var(--by) * 0.7)) skewX(-1.6deg);
+  }
 }
 
 /* A saying for today. The gold is brightest at the flame */
@@ -22406,11 +22603,19 @@ html[data-contrast="high"] .flourish {
     color-mix(in srgb, var(--color-accent) 60%, var(--color-accent-dark)) 70%,
     var(--color-accent-dark)
   );
-  --goldwork-fit: left top / 15.25rem 12.75rem;
+  --goldwork-w: 15.25rem;
+  --goldwork-h: 12.75rem;
+  --goldwork-place: left top / var(--goldwork-w) var(--goldwork-h);
   top: calc(var(--ms-hub-top) - 4.5rem);
   right: 0;
   left: max(9.125rem, 100% - 15.25rem);
   height: 12.75rem;
+  overflow: hidden;
+  overflow: clip;
+}
+
+.goldwork--leaves .goldwork__parts {
+  inset: 0 auto auto 0;
 }
 
 /* With the largest text on a small phone the title needs three lines, and leaves no room */
@@ -22424,7 +22629,8 @@ html[data-contrast="high"] .flourish {
   .goldwork--leaves {
     --goldwork-lines: url("/goldwork/leaves-middle.svg");
     --goldwork-silhouette: url("/goldwork/leaves-middle-ground.svg");
-    --goldwork-fit: left top / 26.25rem 17.25rem;
+    --goldwork-w: 26.25rem;
+    --goldwork-h: 17.25rem;
     left: max(26rem, 100% - 26.25rem);
     height: 17.25rem;
   }
@@ -22442,7 +22648,8 @@ html[data-contrast="high"] .flourish {
       color-mix(in srgb, var(--color-accent) 60%, var(--color-accent-dark)) 66%,
       var(--color-accent-dark) 80%
     );
-    --goldwork-fit: left top / 95.625rem 30.375rem;
+    --goldwork-w: 95.625rem;
+    --goldwork-h: 30.375rem;
     top: calc(var(--ms-hub-top) - 5rem);
     left: calc(max(0px, (100% - 72rem) / 2) - 50.25rem);
     width: 95.625rem;
@@ -22467,7 +22674,9 @@ html[data-contrast="high"] .flourish {
 .goldwork--heading {
   --goldwork-lines: var(--goldwork-small);
   --goldwork-silhouette: var(--goldwork-small-ground);
-  --goldwork-fit: right bottom / 15.625rem auto;
+  --goldwork-w: 15.625rem;
+  --goldwork-h: 14.5rem;
+  --goldwork-place: right bottom / var(--goldwork-w) var(--goldwork-h);
   top: -6.5rem;
   right: calc(50% - 50vw - clamp(0rem, 22.375rem - 100cqi, 2.25rem));
   bottom: calc(-0.125rem - var(--content-page-gap));
@@ -22475,13 +22684,16 @@ html[data-contrast="high"] .flourish {
   /* Faint from the end of the title down, however many lines the words under it take */
   -webkit-mask: linear-gradient(#000 7.6rem, rgb(0 0 0 / 0.24) 8.85rem);
   mask: linear-gradient(#000 7.6rem, rgb(0 0 0 / 0.24) 8.85rem);
+  overflow: hidden;
+  overflow: clip;
 }
 
 @container content-head (min-width: 44rem) {
   .goldwork--heading {
     --goldwork-lines: var(--goldwork-middle);
     --goldwork-silhouette: var(--goldwork-middle-ground);
-    --goldwork-fit: center / 100% 100%;
+    --goldwork-w: 100%;
+    --goldwork-h: 100%;
     top: auto;
     right: calc(50% - 50vw - max(0rem, 48.25rem - 100cqi));
     width: 28.75rem;
@@ -22542,7 +22754,11 @@ html[data-contrast="high"] .flourish {
 .goldwork--astrolabe {
   --goldwork-lines: url("/goldwork/astrolabe-small.svg");
   --goldwork-silhouette: url("/goldwork/astrolabe-small-ground.svg");
-  --goldwork-fit: right bottom / 24.375rem auto;
+  /* The gold goes round its pin, as the net does (the middle and the reach of that in moving/astrolabe-small.json) */
+  --goldwork-gold: radial-gradient(42.56% 55.33% at 75.38% 99.33%, var(--goldwork-stops));
+  --goldwork-w: 24.375rem;
+  --goldwork-h: 18.75rem;
+  --goldwork-place: right bottom / var(--goldwork-w) var(--goldwork-h);
   top: 0;
   right: 0;
   bottom: 0;
@@ -22555,7 +22771,9 @@ html[data-contrast="high"] .flourish {
   .goldwork--astrolabe {
     --goldwork-lines: url("/goldwork/astrolabe-middle.svg");
     --goldwork-silhouette: url("/goldwork/astrolabe-middle-ground.svg");
-    --goldwork-fit: right bottom / 51.25rem auto;
+    --goldwork-gold: radial-gradient(40.98% 52.5% at 77.32% 94.69%, var(--goldwork-stops));
+    --goldwork-w: 51.25rem;
+    --goldwork-h: 40rem;
     width: 51.25rem;
   }
 }
@@ -22564,7 +22782,9 @@ html[data-contrast="high"] .flourish {
   .goldwork--astrolabe {
     --goldwork-lines: url("/goldwork/astrolabe-wide.svg");
     --goldwork-silhouette: url("/goldwork/astrolabe-wide-ground.svg");
-    --goldwork-fit: right bottom / 56.25rem auto;
+    --goldwork-gold: radial-gradient(34.89% 56.07% at 76.11% 104.64%, var(--goldwork-stops));
+    --goldwork-w: 56.25rem;
+    --goldwork-h: 35rem;
     width: 56.25rem;
   }
 }
@@ -22735,6 +22955,18 @@ html[data-contrast="high"] .flourish {
   --goldwork-fit: right min(0rem, 100cqi - 19.5rem) top 0 / 24.375rem auto no-repeat, url("/goldwork/stars-foot.svg") right bottom / 24.375rem auto;
 }
 
+/* There the upper picture's stars twinkle; the lower one stays as it is */
+.goldwork--stars .goldwork__parts {
+  inset: 0 min(0rem, 100cqi - 19.5rem) auto auto;
+  width: 24.375rem;
+  height: 14.375rem;
+}
+
+.goldwork--stars[data-moving]::after {
+  --goldwork-mask: linear-gradient(transparent 0 0);
+  display: block;
+}
+
 @container goldwork (min-width: 44rem) {
   .goldwork--stars {
     --goldwork-lines: url("/goldwork/stars-middle.svg");
@@ -22747,6 +22979,16 @@ html[data-contrast="high"] .flourish {
 
   .goldwork--stars::after {
     --goldwork-fit: center / 100% 100%;
+  }
+
+  .goldwork--stars .goldwork__parts {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .goldwork--stars[data-moving]::after {
+    display: none;
   }
 }
 
@@ -22814,6 +23056,8 @@ html[data-contrast="high"] .flourish {
 .goldwork--noria {
   --goldwork-lines: url("/goldwork/noria-wide.svg");
   --goldwork-silhouette: url("/goldwork/noria-wide-ground.svg");
+  /* From the axle out, as the wheel turns (the middle and the reach of its layer in moving/noria-wide.json) */
+  --goldwork-gold: radial-gradient(60.88% 47.48% at 2.35% 46.79%, var(--goldwork-stops));
   top: 18rem;
   left: calc(50% - 50cqi + min(0rem, 50cqi - 45rem));
   width: 21.25rem;
@@ -22823,6 +23067,7 @@ html[data-contrast="high"] .flourish {
 .goldwork--noria-foot {
   --goldwork-lines: url("/goldwork/noria-foot.svg");
   --goldwork-silhouette: url("/goldwork/noria-foot-ground.svg");
+  --goldwork-gold: radial-gradient(21.76% 97.92% at 80.09% 95.83%, var(--goldwork-stops));
   right: 0;
   bottom: -0.125rem;
   width: 20.25rem;

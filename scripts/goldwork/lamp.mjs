@@ -4,7 +4,7 @@
  * Cairo and Damascus, and its light goes out from it in fine rays, like those of a shamsa, the little sun that
  * opens a manuscript, and is gone before the words.
  */
-import { dots, draw, ease, f, fill, go, group, mix, picture, ribbon, shapes, steps, straight, times, trace } from './tools.mjs';
+import { dots, draw, ease, f, fill, go, group, lift, mix, picture, ribbon, shapes, steps, straight, times, trace } from './tools.mjs';
 import { cable, hatched, plain, plait } from './bands.mjs';
 import { laid, parts } from './palmette.mjs';
 import { turned } from './vessel.mjs';
@@ -63,7 +63,7 @@ export function lamp(z = 1, { line = 1.15 } = {}) {
     group("clip-path='url(#a)'", sprig(neck, -64, 44, 0.44, 82), sprig(neck, 64, 44, 0.44, 82), sprig(neck, 0, 44, 0.44, 82), band(cable, neck, 8, 9, 7), band(plait, neck, 77, 10, 12), ruled(neck, 87, 6, 0.5)),
     edge(neck),
     /* its mouth, and the flame in it */
-    fill(shapes([mouth]), 0.52), fill(shapes([inside]), 0.16), draw(shapes([mouth, inside]), thin), fill(shapes([flame]), 0.42), fill(shapes([core]), 0.95), draw(shapes([flame]), line), ruled(neck, 0.4, 2.6, 0.7),
+    fill(shapes([mouth]), 0.52), fill(shapes([inside]), 0.16), draw(shapes([mouth, inside]), thin), lift('flame', fill(shapes([flame]), 0.42), fill(shapes([core]), 0.95), draw(shapes([flame]), line)), ruled(neck, 0.4, 2.6, 0.7),
     handles.map(({ d }) => fill(d, 0.5) + draw(d, thin)).join(''),
   ].join('');
 
@@ -109,8 +109,9 @@ export function light(c, r, { from, to, every, reach, needle = 2.6, line = 0.8 }
  * The lamp hung with its rim at `at`, k times its size, its chains going up to `top`; round `c`, `r` out, its
  * light. `strong` and `weak`: how clear the rays are where they begin and `far` from the middle.
  */
-function hung(box, { at: [x, y], k, top, lean = 10, c, r, rays, strong = 0.85, weak = 0.16, far, glow = 150, bright = 0.2 }) {
+function hung(box, { at: [x, y], k, top, lean = 10, c, r, sway, every, rays, strong = 0.85, weak = 0.16, far, glow = 150, bright = 0.2 }) {
   const body = lamp(k);
+  const swing = { sway, at: [x, top], every };
   const put = `translate(${f(x)} ${f(y)})`;
   const chains = body.hold.map(([a, b], i) => { const h = [x + a, y + b]; return links(h, [h[0] + (i ? -lean : lean), top]); });
   const [X, Y, W, H] = box.map(f);
@@ -119,16 +120,15 @@ function hung(box, { at: [x, y], k, top, lean = 10, c, r, rays, strong = 0.85, w
     gold: picture(
       box,
       [
-        `<circle cx='${f(x)}' cy='${f(y - 8)}' r='${glow}' fill='url(#h)' stroke='none'/>`,
-        group("mask='url(#q)'", light(c, r, rays)),
-        chains.map((q) => q.gold).join(''),
-        group(`transform='${put}'`, body.paint),
+        lift('light', `<circle cx='${f(x)}' cy='${f(y - 8)}' r='${glow}' fill='url(#h)' stroke='none'/>`, group("mask='url(#q)'", light(c, r, rays))),
+        lift('lamp', chains.map((q) => q.gold).join(''), group(`transform='${put}'`, body.paint)),
       ],
       { defs: body.defs + round('h', [x, y - 8], glow, [[0, bright], [0.4, bright * 0.45], [1, 0]]) + round('f', c, far, [[r / far, strong], [1, weak]]) + `<mask id='q' maskUnits='userSpaceOnUse' x='${X}' y='${Y}' width='${W}' height='${H}'><path d='${whole}' fill='url(#f)' stroke='none'/></mask>` },
     ),
     under:
       `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${X} ${Y} ${W} ${H}' width='${W}' height='${H}'>` +
-      `${chains.map((q) => q.ground).join('')}<path transform='${put}' d='${body.ground}' stroke='#000' stroke-width='6' stroke-linejoin='round'/></svg>`,
+      `${lift('lamp', chains.map((q) => q.ground).join(''), `<path transform='${put}' d='${body.ground}' stroke='#000' stroke-width='6' stroke-linejoin='round'/>`)}</svg>`,
+    moves: { light: { ...swing, breathe: 0.5, pulse: 5.2 }, lamp: swing, flame: { flicker: 0.07, at: [x, y + 7 * k], every: 4.6, in: 'lamp' } },
   };
 }
 
@@ -139,7 +139,7 @@ const hill = (a, at, wide) => Math.exp(-(((a - at) / wide) ** 2));
  *  in a tall band.) */
 export const wide = () =>
   hung([0, -400, 800, 1686], {
-    at: [246, 373], k: 0.67, top: -400, lean: 16, c: [245, 443], r: 114, far: 520, weak: 0.1,
+    at: [246, 373], k: 0.67, top: -400, lean: 16, c: [245, 443], r: 114, far: 520, weak: 0.1, sway: 0.8, every: 9,
     rays: { from: -180, to: 175, every: 5, reach: (a) => 44 * hill(a, 0, 34) + 316 * hill(Math.abs(a), 47, 15) + 17 * hill(Math.abs(a), 90, 20) + 130 * hill(Math.abs(a), 130, 20) + 44 * hill(Math.abs(a), 180, 30) },
   });
 
@@ -147,13 +147,13 @@ export const wide = () =>
  *  lights the room above them */
 export const middle = () =>
   hung([0, -60, 460, 260], {
-    at: [102, 46], k: 0.47, top: -60, lean: 7, c: [102, 98], r: 79, far: 340, weak: 0.12, glow: 120, bright: 0.24,
+    at: [102, 46], k: 0.47, top: -60, lean: 7, c: [102, 98], r: 79, far: 340, weak: 0.12, sway: 2.2, every: 7, glow: 120, bright: 0.24,
     rays: { from: -102, to: 36, every: 6, needle: 2.4, reach: (a) => 10 + 216 * hill(a, -32, 21) + 16 * hill(a, -84, 26) + 14 * hill(a, 14, 16) },
   });
 
 /** On a phone, smaller, close to the edge */
 export const small = () =>
   hung([0, -60, 390, 240], {
-    at: [55, 40], k: 0.45, top: -60, lean: 6, c: [55, 88], r: 69, far: 300, weak: 0.1, glow: 110, bright: 0.24,
+    at: [55, 40], k: 0.45, top: -60, lean: 6, c: [55, 88], r: 69, far: 300, weak: 0.1, sway: 2, every: 7, glow: 110, bright: 0.24,
     rays: { from: -102, to: -6, every: 6, needle: 2.3, reach: (a) => 8 + 196 * hill(a, -41, 17) + 14 * hill(a, -86, 24) },
   });

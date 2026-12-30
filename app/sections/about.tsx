@@ -1,5 +1,6 @@
 'use client'
 import React, { useState, useEffect, useRef } from 'react'
+import Goldwork from '@/app/components/goldwork'
 
 const AboutSection = () => {
   const [isVisible, setIsVisible] = useState(false)
@@ -26,7 +27,7 @@ const AboutSection = () => {
   return (
     <section ref={sectionRef} className="section-parchment about-section">
       {/* The gate: "I am the city of knowledge and Ali is its gate" (hadith) */}
-      <span className="goldwork goldwork--gate" aria-hidden="true" />
+      <Goldwork className="goldwork--gate" />
 
       <div className="section-container section-container--relative">
         <div className="about-content-grid">

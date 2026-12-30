@@ -1,4 +1,4 @@
-// Display settings (text size, colour-blind palette, high contrast), kept on this device.
+// Display settings (text size, colour-blind palette, high contrast, still drawings), kept on this device.
 //
 // localStorage holds the settings, and a cookie mirrors them, so they survive if either is cleared.
 // After each change the cookie is also set again by the server (app/api/display-settings): Safari keeps
@@ -23,9 +23,11 @@ export interface DisplaySettings {
   textSize: TextSize;
   colorBlind: boolean;
   highContrast: boolean;
+  /** The gold line drawings don't move (app/components/goldwork.tsx) */
+  stillDrawings: boolean;
 }
 
-export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = { textSize: 'md', colorBlind: false, highContrast: false };
+export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = { textSize: 'md', colorBlind: false, highContrast: false, stillDrawings: false };
 
 export const DISPLAY_SETTINGS_STORAGE_KEY = 'nb-display-settings';
 const COOKIE_NAME = 'nb_display';
@@ -43,19 +45,25 @@ export function parseDisplaySettings(raw: unknown): DisplaySettings | null {
     textSize: isTextSize(value.textSize) ? value.textSize : 'md',
     colorBlind: value.colorBlind === true,
     highContrast: value.highContrast === true,
+    stillDrawings: value.stillDrawings === true,
   };
 }
 
 const encodeCookie = (settings: DisplaySettings) =>
-  `${settings.textSize}.${settings.colorBlind ? 1 : 0}.${settings.highContrast ? 1 : 0}`;
+  `${settings.textSize}.${settings.colorBlind ? 1 : 0}.${settings.highContrast ? 1 : 0}.${settings.stillDrawings ? 1 : 0}`;
 
 function decodeCookie(value: string): DisplaySettings | null {
-  const [textSize, colorBlind, highContrast] = value.split('.');
-  return parseDisplaySettings({ textSize, colorBlind: colorBlind === '1', highContrast: highContrast === '1' });
+  const [textSize, colorBlind, highContrast, stillDrawings] = value.split('.');
+  return parseDisplaySettings({
+    textSize,
+    colorBlind: colorBlind === '1',
+    highContrast: highContrast === '1',
+    stillDrawings: stillDrawings === '1',
+  });
 }
 
 export const isDefaultDisplaySettings = (settings: DisplaySettings) =>
-  settings.textSize === 'md' && !settings.colorBlind && !settings.highContrast;
+  settings.textSize === 'md' && !settings.colorBlind && !settings.highContrast && !settings.stillDrawings;
 
 export function readDisplaySettings(): DisplaySettings {
   if (typeof window === 'undefined') return DEFAULT_DISPLAY_SETTINGS;
@@ -85,6 +93,8 @@ export function applyDisplaySettings(settings: DisplaySettings) {
   else root.removeAttribute('data-palette');
   if (settings.highContrast) root.setAttribute('data-contrast', 'high');
   else root.removeAttribute('data-contrast');
+  if (settings.stillDrawings) root.setAttribute('data-motion', 'off');
+  else root.removeAttribute('data-motion');
 }
 
 export function saveDisplaySettings(settings: DisplaySettings) {
@@ -111,14 +121,15 @@ var sizes=${JSON.stringify(TEXT_SIZES.map(size => size.value))};
 var s=null;
 try{s=JSON.parse(localStorage.getItem(${JSON.stringify(DISPLAY_SETTINGS_STORAGE_KEY)})||'null');}catch(e){}
 var m=document.cookie.match(/(?:^|; )${COOKIE_NAME}=([^;]*)/),c=m?decodeURIComponent(m[1]):'';
-if(!s||typeof s!=='object'){if(c){var p=c.split('.');s={textSize:p[0],colorBlind:p[1]==='1',highContrast:p[2]==='1'};}}
+if(!s||typeof s!=='object'){if(c){var p=c.split('.');s={textSize:p[0],colorBlind:p[1]==='1',highContrast:p[2]==='1',stillDrawings:p[3]==='1'};}}
 if(!s||typeof s!=='object')return;
-var t=sizes.indexOf(s.textSize)>-1?s.textSize:'md',cb=s.colorBlind===true,hc=s.highContrast===true;
+var t=sizes.indexOf(s.textSize)>-1?s.textSize:'md',cb=s.colorBlind===true,hc=s.highContrast===true,sd=s.stillDrawings===true;
 var r=document.documentElement;
 if(t!=='md')r.setAttribute('data-text-size',t);
 if(cb)r.setAttribute('data-palette','cvd');
 if(hc)r.setAttribute('data-contrast','high');
-var v=t+'.'+(cb?1:0)+'.'+(hc?1:0);
+if(sd)r.setAttribute('data-motion','off');
+var v=t+'.'+(cb?1:0)+'.'+(hc?1:0)+'.'+(sd?1:0);
 if(v!==c){document.cookie='${COOKIE_NAME}='+encodeURIComponent(v)+'; path=/; max-age=${COOKIE_MAX_AGE}; SameSite=Lax';
 try{fetch('${PERSIST_URL}',{method:'POST',keepalive:true}).catch(function(){});}catch(e){}}
 }catch(e){}})();`;

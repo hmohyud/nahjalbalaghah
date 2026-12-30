@@ -5,7 +5,7 @@
  * were made for the Kaʿba; a wooden one, whose pegs lift the pins of the bolt; and a small one with a twisted shank.
  * Their cord comes in from the window's edge, sags under them and runs out in a thread over the title.
  */
-import { add, beside, cell, draw, f, flow, go, group, mix, part, picture, ribbon, shapes, steps, straight, times, trace } from './tools.mjs';
+import { add, beside, cell, draw, f, flow, go, group, lift, mix, part, picture, ribbon, shapes, steps, straight, times, trace } from './tools.mjs';
 import { cable, hatched, plait, star } from './bands.mjs';
 import { box, mirror } from './build.mjs';
 import { inset, laid, parts } from './palmette.mjs';
@@ -109,21 +109,24 @@ export function tassel(long, z = 1, line = 0.8) {
 }
 
 /** The bunch: a ring round `c`, `r` wide, and on it `hung`: [what, degrees from straight down], from the back to the
- *  front. `cord`: the line of its cord and where on it, 0 to 1, the ring hangs; `more`: what else hangs, [what, x, y] */
-function scene(frame, { c, r, w, cord, more = [], hung, veils, line = 1.1 }) {
+ *  front. `cord`: the line of its cord and where on it, 0 to 1, the ring hangs; `more`: what else hangs, [what, x, y];
+ *  `lying`: it does not hang, and nothing swings */
+function scene(frame, { c, r, w, cord, more = [], hung, veils, line = 1.1, lying }) {
   const band = (from, to) => ribbon(steps(60, from, to).map((a) => go(c, a, r)), r * 0.2);
   const hoop = shapes([circle(c, r * 1.1)]) + shapes([circle(c, r * 0.9).reverse()]);
   const things = hung.map(([q, deg]) => { const p = go(c, 90 + deg, r); return [`transform='translate(${f(p[0])} ${f(p[1])})rotate(${deg})'`, q, deg]; });
   const others = more.map(([q, x, y]) => [`transform='translate(${x} ${y})'`, q]);
   const rope = (points) => cable(points, w, { long: w * 0.95, ground: 0.26, rule: line * 0.75, thin: line * 0.7 });
   const l = cord && trace(cord[0], 3);
+  const swing = (name, ...paint) => (lying ? paint.flat(9).join('') : lift(name, paint));
   return {
+    moves: lying ? undefined : Object.fromEntries([...hung.map(([, deg], i) => [`key-${i}`, { sway: 2.4 - i * 0.4, at: go(c, 90 + deg, r), every: 5.4 + i * 0.9, late: i * 0.5 }]), ...more.map(([, x, y], i) => [`more-${i}`, { sway: 2.6, at: [x, y], every: 5, late: 0.8 }])]),
     under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${frame.join(' ')}' width='${frame[2]}' height='${frame[3]}'><path d='${hoop}'/>${[...others, ...things].map(([t, q]) => `<path ${t} d='${q.ground}'/>`).join('')}</svg>`,
     gold: picture(frame, [
       // the cord goes through the ring: before it on the left, behind it on the right
       cord ? rope(part(l, cord[1], 1)) : '', cell(hoop, 0.36, line), cord ? rope(part(l, 0, cord[1])) : '',
-      others.map(([t, q]) => group(t, ...q.paint.flat(9))),
-      things.map(([t, q, deg]) => group(t, ...q.paint.flat(9)) + cell(shapes([band(90 + deg + 1, 90 + deg + 17)]), 0.36, line)),
+      others.map(([t, q], i) => swing(`more-${i}`, group(t, ...q.paint.flat(9)))),
+      things.map(([t, q, deg], i) => swing(`key-${i}`, group(t, ...q.paint.flat(9))) + cell(shapes([band(90 + deg + 1, 90 + deg + 17)]), 0.36, line)),
     ], { veils }),
   };
 }
@@ -139,7 +142,7 @@ export const wide = () =>
 /** On a tablet the room between the header and the form is low and wide: there it lies at the window's edge, spread out */
 export const middle = () =>
   scene([-300, 0, 300, 172], {
-    c: [-26, 52], r: 21, w: 4.6, line: 1.05,
+    c: [-26, 52], r: 21, w: 4.6, line: 1.05, lying: true,
     hung: [[starred(52, 0.84), 99], [wood(146, 0.84), 40], [brass(84, 0.8), 70]],
     veils: [{ from: [-150, 0], to: [-290, 0], stops: [[0, 1], [0.5, 0.6], [1, 0.12]] }],
   });

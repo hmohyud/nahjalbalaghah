@@ -6,7 +6,7 @@
  * the medallions that count the verses. The lines are ruled wide apart and still empty; the long-nibbed reed
  * lies ready where the first of them begins, on the right, and the inkpot stands open beside the book.
  */
-import { add, between, cell, dist, draw, ease, f, fill, flow, go, group, mix, picture, ruler, shapes, steps, times, trace, veil, wash } from './tools.mjs';
+import { add, between, cell, dist, draw, ease, f, fill, flow, go, group, lift, mix, picture, ruler, shapes, steps, times, trace, veil, wash } from './tools.mjs';
 import { hatched, plain, plait } from './bands.mjs';
 import { laid, parts } from './palmette.mjs';
 import { turned } from './vessel.mjs';
@@ -108,6 +108,9 @@ export function inkpot([x, y], z = 1, { line = 1.1 } = {}) {
 
 /* ------------------------------------------------------------------ the three pictures */
 
+/** The leaves that stand up lift a little and settle again, about the back of the book */
+const raised = (turning, E, o) => turning.map(([l, q], i) => lift(`leaf-${i}`, sheet(leaf(l, E), { ...q, ...o })));
+const lifting = (turning) => Object.fromEntries(turning.map(([l], i) => [`leaf-${i}`, { sway: 0.8 - i * 0.08, at: l[0], every: 7.4 + i * 1.4, late: i * 0.6 }]));
 const ground = ([x, y, w, h], sheets, things = []) =>
   `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${x} ${y} ${w} ${h}' width='${w}' height='${h}'><path d='${shapes(sheets.map(([line, deep]) => leaf(line, deep).field(0, 1, 0, 1)))}'/>${things.map((g) => (typeof g === 'string' ? `<path d='${g}'/>` : `<path transform='translate(${g.at.join(' ')})' d='${g.d}'/>`)).join('')}</svg>`;
 
@@ -131,10 +134,11 @@ export const wide = () => {
   const pen = reed([464, 409], [668, 339], 6.6);
   const box = [-660, 58, 1530, 486];
   return {
+    moves: lifting(turning),
     under: ground(box, [[flat, F], [other, O], ...turning.map(([l]) => [l, E])], [pen.ground, pot.ground]),
     gold: picture(box, [
       bulk(other, O, 6, 2.4, -3), sheet(leaf(other, O), { lines: 6, margin: [0.12, 0.88, 0.14, 0.9] }),
-      turning.map(([l, o]) => sheet(leaf(l, E), o)),
+      raised(turning, E),
       bulk(flat, F, 6, 2.4, 3), sheet(leaf(flat, F), { tone: 0.03, lines: 5, margin: [0.12, 0.87, 0.14, 0.88], mark: [19, 0.2] }),
       veil('a', box, [150, 0], [610, 0], [[0, 1], [1, 0.62]]),
       draw('M646 471H870', 0.9), veil('b', [780, 469, 92, 4], [790, 0], [870, 0], [[0, 1], [1, 0]]), pot.paint, pen.paint,
@@ -157,9 +161,10 @@ export const middle = () => {
   const pen = reed([-292, 266], [-118, 214], 4.8);
   const box = [-420, 42, 420, 276];
   return {
+    moves: lifting(turning),
     under: ground(box, [[flat, F], ...turning.map(([l]) => [l, E])], [pen.ground]),
     gold: picture(box, [
-      turning.map(([l, o]) => sheet(leaf(l, E), o)),
+      raised(turning, E),
       bulk(flat, F, 5, 2, -2), sheet(leaf(flat, F), { tone: 0.03, lines: 4, margin: [0.12, 0.86, 0.14, 0.88], mark: [14, 0.22] }),
       veil('a', box, [-110, 0], [-400, 0], [[0, 1], [1, 0.62]]), pen.paint,
     ]),
@@ -180,9 +185,10 @@ export const small = () => {
   const box = [-244, 42, 244, 204];
   const drawn = { thin: 0.6, edge: 1.1 };
   return {
+    moves: lifting(turning),
     under: ground(box, [[flat, F], ...turning.map(([l]) => [l, E])], [pen.ground]),
     gold: picture(box, [
-      turning.map(([l, o]) => sheet(leaf(l, E), { ...o, ...drawn })),
+      raised(turning, E, drawn),
       bulk(flat, F, 4, 1.6, -1.4), sheet(leaf(flat, F), { tone: 0.03, lines: 3, margin: [0.12, 0.84, 0.14, 0.86], mark: [10, 0.24], ...drawn }),
       veil('a', box, [-70, 0], [-236, 0], [[0, 1], [1, 0.66]]), pen.paint,
     ]),

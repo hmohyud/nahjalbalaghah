@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { Mail, User, MessageCircle, Info, ShieldCheck, Send, CheckCircle } from 'lucide-react';
 import { CONTACT_EMAIL, contactMailto, sendContactMessage } from '@/lib/contact';
+import Goldwork from '@/app/components/goldwork';
 
 const whyContact = [
   {
@@ -81,7 +82,7 @@ const ContactFormSection = () => {
             {/* Contact Details */}
             <div className="contact-form__details">
               {/* "Offer hospitality in it to guests" (Oration 207, on a large house) */}
-              <span className="goldwork goldwork--coffee" aria-hidden="true" />
+              <Goldwork className="goldwork--coffee" />
               <div className="contact-form__detail-row">
                 <div className="contact-form__detail-icon-box">
                   <Mail className="w-5 h-5 contact-form__detail-icon" />

@@ -3,7 +3,7 @@
  * missing saddlebags about which he inquires" (Nahj al-Balāghah, Oration 180). A camel saddle of the Arabs, set down on the
  * sand, and on it the bags, woven in bands as the women of the tents weave them; the halter lies empty.
  */
-import { add, between, cell, draw, f, flow, go, group, mix, picture, ribbon, shapes, steps, straight, times, trace, wash } from './tools.mjs';
+import { add, between, cell, draw, f, flow, go, group, lift, mix, picture, ribbon, shapes, steps, straight, times, trace, wash } from './tools.mjs';
 import { cable } from './bands.mjs';
 import { tassel } from './keys.mjs';
 import { vessel } from './vessels.mjs';
@@ -71,7 +71,10 @@ function load(z, line, fine = true) {
   const hung = times(n, (i) => bag((i + 0.5) / n, 0.98));
   const t = tassel(fine ? 54 : 40, (fine ? 0.74 : 1.1) * z, thin);
   out.ground.push(...hung.map((p) => ({ d: t.ground, t: `transform='translate(${f(p[0])} ${f(p[1])})'` })));
-  out.paint.push(...hung.map((p) => group(`transform='translate(${f(p[0])} ${f(p[1])})'`, [t.paint].flat(9).join(''))));
+  const tassels = hung.map((p) => group(`transform='translate(${f(p[0])} ${f(p[1])})'`, [t.paint].flat(9).join('')));
+  // (in the smallest they are too small to be seen moving)
+  out.paint.push(...(fine ? tassels.map((q, i) => lift(`tassel-${i}`, q)) : tassels));
+  if (fine) out.moves = ([x, y]) => Object.fromEntries(hung.map((p, i) => [`tassel-${i}`, { sway: 3.6, at: add(p, [x, y]), every: 4.2 + ((i * 1.7) % 2.1), late: (i * 0.9) % 1.7 }]));
   out.ground.push(edge);
   out.paint.push(woven(bag, fine
     ? [[0, 0.05, 1, 'stripe'], [0.05, 0.15, 19, 'teeth'], [0.15, 0.19, 1, 'pale'], [0.19, 0.23, 1, 'stripe'], [0.23, 0.46, 8, 'lozenges'], [0.46, 0.5, 1, 'stripe'], [0.5, 0.63, 15, 'zigzag'], [0.63, 0.67, 1, 'stripe'], [0.67, 0.86, 10, 'lozenges'], [0.86, 0.9, 1, 'pale'], [0.9, 1, 19, 'teeth']]
@@ -104,8 +107,10 @@ function halter([x, y], r, w, line, end, { rounds = 4, k = 0.27, tuft = 0.6 } = 
 const sand = (list, w) => draw(flow(list.map(([a, b, y, s = 2]) => trace([[a, y], [mix(a, b, 0.3), y - s], [mix(a, b, 0.62), y - s * 0.2], [b, y - s * 0.6]], 5))), w, 0.85);
 
 function scene(frame, things, extra, veils) {
+  const [load, at] = things[0];
   const layer = (g, t) => [g].flat(9).map((q) => (typeof q === 'string' ? `<path ${t} d='${q}'/>` : `<g ${t}><path ${q.t} d='${q.d}'/></g>`)).join('');
   return {
+    moves: load.moves?.(at),
     under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${frame.join(' ')}' width='${frame[2]}' height='${frame[3]}'>${things.map(([q, [x, y]]) => layer(q.ground, `transform='translate(${f(x)} ${f(y)})'`)).join('')}</svg>`,
     gold: picture(frame, [extra, things.map(([q, [x, y]]) => group(`transform='translate(${f(x)} ${f(y)})'`, [q.paint].flat(9).join('')))], { veils }),
   };

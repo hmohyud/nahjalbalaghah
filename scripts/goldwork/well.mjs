@@ -4,7 +4,7 @@
  * the Arab lands: two piers of brick, a beam across them, a wheel for the rope, a mouth of carved marble, and a
  * bucket of leather that comes up full.
  */
-import { add, cell, draw, f, flow, go, group, mix, picture, ribbon, ruler, shapes, steps, straight, times, trace, wash } from './tools.mjs';
+import { add, cell, draw, f, flow, go, group, lift, mix, picture, ribbon, ruler, shapes, steps, straight, times, trace, wash } from './tools.mjs';
 import { cable, hatched, plait } from './bands.mjs';
 import { laid, parts } from './palmette.mjs';
 import { vessel } from './vessels.mjs';
@@ -64,7 +64,7 @@ function bucket(z, line, fine) {
       cell(shapes([rim(R)]), 0.36, line), cell(shapes([rim(R * 0.87, 0, 360, y0 + 1.6)]), 0.05, thin), draw(flow([rim(R * 0.62, 20, 150, y0 + 1.8), rim(R * 0.5, 200, 330, y0 + 1.6), rim(R * 0.3, 0, 130, y0 + 1.8)]), thin * 0.8),
       stick(loops[0], loops[2]), stick(loops[1], loops[3]), draw([string(loops[2]), string(loops[3])].join(''), 1.7 * Math.max(0.7, z), 0.8),
       cell(shapes([steps(20, 0, 360).map((a) => { const q = go([0, 0], a, 1); return [q[0] * 4.6 * z, (3 + q[1] * 5) * z]; })]), 0.5, thin), draw(flow([S([[-3.8, 0.6], [3.8, 4.6]]), S([[-3.8, 3.8], [2.6, 7.2]])]), thin * 0.8),
-      cell(drops.slice(0, fine ? 6 : 3).join(''), 0.3, thin * 0.8),
+      ...(fine ? [[0, 5], [2, 3], [4, 1]] : [[0], [1], [2]]).map((q, i) => lift(`drops-${i}`, cell(q.map((k) => drops[k]).join(''), 0.3, thin * 0.8))),
     ],
   };
 }
@@ -122,7 +122,11 @@ function mouth(x, y, r, h, k, line) {
 
 const rope = (points, w, line) => cable(trace(points, 2.5), w, { long: w * 1.15, ground: 0.28, rule: line * 0.72, thin: line * 0.62 });
 
-const scene = (frame, ground, parts, veils) => ({
+/** What moves: the bucket on its rope from `at`, and what runs over from it, z times its size */
+const swings = (at, z, sway) => ({ bucket: { sway, at, every: 6.4 }, ...Object.fromEntries([3.1, 3.9, 4.7].map((every, i) => [`drops-${i}`, { fall: [0, 52 * z], every, late: 0.6 + i * 1.1 }])) });
+
+const scene = (frame, ground, parts, veils, moves) => ({
+  moves,
   under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${frame.join(' ')}' width='${frame[2]}' height='${frame[3]}'>${ground.map((g) => (g.startsWith('<') ? g : `<path d='${g}'/>`)).join('')}</svg>`,
   gold: picture(frame, parts, { veils }),
 });
@@ -144,10 +148,10 @@ export const wide = () => {
     far.paint, m.paint, near.paint,
     // the rope: from the pier, where it is made fast, over the wheel, and down to the bucket
     rope([[-308, 214], [-262, 176], [-214, 130], go(c, 208, r + 1.4)], 4.6, line), rope([[-338.5, 207], [-322, 211.6], [-306, 209]], 4.6, line), rope([[-338.5, 214], [-322, 218.6], [-306, 215.6]], 4.6, line),
-    w.paint, rope(steps(16, 206, 360).map((a) => go(c, a, r + 1.2)), 4.6, line), rope([[x + r + 1.2, 74], [x + r, 140], [at[0], at[1] + 3]], 4.6, line),
+    w.paint, rope(steps(16, 206, 360).map((a) => go(c, a, r + 1.2)), 4.6, line), lift('bucket', rope([[x + r + 1.2, 74], [x + r, 140], [at[0], at[1] + 3]], 4.6, line)),
     trunk.paint, w.fork,
-    group(`transform='translate(${at.join(' ')})'`, b.paint.flat(9).join('')),
-  ], [{ from: [0, 440], to: [0, 486], stops: [[0, 1], [1, 0.25]] }]);
+    lift('bucket', group(`transform='translate(${at.join(' ')})'`, b.paint.flat(9).join(''))),
+  ], [{ from: [0, 440], to: [0, 486], stops: [[0, 1], [1, 0.25]] }], swings([x + r + 1.2, 74], 1, 2));
 };
 
 /** On a smaller window: the beam from the window's edge, the wheel and the bucket, above the box */
@@ -165,8 +169,8 @@ function hoist(frame, { x0, y, h, c, r, z, drop, line }) {
   const tie = x0 + h * 1.6;
   return scene(frame, [trunk.ground, w.ground, `<path transform='translate(${at.map(f).join(' ')})' d='${b.ground}'/>`], [
     rope([[tie, y + h * 0.5], [mix(tie, c[0], 0.3), y + h * 0.5 + r * 1.1], [mix(tie, c[0], 0.64), c[1] + r * 0.62], go(c, 196, r + t * 0.3)], t, line),
-    w.paint, rope(steps(16, 194, 360).map((a) => go(c, a, r + t * 0.26)), t, line), rope([[c[0] + r + t * 0.26, c[1]], [at[0], at[1] + 2]], t, line),
+    w.paint, rope(steps(16, 194, 360).map((a) => go(c, a, r + t * 0.26)), t, line), lift('bucket', rope([[c[0] + r + t * 0.26, c[1]], [at[0], at[1] + 2]], t, line)),
     trunk.paint, w.fork, [-0.45, 0.45].map((d) => rope([[tie + d * t * 1.6 - 1, y - h * 0.5], [tie + d * t * 1.6 + 1.6, y], [tie + d * t * 1.6 - 1, y + h * 0.56]], t * 0.9, line)),
-    group(`transform='translate(${at.map(f).join(' ')})'`, b.paint.flat(9).join('')),
-  ], [{ from: [x0 + (c[0] - x0) * 0.6, 0], to: [x0 - h, 0], stops: [[0, 1], [1, 0.45]] }]);
+    lift('bucket', group(`transform='translate(${at.map(f).join(' ')})'`, b.paint.flat(9).join(''))),
+  ], [{ from: [x0 + (c[0] - x0) * 0.6, 0], to: [x0 - h, 0], stops: [[0, 1], [1, 0.45]] }], swings([c[0] + r + t * 0.26, c[1]], z * 0.6, 3));
 }

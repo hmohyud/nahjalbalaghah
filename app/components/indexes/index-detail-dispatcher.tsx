@@ -25,6 +25,7 @@ import { findForm, wordForms, type WordForm } from '@/app/utils/index-words';
 import { compareNumbers, snippet, type SnippetPart } from '@/app/utils/search';
 import { isArabicText } from '@/app/utils/text-formatting';
 import { cleanReferences, parseTextReference } from '@/app/utils/text-reference';
+import Goldwork from '@/app/components/goldwork';
 
 type Language = 'english' | 'arabic';
 
@@ -363,7 +364,7 @@ export default function IndexDetailDispatcher() {
 
             {/* "Wisdom is his own lost camel that he seeks, his own missing saddlebags about which he inquires" (Oration 180) */}
             <div className="index-detail__rest" aria-hidden="true">
-                <span className="goldwork goldwork--saddlebags" />
+                <Goldwork className="goldwork--saddlebags" />
             </div>
         </div>
     );

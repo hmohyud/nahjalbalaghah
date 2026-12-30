@@ -13,6 +13,7 @@ import { Marked } from '@/app/components/marked';
 import { useIndexFilters } from '@/app/hooks/useIndexFilters';
 import { normalizeForSort, normalizeArabic } from '@/app/utils/text-formatting';
 import { filterByWords } from '@/app/utils/word-filter';
+import Goldwork from '@/app/components/goldwork';
 
 const FILTERS = { word_arabic: '', startsWith_arabic: '' };
 
@@ -89,7 +90,7 @@ export default function ReligiousConceptsContent() {
   return (
     <div className="index-content goldwork-host">
       {/* "Justice means balanced behavior" (Saying 216) */}
-      <span className="goldwork goldwork--balance" aria-hidden="true" />
+      <Goldwork className="goldwork--balance" />
       {/* Hero Section */}
       <div className="index-content__hero">
         <div className="index-content__container">

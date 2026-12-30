@@ -3,7 +3,7 @@
  * whatever is sown." A gourd vine, the yaqṭīn of the gardens of Arabia, from the seed to the fruit: along a furrow it opens,
  * bends up and unfolds, then climbs at the window's edge and runs out over the page, its gourds hanging from it.
  */
-import { add, beside, blade, cell, chance, draw, fill, flow, go, mix, ribbon, ruler, shapes, steps, times, trace, wash } from './tools.mjs';
+import { add, beside, blade, cell, chance, draw, fill, flow, go, mix, moving, ribbon, ruler, shapes, steps, times, trace, wash } from './tools.mjs';
 import { turned } from './vessel.mjs';
 import { MIDDLE, SMALL, WIDE, onPage, thinning } from './page.mjs';
 
@@ -67,8 +67,8 @@ const leaves = (v, list, line, fine) => list.map(([s, k, deg, long, size, o]) =>
   const d = shapes([ribbon(stalk, (t) => mix(size * 0.055, size * 0.04, t) + 0.6)]);
   return [{ ground: d, paint: cell(d, 0.3, line * 0.8) }, leaf(e, (o?.to ?? ruler(stalk).at(1).deg), size, { side: k, ...o }, line, fine)];
 });
-/** Where a gourd hangs: a stalk down from the vine */
-const hanging = (v, s, [x, y], z, turn, any, line) => { const m = v.at(s).p; const l = trace([m, add(m, [(x - m[0]) * 0.75, (y - m[1]) * 0.35]), [x, y]], 2); const d = shapes([ribbon(l, 2.6 * z + 0.8)]); return [{ ground: d, paint: cell(d, 0.34, line * 0.8) }, gourd([x, y], z, turn, any, line)]; };
+/** Where a gourd hangs: a stalk down from the vine, on which it swings, the larger the more slowly */
+const hanging = (v, s, [x, y], z, turn, any, line) => { const m = v.at(s).p; const l = trace([m, add(m, [(x - m[0]) * 0.75, (y - m[1]) * 0.35]), [x, y]], 2); const d = shapes([ribbon(l, 2.6 * z + 0.8)]); return moving(`gourd${x}`, { sway: 2.1, at: m, every: 5 + 2.2 * z, late: 1.4 - z }, { ground: d, paint: cell(d, 0.34, line * 0.8) }, gourd([x, y], z, turn, any, line)); };
 
 /** From the seed to the first leaf, along a furrow: at x, y, the size z */
 const seed = ([x, y], z, line) => { const d = shapes([[[-9, 0], [-5, -4.4], [3, -4.6], [8, -2.6], [9, 0], [8, 2.6], [3, 4.6], [-5, 4.4], [-9, 0]].map(([a, b]) => [x + a * z, y + b * z])]); return { ground: d, paint: [cell(d, 0.3, line), draw(flow([[[x - 6.4 * z, y], [x + 6 * z, y]]]), line * 0.6)] }; };

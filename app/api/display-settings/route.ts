@@ -6,7 +6,8 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const COOKIE_NAME = 'nb_display';
 const COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
-const VALUE = /^(?:sm|md|lg|xl|xxl)\.[01]\.[01]$/;
+// (three fields before the drawings could be stilled)
+const VALUE = /^(?:sm|md|lg|xl|xxl)\.[01]\.[01](?:\.[01])?$/;
 
 export function POST(request: NextRequest) {
   const response = new NextResponse(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });

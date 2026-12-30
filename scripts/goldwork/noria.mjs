@@ -3,7 +3,7 @@
  * the sayings (Nahj al-Balāghah, 0.5). A noria, the great wheel of the rivers of Syria and Iraq that the stream itself
  * turns: it lifts the water in the boxes of its rim. The stream is that of the spring beside the third section.
  */
-import { add, cell, chance, draw, f, fill, flow, go, mix, picture, ribbon, shapes, steps, straight, times, trace, wash } from './tools.mjs';
+import { add, cell, chance, draw, extra, f, fill, flow, go, lift, mix, picture, ribbon, shapes, steps, straight, times, trace, wash } from './tools.mjs';
 import { plain } from './bands.mjs';
 import { woven } from './weave.mjs';
 
@@ -71,7 +71,8 @@ export const wide = () => {
   const lines = [[level, -4, 340, 1.4, 70], [level + 13, -4, 84, 1.5, 60], [level + 14, 176, 300, 1.5, 64], [level + 25, 30, 150, 1.6, 66], [level + 27, 190, 322, 1.6, 70], [level + 38, -4, 96, 1.7, 72], [level + 41, 128, 250, 1.7, 70], [level + 53, 40, 172, 1.8, 76], [level + 56, 214, 316, 1.8, 74], [level + 68, -4, 118, 1.8, 80], [level + 71, 150, 262, 1.8, 80]].map((q) => flowing(...q));
   return {
     under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 -204 340 436' width='340' height='436'><path ${put} d='${w.ground}'/><path d='${water}'/></svg>`,
-    gold: picture([0, -204, 340, 436], [stones, `<g ${put}>${w.paint.join('')}</g>`, draw(flow(falls), line * 0.75, 0.9), cell(drops.join(''), 0.2, line * 0.6), fill(water, 0), draw(flow([...lines, ...rings]), line * 0.8)], { veils: [{ from: [0, 176], to: [0, 230], stops: [[0, 1], [1, 0.1]] }, { from: [230, 0], to: [334, 0], stops: [[0, 1], [1, 0.2]] }] }),
+    moves: { wheel: { turn: -1, at: c, every: 110 }, falling: { flow: [0, 54], every: 1.9, deep: 0.8 }, ...Object.fromEntries([2.9, 3.7, 4.3].map((every, i) => [`drops-${i}`, { fall: [2, 70], every, late: i * 0.9 }])), running: { flow: [96, 0], every: 5, deep: 0.6 } },
+    gold: picture([0, -204, 340, 436], [stones, lift('wheel', `<g ${put}>${w.paint.join('')}</g>`), draw(flow(falls), line * 0.75, 0.9), extra('falling', draw(flow(falls), line * 2.4)), [0, 1, 2].map((i) => lift(`drops-${i}`, cell(drops.filter((_, k) => k % 3 === i).join(''), 0.2, line * 0.6))), fill(water, 0), draw(flow([...lines, ...rings]), line * 0.8), extra('running', draw(flow(lines), line * 2.4))], { veils: [{ from: [0, 176], to: [0, 230], stops: [[0, 1], [1, 0.1]] }, { from: [230, 0], to: [334, 0], stops: [[0, 1], [1, 0.2]] }] }),
   };
 };
 
@@ -85,7 +86,8 @@ export const foot = () => {
   const lines = [[-8.8, -214, 0, 0.6, 34], [-5.2, -168, -72, 0.6, 30], [-5.4, -26, 0, 0.5, 26], [-2, -122, 0, 0.6, 32], [-2.2, -206, -150, 0.6, 30]].map(flowing);
   const water = straight([...flowing([-8.8, -214, 0, 0.6, 34]), [0, 4], [-214, 4]], true);
   return {
-    under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='-216 -46 216 48' width='216' height='48'><path ${put} d='${w.ground}'/></svg>`,
-    gold: picture([-216, -46, 216, 48], [`<g ${put}>${w.paint.join('')}</g>`, fill(water, 0), draw(flow(lines), line * 1.1)], { veils: [{ from: [-96, 0], to: [-214, 0], stops: [[0, 1], [1, 0.2]] }] }),
+    under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='-216 -46 216 48' width='216' height='48'><path ${put} d='${w.ground}'/><path d='${water}'/></svg>`,
+    moves: { wheel: { turn: -1, at: c, every: 110 }, running: { flow: [-60, 0], every: 5, deep: 0.6 } },
+    gold: picture([-216, -46, 216, 48], [lift('wheel', `<g ${put}>${w.paint.join('')}</g>`), fill(water, 0), draw(flow(lines), line * 1.1), extra('running', draw(flow(lines), line * 3))], { veils: [{ from: [-96, 0], to: [-214, 0], stops: [[0, 1], [1, 0.2]] }] }),
   };
 };

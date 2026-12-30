@@ -13,6 +13,7 @@ import { ClosestNote, Marked, groupLabels } from '@/app/components/marked';
 import { useIndexFilters } from '@/app/hooks/useIndexFilters';
 import { normalizeForSort } from '@/app/utils/text-formatting';
 import { filterByWords } from '@/app/utils/word-filter';
+import Goldwork from '@/app/components/goldwork';
 
 const FILTERS = { word_english: '', startsWith_english: '' };
 
@@ -90,7 +91,7 @@ export default function IndexTermsContent() {
   return (
     <div className="index-content goldwork-host">
       {/* "A bottomless ocean" (Raḍī, 0.4), and "a Dārī sail hoisted by a boatman" (Oration 163) */}
-      <span className="goldwork goldwork--dhow" aria-hidden="true" />
+      <Goldwork className="goldwork--dhow" />
       {/* Hero Section */}
       <div className="index-content__hero">
         <div className="index-content__container">

@@ -9,6 +9,7 @@ import { editionInfo } from '@/app/utils/editions';
 import EditionPicker from '@/app/components/edition-picker';
 import { Skeleton, SkeletonRegion } from '@/app/components/skeleton';
 import { HomeEditionProvider, useHomeEdition } from '@/app/sections/home-edition';
+import Goldwork from '@/app/components/goldwork';
 
 type Kind = 'orations' | 'letters';
 const KINDS: Kind[] = ['orations', 'letters'];
@@ -196,7 +197,7 @@ function Timeline() {
   return (
     <div className="timeline-page goldwork-host">
       {/* "By their measure, he showed the reckoning and calculation of years" (Nahj al-Balaghah, Oration 88) */}
-      <span className="goldwork goldwork--astrolabe" aria-hidden="true" />
+      <Goldwork className="goldwork--astrolabe" />
       <div className="timeline-page__container">
         <div className="timeline-page__header">
           <div className="timeline-page__header-top">

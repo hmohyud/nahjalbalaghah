@@ -76,14 +76,14 @@ function strands(points, w, list, line) {
   const m = ruler(points);
   const e = m.at(1 - (w * 0.7) / m.total);
   const n = go([0, 0], e.deg - 90, 1);
-  return list.map(([off, turn, long, bow, v = 0.1]) => {
+  return list.map(([off, turn, long, bow, v = 0.1], i) => {
     const s = w * 0.13;
     const p = add(e.p, n, off * (w / 2 - s));
     const l = way(p, e.deg - turn * 0.35, [[0, 0], [long * 0.35, bow * 0.7], [long, bow]].map(([a, b]) => [a, -b - (turn * 12) / long]), 4);
     const r = ruler(l);
     const half = (q) => s * ease(1.02, 0.55, q) + 0.2;
     const d = shapes([ribbon(l, (q) => 2 * half(q))], { near: 0.3 });
-    return { ground: d, paint: cell(d, v, line * 0.8) + draw(flow([steps(30, 0, 0.9).map((q) => r.at(q, 0).p)], { near: 0.3 }), line * 0.5, 0.75) };
+    return { name: `strand-${i}`, move: { sway: 1.7, at: p, every: 5 + ((i * 1.7) % 2.3), late: (i * 0.7) % 1.9 }, ground: d, paint: cell(d, v, line * 0.8) + draw(flow([steps(30, 0, 0.9).map((q) => r.at(q, 0).p)], { near: 0.3 }), line * 0.5, 0.75) };
   });
 }
 /** The way of a band wound up round `c`, out to the radius R, which leaves it at the top towards the left; `bends`: how it

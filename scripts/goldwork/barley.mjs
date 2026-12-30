@@ -3,7 +3,7 @@
  * those who know keep God's proofs "sowing it in the hearts of their peers" (Saying 133). Barley, the grain of ʿAlī's own
  * bread: from the first blades that come up out of the furrow to the ripe ears that bend with their weight.
  */
-import { add, blade, cell, chance, draw, flow, go, group, mix, picture, ribbon, ruler, shapes, steps, times, way } from './tools.mjs';
+import { add, blade, cell, chance, draw, flow, go, group, mix, moved, painted, picture, ribbon, ruler, shapes, steps, times, way } from './tools.mjs';
 
 /** An ear along `spine`: grains in three rows, each with its long beard */
 function ear(spine, w, line, { awn = 1, dark = 0 } = {}) {
@@ -57,7 +57,9 @@ function stalk({ x, y = 0, h, lean = 0, nod = 60, size = 74, w = 9.4, leaves = [
   const d = shapes([ribbon(stem, (s) => mix(thick, thick * 0.52, s))]);
   const nodes = [0.24, 0.52].map((s) => { const q = at(s).p; return shapes([steps(16, 0, 360).map((t) => add(q, [Math.cos((t * Math.PI) / 180) * thick * 0.72, Math.sin((t * Math.PI) / 180) * thick * 0.5]))]); });
   const l = leaves.map(([s, q, long, over]) => { const g = at(s); return leaf(g.p, g.deg + q * 24, long, w * 0.92, q * over, thin, 0.16 + dark + (q > 0 ? 0.08 : 0)); });
-  return { ground: d + l.map((g) => g.ground).join('') + e.ground, paint: [l.map((g) => g.paint), cell(d, 0.22 + dark, thin), cell(nodes.join(''), 0.44, thin * 0.8), e.paint] };
+  // the wind: the taller one is the less it leans, and each keeps its own time
+  const move = { sway: 0.9 + 62 / h, at: [x, y], every: 6.4 + ((h * 0.013) % 2.2), late: ((x + 40) * 0.013) % 1.6 };
+  return { name: `stalk${x}`, move, ground: d + l.map((g) => g.ground).join('') + e.ground, paint: [l.map((g) => g.paint), cell(d, 0.22 + dark, thin), cell(nodes.join(''), 0.44, thin * 0.8), e.paint] };
 }
 
 /** Young barley from x0 to x1, blade beside blade, up to h0 high at x0 and h1 at x1 */
@@ -82,7 +84,8 @@ function field(x0, x1, h0, h1, any, line) {
 
 const scene = (frame, things, veils) => ({
   under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${frame.join(' ')}' width='${frame[2]}' height='${frame[3]}'><path d='${things.map((q) => q.ground).join('')}'/></svg>`,
-  gold: picture(frame, things.map((q) => group('', q.paint.flat(9).join(''))), { veils }),
+  moves: moved(things),
+  gold: picture(frame, painted(things).map((paint) => group('', paint)), { veils }),
 });
 
 /** In the margin of a wide window; 0, 0 is the section's foot at the window's left edge. The page begins at x = 240 on a

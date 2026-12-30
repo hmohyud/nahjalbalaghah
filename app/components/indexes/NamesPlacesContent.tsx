@@ -13,6 +13,7 @@ import { ClosestNote, Marked, groupLabels } from '@/app/components/marked';
 import { useIndexFilters } from '@/app/hooks/useIndexFilters';
 import { normalizeForSort, normalizeArabic } from '@/app/utils/text-formatting';
 import { filterByWords } from '@/app/utils/word-filter';
+import Goldwork from '@/app/components/goldwork';
 
 const FILTERS = {
   word_english: '',
@@ -114,7 +115,7 @@ export default function NamesPlacesContent() {
   return (
     <div className="index-content goldwork-host">
       {/* "Live in large towns, for that is where Muslims gather" (Letter 69) */}
-      <span className="goldwork goldwork--town" aria-hidden="true" />
+      <Goldwork className="goldwork--town" />
       {/* Hero Section */}
       <div className="index-content__hero">
         <div className="index-content__container">

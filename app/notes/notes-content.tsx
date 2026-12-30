@@ -8,6 +8,7 @@ import { isLoadFailure } from '@/lib/firebase';
 import { ClosestNote, Marked } from '@/app/components/marked';
 import { StarGlyph } from '@/app/components/ornaments';
 import { filterByWords, type Found } from '@/app/utils/word-filter';
+import Goldwork from '@/app/components/goldwork';
 
 const textHref = (note: Note, paragraph?: string | null) => {
   const params = new URLSearchParams();
@@ -306,7 +307,7 @@ export default function NotesContent() {
   return (
     <div className="my-notes goldwork-host">
       {/* "A wise man's heart is a vault for his secrets" (Saying 2) */}
-      <span className="goldwork goldwork--casket" aria-hidden="true" />
+      <Goldwork className="goldwork--casket" />
       <header className="my-notes__hero">
         <p className="my-notes__eyebrow">Your notes</p>
         <h1 className="my-notes__title">My notes</h1>

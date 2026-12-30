@@ -5,7 +5,7 @@
  * tracks of the sun and the moon going round it. It is a true one: its plate is laid out for the latitude of Kufa,
  * and the points of its net stand where these stars stood in the Imam's time.
  */
-import { RAD, add, cell, dist, dot, draw, f, flow, go, group, mix, picture, ribbon, shapes, steps, straight, sub, times, trace, unit, wash } from './tools.mjs';
+import { add, cell, dist, dot, draw, f, flow, go, group, lift, mix, picture, RAD, ribbon, shapes, steps, straight, sub, times, trace, unit, wash } from './tools.mjs';
 import { plain, star } from './bands.mjs';
 import { laid, parts } from './palmette.mjs';
 
@@ -110,9 +110,9 @@ function astrolabe(R, { line = 1.1, turn = 14, almucantars = 10, seen = () => tr
       draw(straight([[0, -P], [0, P]]) + straight([[-P, 0], [P, 0]]), fine, 0.7),
     ),
     // the net over it
-    cell(bar(turn, -reach(turn + 180), reach(turn), beam) + bar(turn + 90, -reach(turn + 270), reach(turn + 90), beam), 0.42, thin),
+    lift('net', cell(bar(turn, -reach(turn + 180), reach(turn), beam) + bar(turn + 90, -reach(turn + 270), reach(turn + 90), beam), 0.42, thin),
     flames.join(''),
-    cell(hoop(centre, ring, wide), 0.36, line), draw(round(centre, ring - wide * 0.38), fine), draw(mark(30, 0, wide), thin), draw(mark(5, 0, wide * 0.38), fine),
+    cell(hoop(centre, ring, wide), 0.36, line), draw(round(centre, ring - wide * 0.38), fine), draw(mark(30, 0, wide), thin), draw(mark(5, 0, wide * 0.38), fine)),
     // the pin
     cell(round([0, 0], P * 0.062), 0.1, thin), cell(star(P * 0.052, (p) => p), 0.7, thin), cell(round([0, 0], P * 0.014), 0.05, fine),
   ];
@@ -152,11 +152,13 @@ function sky(frame, { c, R, lean, line = 1.1, tracks, day, night, veils, ...rest
   const thin = line * 0.72;
   const arc = (r, from, to) => steps(Math.ceil(((to - from) * RAD * r) / 9), from, to).map((d) => go(c, d, r));
   return {
+    // the net goes round the pin, as the stars do; the sun and the moon keep to their tracks
+    moves: { net: { turn: 1, at: c, every: 210 }, sun: { sway: 2.6, at: c, every: 36 }, moon: { sway: -3.4, at: c, every: 30, late: 1 } },
     under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${frame.join(' ')}' width='${w}' height='${h}'><path fill-rule='nonzero' transform='translate(${c.map(f).join(' ')})rotate(${lean + 90})' d='${a.ground}'/></svg>`,
     gold: picture(frame, [
       tracks.map(([r, from, to, width]) => draw(flow([arc(r, from, to), arc(r - width, from, to)]), thin) + draw(steps(Math.round((to - from) / 1.25), from, to).map((d, i) => straight([go(c, d, r - width), go(c, d, r - width * (i % 4 ? 0.62 : 0))])).join(''), line * 0.5, 0.8)).join(''),
-      at(go(c, day[1], day[0]), day[1] + 90, sun(day[2], line)),
-      at(go(c, night[1], night[0]), night[3] ?? night[1], moon(night[2], line)),
+      lift('sun', at(go(c, day[1], day[0]), day[1] + 90, sun(day[2], line))),
+      lift('moon', at(go(c, night[1], night[0]), night[3] ?? night[1], moon(night[2], line))),
       at(c, lean + 90, a.paint),
     ], { veils }),
   };
