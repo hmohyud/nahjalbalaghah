@@ -1,11 +1,16 @@
 import type { NextConfig } from "next";
 
 // This build's name. Every page has it (<html data-build>) and so has every answer of the server, by which a page
-// that was opened before an update can tell that it is an old one (see app/components/newer-build.tsx). It is kept
-// in the environment, as Next.js reads this file in more than one process.
+// that was opened before an update can tell that it is an old one (see instrumentation-client.ts; pages from before
+// the upgrade to Next.js 16.5 look for it too, in a way of their own). It is kept in the environment, as Next.js
+// reads this file in more than one process.
 const BUILD = (process.env.NEXT_PUBLIC_BUILD ||= Date.now().toString(36));
 
 const nextConfig: NextConfig = {
+  // Otherwise `next dev` writes an AGENTS.md into the project, and a command that an AI assistant runs stops with a
+  // recommendation to upgrade
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   images: {
     remotePatterns: [
       {
