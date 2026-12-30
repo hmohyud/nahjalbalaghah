@@ -4,7 +4,7 @@
  * level, its tongue upright between the cheeks it hangs in: one pan is beside the page, and what hangs from its other arm
  * is the index.
  */
-import { add, cell, draw, f, flow, go, group, mix, picture, ribbon, shapes, steps, straight, times, trace } from './tools.mjs';
+import { add, cell, draw, f, flow, go, group, lift, mix, picture, ribbon, shapes, steps, straight, times, trace } from './tools.mjs';
 import { cable, hatched, plain, plait, star } from './bands.mjs';
 import { flatten } from './build.mjs';
 import { tassel } from './keys.mjs';
@@ -40,7 +40,7 @@ const cord = (from, to, w, line) => cell(shapes([ribbon(trace([from, to], 6), w)
  * A balance, level: its pivot at c, each arm `half` long, the pans r wide and `drop` below the ends of the beam; `up`:
  * where what it hangs from begins, above the pivot; z: the size of its beam
  */
-function balance({ c: [cx, cy], half, drop, r, k = 0.28, z = 1, up, line = 1, fine = true, tassels = true }) {
+function balance({ c: [cx, cy], half, drop, r, k = 0.28, z = 1, up, line = 1, fine = true, tassels = true, tip = 2 }) {
   const thin = line * 0.72;
   const P = (x, y) => [cx + x * z, cy + y * z];
   const L = half / z;
@@ -77,15 +77,18 @@ function balance({ c: [cx, cy], half, drop, r, k = 0.28, z = 1, up, line = 1, fi
     ground: `<path d='${beam}${bud.join('')}${cheek(8.4, 9, -42)}'/>${pans.map((q) => q.ground).join('')}`,
     paint: [
       cable(rope, 4.2 * z, { long: 4 * z, ground: 0.3, rule: thin * 0.9, thin: thin * 0.8 }), `<path fill-rule='evenodd' d='${eye(-45, 5)}${eye(-45, 2.7)}' fill='#5c5c5c' stroke-width='${f(thin)}'/>`,
-      pans.map((q) => q.paint), cell(bud.join(''), 0.46, thin), cell(beam, 0.1, line), draw(lines, thin * 0.9), cell(teeth.join(''), 0.42, thin * 0.75),
-      cell(cheek(8.4, 9, -42), 0.28, thin), cell(cheek(4.6, -8.4, -34), 0.02, thin * 0.9), cell(tongue, 0.62, thin * 0.7), boss,
+      pans.map((q, i) => lift(['left', 'right'][i], q.paint)), lift('beam', cell(bud.join(''), 0.46, thin), cell(beam, 0.1, line), draw(lines, thin * 0.9), cell(teeth.join(''), 0.42, thin * 0.75)),
+      cell(cheek(8.4, 9, -42), 0.28, thin), cell(cheek(4.6, -8.4, -34), 0.02, thin * 0.9), lift('tongue', cell(tongue, 0.62, thin * 0.7)), boss,
     ],
+    // the beam tips to one side and the other, and the pans keep level
+    moves: { beam: { sway: tip, at: [cx, cy], every: 8 }, tongue: { sway: tip, at: [cx, cy], every: 8 }, ...Object.fromEntries([-1, 1].map((q) => [q < 0 ? 'left' : 'right', { heave: [0, q * (half - 5 * z) * Math.sin((tip * Math.PI) / 180)], every: 8 }])) },
   };
 }
 
 const scene = (frame, q, veils, extra = []) => ({
   under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${frame.join(' ')}' width='${frame[2]}' height='${frame[3]}'>${q.ground}</svg>`,
   gold: picture(frame, [extra, q.paint], { veils }),
+  moves: q.moves,
 });
 
 /** For a wide window: 0, 0 is where the site's header ends at the window's right edge. The box begins 137 lower and
@@ -109,6 +112,6 @@ export const small = () => {
   const measure = [cell(all(m), 0.1, line), plait(m.ring(-24.6), 7.6, { turned: true, long: 7, ground: 0.02, gold: 0.4, rule: thin, thin: thin * 0.9 }), hatched(m.ring(-12.4), 7, { turned: true, long: 7, lines: 2, ground: 0.02, rule: thin, thin: thin * 0.8 }), ringed, cell(shapes([m.ring(-37, 0, 360, 48)]), 0.4, line), cell(shapes([m.ring(-37, 0, 360, 48).map(([x, y]) => [x * 0.86, (y + 37) * 0.86 - 37])]), 0.16, thin)];
   const weight = (r, h) => { const w = turned([[-h, r * 0.62], [-h * 0.86, r * 0.96], [-h * 0.5, r * 1.06], [-h * 0.16, r * 0.96], [0, r * 0.7]], 0.24); return { ground: all(w), paint: [cell(all(w), 0.26, thin), draw(flow([w.ring(-h * 0.3), w.ring(-h * 0.7)]), thin * 0.8), cell(shapes([w.ring(-h, 0, 360, 30)]), 0.08, thin)] }; };
   const weights = [[weight(7.6, 14), -46], [weight(5.6, 10.4), -186], [weight(4, 7.4), -201], [weight(2.9, 5.2), -212]];
-  const drawn = { ground: `${q.ground}<path ${put(-116)} d='${stand.map(all).join('')}'/><path ${put(-14)} d='${all(m)}'/>${weights.map(([w, x]) => `<path ${put(x, -0.6)} d='${w.ground}'/>`).join('')}`, paint: [group(put(-116), stand.map((o, i) => cell(all(o), [0.3, 0.44, 0.3][i], thin)).join('')), q.paint, group(put(-14), measure.flat(9).join('')), weights.map(([w, x]) => group(put(x, -0.6), w.paint.join('')))] };
+  const drawn = { ground: `${q.ground}<path ${put(-116)} d='${stand.map(all).join('')}'/><path ${put(-14)} d='${all(m)}'/>${weights.map(([w, x]) => `<path ${put(x, -0.6)} d='${w.ground}'/>`).join('')}`, paint: [group(put(-116), stand.map((o, i) => cell(all(o), [0.3, 0.44, 0.3][i], thin)).join('')), q.paint, group(put(-14), measure.flat(9).join('')), weights.map(([w, x]) => group(put(x, -0.6), w.paint.join('')))], moves: q.moves };
   return scene([-250, -48, 250, 50], drawn, [{ from: [-170, 0], to: [-230, 0], stops: [[0, 1], [1, 0.35]] }]);
 };

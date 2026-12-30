@@ -5,7 +5,7 @@
  * above and the Encircling Sea all round it, held fast by its mountains ("he pegged the earth with massive rocks"); about it
  * the seven skies, which go out over the page.
  */
-import { RAD, add, cell, chance, dist, draw, ease, fill, flow, go, group, mix, ribbon, ruler, shapes, steps, straight, times, trace, wash } from './tools.mjs';
+import { add, cell, chance, dist, draw, ease, fill, flow, go, group, mix, moving, RAD, ribbon, ruler, shapes, steps, straight, times, trace, wash } from './tools.mjs';
 import { star } from './bands.mjs';
 import { MIDDLE, SMALL, WIDE, onPage, thinning } from './page.mjs';
 
@@ -115,16 +115,19 @@ const moon = (p, r, deg, line) => {
   return { ground: d, paint: [cell(d, 0.4, line), wash(d, 0.05)] };
 };
 /** Stars with eight points, [the angle, the radius they lie at, how large] */
-const stars = (c, list, line) => ({ paint: list.map(([a, r, s], i) => { const p = go(c, a, r); return cell(straight(times(16, (k) => go(p, k * 22.5 + i * 9, k % 2 ? s * 0.4 : s * (k % 4 ? 0.78 : 1))), true), 0.55, line * 0.6); }) });
+const stars = (c, list, line) => list.map(([a, r, s], i) => { const p = go(c, a, r); return cell(straight(times(16, (k) => go(p, k * 22.5 + i * 9, k % 2 ? s * 0.4 : s * (k % 4 ? 0.78 : 1))), true), 0.55, line * 0.6); });
 
 /** The seven skies about c, from the radius R outwards, each `w` broad */
 const skies = (c, R, w, [a0, a1], line, { sunAt, moonAt, list, each }) => {
   const r = (i) => R + w * i;
+  // "in a revolving orbit": the stars of one sky go one way and those of the next the other, the sun and the moon further
+  const lit = stars(c, list.map(([a, i, s]) => [a, r(i + 0.45), s]), line);
+  const going = [1, 0].map((odd) => moving(`stars-${odd}`, { sway: odd ? 1.6 : -1.3, at: c, every: odd ? 19 : 23 }, { paint: lit.filter((_, k) => list[k][1] % 2 === odd) }));
   return [
     frozen(c, r(0.16), r(1), a0, a1, line * 0.85),
     { paint: draw(flow([2, 3, 4, 5, 6].map((i) => line2(c, r(i), a0, a1))), line * 0.8, 0.9) + draw(flow([2, 3, 4, 5, 6].map((i) => line2(c, r(i) - 2.6, a0, a1))), line * 0.5, 0.8) },
     canopy(c, r(6.1), r(7.1), a0, a1, line * 0.85, each),
-    stars(c, list.map(([a, i, s]) => [a, r(i + 0.45), s]), line), moon(go(c, moonAt, r(1.45)), w * 0.36, moonAt + 200, line * 0.9), sun(go(c, sunAt, r(3.45)), w * 0.3, line * 0.9),
+    going, moving('moon', { sway: 5, at: c, every: 27 }, moon(go(c, moonAt, r(1.45)), w * 0.36, moonAt + 200, line * 0.9)), moving('sun', { sway: -4.4, at: c, every: 33 }, sun(go(c, sunAt, r(3.45)), w * 0.3, line * 0.9)),
   ];
 };
 

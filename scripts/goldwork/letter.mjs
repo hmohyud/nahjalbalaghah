@@ -4,7 +4,7 @@
  * into a narrow strip, a string tied round it, and the knot closed with a lump of clay that took the seal. Beside
  * it another lies open; it comes down the window's edge, and its ruled lines run on towards the title and thin out.
  */
-import { RAD, cell, draw, f, fill, flow, go, group, picture, ribbon, shapes, steps, straight, times, trace, wash } from './tools.mjs';
+import { cell, draw, f, fill, flow, go, group, lift, picture, RAD, ribbon, shapes, steps, straight, times, trace, wash } from './tools.mjs';
 import { cable, plain, plait, star } from './bands.mjs';
 import { box } from './build.mjs';
 import { leaf } from './leaves.mjs';
@@ -70,13 +70,17 @@ const string = (points, w, line = 0.7) => {
 const put = ([x, y], turn, ...inner) => group(`transform='translate(${x} ${y})rotate(${turn})'`, ...inner);
 function lying(frame, { sheet, letter, at, turn, ends, w, veils }) {
   const [x, y, width, h] = frame;
+  // where an end of the string comes out from under the letter
+  const [c, s] = [Math.cos(turn * RAD), Math.sin(turn * RAD)];
+  const from = ([[a, b]]) => [at[0] + a * c - b * s, at[1] + a * s + b * c];
   return {
+    moves: Object.fromEntries(ends.map((e, i) => [`end-${i}`, { sway: i ? 3.4 : -3, at: from(e), every: 5.2 + i * 1.1, late: i * 0.5 }])),
     under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${frame.join(' ')}' width='${width}' height='${h}'><path d='${sheet.ground}'/><path transform='translate(${at.map(f).join(' ')})rotate(${turn})' d='${letter.ground}' stroke='#000' stroke-width='3'/></svg>`,
     gold: picture(frame, [
       sheet.paint,
       // its shadow on the sheet
       put([at[0] + 4, at[1] + 9], turn, wash(letter.body, 0.16)),
-      put(at, turn, ends.map((e) => string(e, w)).join(''), letter.paint),
+      put(at, turn, ends.map((e, i) => lift(`end-${i}`, string(e, w))).join(''), letter.paint),
     ], { veils }),
   };
 }

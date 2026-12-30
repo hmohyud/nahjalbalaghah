@@ -2,6 +2,7 @@ import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CONTACT_EMAIL } from '@/lib/contact';
+import Goldwork from '@/app/components/goldwork';
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -12,7 +13,7 @@ export default function PrivacyPage() {
   return (
     <div className="privacy-page goldwork-host">
       {/* "You protect your own secret best" (Letter 31) */}
-      <span className="goldwork goldwork--shanashil" aria-hidden="true" />
+      <Goldwork className="goldwork--shanashil" />
       <div className="privacy-page__container">
         {/* Header */}
         <div className="privacy-page__header">
@@ -78,7 +79,7 @@ export default function PrivacyPage() {
             </p>
 
             <p className="privacy-page__paragraph">
-              If you change the display settings (text size, colour-blind friendly colours or high contrast), your choice is kept on your device in a cookie and in your browser’s storage, so the site looks the same on your next visit. It holds only those settings, and only this website reads it. Reset, in the display settings, returns them to the defaults.
+              If you change the display settings (text size, colour-blind friendly colours, high contrast or whether the drawings move), your choice is kept on your device in a cookie and in your browser’s storage, so the site looks the same on your next visit. It holds only those settings, and only this website reads it. Reset, in the display settings, returns them to the defaults.
             </p>
 
             <p className="privacy-page__paragraph">

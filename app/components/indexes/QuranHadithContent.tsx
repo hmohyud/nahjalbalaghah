@@ -13,6 +13,7 @@ import { ClosestNote, Marked, groupLabels } from '@/app/components/marked';
 import { useIndexFilters } from '@/app/hooks/useIndexFilters';
 import { normalizeForSort } from '@/app/utils/text-formatting';
 import { filterByWords, type Found } from '@/app/utils/word-filter';
+import Goldwork from '@/app/components/goldwork';
 
 const FILTERS = {
   reference_type: 'Quran' as NonNullable<QuranHadithFilters['reference_type']>,
@@ -160,7 +161,7 @@ export default function QuranHadithContent() {
   return (
     <div className="index-content goldwork-host">
       {/* "This Qurʾan is a set of written lines enclosed by two covers ... and thus has need of an interpreter" (Oration 123) */}
-      <span className="goldwork goldwork--rahl" aria-hidden="true" />
+      <Goldwork className="goldwork--rahl" />
       {/* Hero Section */}
       <div className="index-content__hero">
         <div className="index-content__container">

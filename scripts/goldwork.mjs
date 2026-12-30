@@ -3,12 +3,14 @@
  * Each is made for one place and used nowhere else, in up to three pictures: for a wide window, for a tablet
  * and for a phone (-foot: the lower part, where a phone's is in two). GOLDWORK in app/globals.css says where
  * they lie and what the gold is made of. `<name>.svg` is the gold; `<name>-ground.svg`, where there is one, the
- * shapes of bare ground laid under it, so that what is behind the drawing does not show through.
+ * shapes of bare ground laid under it, so that what is behind the drawing does not show through. Of those that move
+ * (goldwork/moving.mjs) `moving/<name>.json` holds the layers, and app/data/goldwork-moving.json their names.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { layered, still } from './goldwork/moving.mjs';
 import * as balance from './goldwork/balance.mjs';
 import * as barley from './goldwork/barley.mjs';
 import * as beacon from './goldwork/beacon.mjs';
@@ -56,11 +58,19 @@ const folder = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'pu
 const wanted = process.argv.slice(2);
 const size = (s) => `${(s.length / 1024).toFixed(1)} KB (${(gzipSync(s).length / 1024).toFixed(1)} zipped)`;
 
-mkdirSync(folder, { recursive: true });
+const moving = path.join(folder, 'moving');
+
+mkdirSync(moving, { recursive: true });
 for (const [name, make] of Object.entries(PIECES)) {
   if (wanted.length && !wanted.some((w) => name.startsWith(w))) continue;
-  const { gold, under } = make();
+  const made = make();
+  const [gold, under] = [still(made.gold), made.under && still(made.under)];
   writeFileSync(path.join(folder, `${name}.svg`), gold);
   if (under) writeFileSync(path.join(folder, `${name}-ground.svg`), under);
-  console.log(`${name}: ${size(gold)}${under ? `, ground ${size(under)}` : ''}`);
+  const layers = layered(made);
+  const file = path.join(moving, `${name}.json`);
+  if (layers) writeFileSync(file, JSON.stringify(layers));
+  else rmSync(file, { force: true });
+  console.log(`${name}: ${size(gold)}${under ? `, ground ${size(under)}` : ''}${layers ? `; moving, in ${layers.length} layers ${size(JSON.stringify(layers))}` : ''}`);
 }
+writeFileSync(path.join(folder, '../../app/data/goldwork-moving.json'), `${JSON.stringify(readdirSync(moving).map((file) => path.parse(file).name).sort(), null, 2)}\n`);

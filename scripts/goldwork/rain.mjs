@@ -3,7 +3,7 @@
  * wondrous vegetation. Send us rain in a heavy downpour that revives what had died." Clouds roll in from the window's edge
  * and thin out over the page; under them the rain falls in the margin, and what grows from it stands on the ground there.
  */
-import { add, blade, cell, chance, draw, ease, fill, flow, go, mix, ribbon, ruler, shapes, steps, times, trace } from './tools.mjs';
+import { add, blade, cell, chance, draw, ease, fill, flow, go, mix, moving, ribbon, ruler, shapes, steps, times, trace } from './tools.mjs';
 import { laid, parts } from './palmette.mjs';
 import { MIDDLE, SMALL, WIDE, onPage, thinning } from './page.mjs';
 
@@ -35,7 +35,7 @@ const bank = (list, line, tone = 0.09) => {
   });
   // a second line inside the edge of the larger ones, on the side the light comes from
   const shine = list.filter(([, , r]) => r > 20).map(([x, y, r, o = 1]) => steps(24, o === 1 ? 200 : 340, o === 1 ? 292 : 248).map((a) => go([x, y], a, r * 0.86)));
-  return { ground: mass, paint: [fill(mass, tone), draw(flow(shine), line * 0.6, 0.6), fill(curls.join(''), 0.8), draw(flow(edges, { near: 0.2 }), line * 1.1)] };
+  return moving('cloud', { heave: [3.4, 0.7], every: 21 }, { ground: mass, paint: [fill(mass, tone), draw(flow(shine), line * 0.6, 0.6), fill(curls.join(''), 0.8), draw(flow(edges, { near: 0.2 }), line * 1.1)] });
 };
 
 /** Rain: long strokes that fall aslant, from the cloud's lower edge `top(x)` to `foot(x)`, thicker below like a drop drawn out */
@@ -53,11 +53,11 @@ const rain = (x0, x1, n, top, foot, any, line, lean = -0.16) => {
       return blade(p, [mix(p[0], q[0], 0.72) - s, mix(p[1], q[1], 0.72)], q, [mix(p[0], q[0], 0.72) + s, mix(p[1], q[1], 0.72)]);
     });
   }).flat();
-  return { paint: cell(drops.join(''), 0.3, line * 0.45) };
+  return moving(`rain${Math.round(x0)}`, { stream: [lean * 104, 104], every: 1.7 }, { paint: cell(drops.join(''), 0.3, line * 0.45) });
 };
 
 /** Blades of new grass from p: [degrees, how long, how far the tip hangs over] */
-const grass = (p, list, line, w = 0.07) => list.map(([deg, long, hang, tone = 0.3]) => { const e = add(go(p, deg, long), [Math.cos((deg * Math.PI) / 180) * hang, hang]); const c = go(p, deg, long * 0.62); const n = go([0, 0], deg + 90, long * w); const d = blade(p, add(c, n), e, add(c, n, -1)); return { ground: d, paint: [cell(d, tone, line * 0.8), draw(flow([trace([p, c, e], 4)]), line * 0.45, 0.7)] }; });
+const grass = (p, list, line, w = 0.07) => moving(`grass${p[0]}`, { lean: 3, at: p, every: 4.6 + ((p[0] * -0.013) % 1.6) }, list.map(([deg, long, hang, tone = 0.3]) => { const e = add(go(p, deg, long), [Math.cos((deg * Math.PI) / 180) * hang, hang]); const c = go(p, deg, long * 0.62); const n = go([0, 0], deg + 90, long * w); const d = blade(p, add(c, n), e, add(c, n, -1)); return { ground: d, paint: [cell(d, tone, line * 0.8), draw(flow([trace([p, c, e], 4)]), line * 0.45, 0.7)] }; }));
 
 /** A plant of the kind that grows in Ibn al-Bawwāb's margins: a stem with a palmette at its head and leaves in pairs */
 const plant = (points, z, pairs, line) => {
@@ -66,7 +66,7 @@ const plant = (points, z, pairs, line) => {
   const grown = (list, p, deg, size, q = 1, foot = 141) => { const t = ((deg + 90) * Math.PI) / 180; const [c, s] = [Math.cos(t) * size, Math.sin(t) * size]; const put = ([x, y]) => { const [a, b] = [q * x, y - foot]; return [p[0] + a * c - b * s, p[1] + a * s + b * c]; }; return { ground: shapes(list.map((o) => o.edge.map(put)), { near: 0.3 }), paint: laid(list, put, { line: line * 0.75, dark: 0.42, near: 0.12 }) }; };
   const stem = shapes([ribbon(l, (s) => mix(3.4, 1.8, s) * (0.5 + z))]);
   const end = r.at(1);
-  return [...pairs.flatMap(([s, size]) => [-1, 1].map((q) => { const m = r.at(s); return grown(parts.wing, m.p, m.deg + q * 16, size * z, q); })), { ground: stem, paint: cell(stem, 0.3, line * 0.85) }, grown(BUD, add(end.p, go([0, 0], end.deg, -3)), end.deg, 0.4 * z, 1, 116)];
+  return moving(`plant${points[0][0]}`, { sway: 1.5, at: points[0], every: 6 + ((points[0][0] * -0.017) % 2) }, ...pairs.flatMap(([s, size]) => [-1, 1].map((q) => { const m = r.at(s); return grown(parts.wing, m.p, m.deg + q * 16, size * z, q); })), { ground: stem, paint: cell(stem, 0.3, line * 0.85) }, grown(BUD, add(end.p, go([0, 0], end.deg, -3)), end.deg, 0.4 * z, 1, 116));
 };
 
 /** The ground: a hill's line, with strokes under it */

@@ -5,6 +5,7 @@ import PDFViewer from '@/app/components/pdf-viewer';
 import Flourish from '@/app/components/flourish';
 import { linkPreview } from '@/app/utils/link-preview';
 import { requestOrigin } from '@/app/utils/request-origin';
+import Goldwork from '@/app/components/goldwork';
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -62,7 +63,7 @@ export default async function AboutEditionPage({ searchParams }: { searchParams?
       <section className="static-page__main edition-about__main">
         {/* "Thought is a polished mirror" (Saying 348) */}
         <div className="edition-about__ground goldwork-host" aria-hidden="true">
-          <span className="goldwork goldwork--mirror" />
+          <Goldwork className="goldwork--mirror" />
         </div>
         <div className="static-page__main-inner">
           <div className="static-page__panel">

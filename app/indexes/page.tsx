@@ -4,6 +4,7 @@ import { MapPin, Languages, Bookmark, Scale, ArrowRight, BookOpen, BookA, Search
 import Link from 'next/link';
 import { getIndexCounts, type IndexCounts, type IndexName } from '@/api/index-counts';
 import Flourish from '@/app/components/flourish';
+import Goldwork from '@/app/components/goldwork';
 
 export default function IndexesPage() {
   const [isVisible, setIsVisible] = useState(false);
@@ -91,7 +92,7 @@ export default function IndexesPage() {
       {/* Index Cards Section */}
       <section className="indexes-page__cards-section goldwork-host">
         {/* "the vessels of his knowledge, the harbors for his wisdom, the havens for his scriptures" (Oration 2) */}
-        <span className="goldwork goldwork--shelf" aria-hidden="true" />
+        <Goldwork className="goldwork--shelf" />
         <div className="indexes-page__cards-inner">
           <div className="indexes-page__cards-grid">
             {indexes.map((index, i) => (

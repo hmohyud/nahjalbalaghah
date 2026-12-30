@@ -11,6 +11,7 @@ import { ClosestNote, Marked, groupLabels } from '@/app/components/marked';
 import { useIndexFilters } from '@/app/hooks/useIndexFilters';
 import { normalizeForSort } from '@/app/utils/text-formatting';
 import { filterByWords, type Found } from '@/app/utils/word-filter';
+import Goldwork from '@/app/components/goldwork';
 
 const FILTERS = { word: '' };
 
@@ -86,7 +87,7 @@ export default function GlossaryContent() {
   return (
     <div className="index-content goldwork-host">
       {/* "Drawn from the same well and poured from the same bucket" (Raḍī, on Saying 225) */}
-      <span className="goldwork goldwork--well" aria-hidden="true" />
+      <Goldwork className="goldwork--well" />
       {/* Hero Section */}
       <div className="index-content__hero">
         <div className="index-content__container">

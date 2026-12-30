@@ -5,6 +5,7 @@ import { Button } from '@/app/components/ui';
 import CompilerText from '@/app/components/content/compiler-text';
 import { StaticPageSkeleton } from '@/app/components/content/content-skeletons';
 import Flourish from '@/app/components/flourish';
+import Goldwork from '@/app/components/goldwork';
 
 // The page's heading, which needs nothing from the CMS
 function ConclusionsHero() {
@@ -92,7 +93,7 @@ function ConclusionsContent() {
       {/* Content Section */}
       <div className="goldwork-host">
         {/* "I come here to the end of my selection from the words of the Commander of the Faithful" */}
-        <span className="goldwork goldwork--book" aria-hidden="true" />
+        <Goldwork className="goldwork--book" />
         <CompilerText name="Conclusion" sections={conclusions} />
       </div>
     </div>

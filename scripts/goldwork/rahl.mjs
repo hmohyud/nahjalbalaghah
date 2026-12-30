@@ -4,7 +4,7 @@
  * al-Balāghah, Orations 123 and 196). It lies open on its folding stand, carved from one plank, beside the page; behind
  * the box a candle burns in a brass candlestick of Mosul's kind.
  */
-import { add, between, cell, chance, draw, fill, flow, go, group, mix, picture, ruler, shapes, steps, straight, times, trace, wash } from './tools.mjs';
+import { add, between, cell, chance, draw, fill, flow, go, group, lift, mix, picture, ruler, shapes, steps, straight, times, trace, wash } from './tools.mjs';
 import { cable, hatched, plait } from './bands.mjs';
 import { laid, parts } from './palmette.mjs';
 import { turned } from './vessel.mjs';
@@ -120,24 +120,26 @@ function candle(z, line, fine = true) {
   const flame = (k, y) => { const side = (q) => trace([[0, 0], [q * 6.4, -7], [q * 6.8, -15], [q * 3, -27], [q * 0.4 + 0.8, -40]].map(([x, h]) => [x * k * z, (y + h * k) * z]), 1); return shapes([[...side(-1), ...side(1).reverse()]]); };
   return {
     ground: v.ground + shapes([wax.outline()]) + flame(1, -253),
-    paint: [v.paint, cell(shapes([wax.outline()]), 0.03, line), wash(shapes([[...wax.side(1), ...wax.side(0.35).reverse()]]), 0.12), cell(shapes([wax.ring(-250 * z, 0, 360, 30)]), 0.1, thin), cell(drip, 0.06, thin * 0.9), draw(straight([[0, -250 * z], [0.4 * z, -257 * z]]), 1.5 * z ** 0.5), cell(flame(1, -253), 0.3, thin), fill(flame(0.56, -254), 0.8)],
+    paint: [v.paint, cell(shapes([wax.outline()]), 0.03, line), wash(shapes([[...wax.side(1), ...wax.side(0.35).reverse()]]), 0.12), cell(shapes([wax.ring(-250 * z, 0, 360, 30)]), 0.1, thin), cell(drip, 0.06, thin * 0.9), draw(straight([[0, -250 * z], [0.4 * z, -257 * z]]), 1.5 * z ** 0.5), lift('flame', cell(flame(1, -253), 0.3, thin), fill(flame(0.56, -254), 0.8))],
   };
 }
 
 /** The light round a flame at c: fine rays, a long one and two short by turns, from r0 out to r1 */
 const light = ([x, y], r0, r1, n, w) => draw(times(n, (i) => straight([go([x, y], (i * 360) / n - 90, r0), go([x, y], (i * 360) / n - 90, mix(r0, r1, [1, 0.42, 0.62, 0.42][i % 4]))])).join(''), w, 0.6);
 
-const scene = (frame, things, extra, veils) => ({
+const scene = (frame, things, [x, y, ...glow], z) => ({
+  // the flame stands on its wick, 253 above the candlestick's foot
+  moves: { light: { breathe: 0.45, every: 5.2 }, flame: { flicker: 0.08, at: [things[0][1][0], things[0][1][1] - 253 * z], every: 4.4 } },
   under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${frame.join(' ')}' width='${frame[2]}' height='${frame[3]}'>${things.map(([q, [x, y]]) => `<path transform='translate(${x} ${y})' d='${q.ground}'/>`).join('')}</svg>`,
-  gold: picture(frame, [extra, things.map(([q, [x, y]]) => group(`transform='translate(${x} ${y})'`, q.paint.flat(9).join('')))], { veils }),
+  gold: picture(frame, [lift('light', light([x, y], ...glow)), things.map(([q, [x, y]]) => group(`transform='translate(${x} ${y})'`, q.paint.flat(9).join('')))]),
 });
 
 /** For a wide window: 0, 0 is where the site's header ends at the window's right edge. The box begins 137 lower and
  *  reaches to x = -176 on a window of 1440 */
-export const wide = () => scene([-470, 0, 470, 330], [[candle(0.98, 1), [-318, 300]], [stand(1, 1.05, chance(4)), [-108, 204]]], light([-318, 33], 25, 74, 64, 0.8), []);
+export const wide = () => scene([-470, 0, 470, 330], [[candle(0.98, 1), [-318, 300]], [stand(1, 1.05, chance(4)), [-108, 204]]], [-318, 33, 25, 74, 64, 0.8], 0.98);
 
 /** On a smaller window both stand above the box, whole */
-export const middle = () => scene([-280, 0, 280, 137], [[candle(0.43, 0.85, false), [-196, 135]], [stand(0.49, 0.85, chance(4), false), [-78, 87]]], light([-196, 19], 12, 32, 40, 0.65), []);
+export const middle = () => scene([-280, 0, 280, 137], [[candle(0.43, 0.85, false), [-196, 135]], [stand(0.49, 0.85, chance(4), false), [-78, 87]]], [-196, 19, 12, 32, 40, 0.65], 0.43);
 
 /** For a phone or a tablet: at the page's foot, on the edge of what follows it */
-export const small = () => scene([-220, -48, 220, 50], [[candle(0.15, 0.6, false), [-128, 0]], [stand(0.18, 0.62, chance(4), false), [-50, -17.6]]], light([-128, -40], 5, 13, 28, 0.5), []);
+export const small = () => scene([-220, -48, 220, 50], [[candle(0.15, 0.6, false), [-128, 0]], [stand(0.18, 0.62, chance(4), false), [-50, -17.6]]], [-128, -40, 5, 13, 28, 0.5], 0.15);

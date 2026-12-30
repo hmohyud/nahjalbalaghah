@@ -1,3 +1,5 @@
+import Goldwork from '@/app/components/goldwork';
+
 export const metadata = {
   title: "About Us",
   description: "Learn about the mission, vision, and community impact of Nahj al-Balaghah. Discover our dedication to preserving and sharing the wisdom of Imam Ali (AS).",
@@ -8,9 +10,9 @@ export default function Page() {
     <div className="about-page">
       <section className="about-us-hero goldwork-host">
         {/* "Wealth decreases with spending, whereas knowledge increases when you distribute it" (Saying 133) */}
-        <span className="goldwork goldwork--palm" aria-hidden="true" />
+        <Goldwork className="goldwork--palm" />
         {/* "As you sow, so shall you reap" (Oration 151) */}
-        <span className="goldwork goldwork--barley" aria-hidden="true" />
+        <Goldwork className="goldwork--barley" />
         <div className="about-us-hero__container">
           <div className="about-us-hero__header">
             <p className="about-us-hero__subtitle">Our Mission &amp; Team</p>

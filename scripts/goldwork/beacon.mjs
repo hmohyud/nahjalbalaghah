@@ -4,7 +4,7 @@
  * edge, of the kind that stood along the road of the pilgrims from Kufa to Mecca: a tower of patterned brick with
  * its light above, a banner on its gallery, and cairns by the road, which goes on under the words and is lost.
  */
-import { add, beside, cell, chance, draw, f, fill, flow, group, mix, picture, ribbon, shapes, steps, straight, times, trace, wash } from './tools.mjs';
+import { add, beside, cell, chance, draw, f, fill, flow, group, lift, mix, picture, ribbon, shapes, steps, straight, times, trace, wash } from './tools.mjs';
 import { hatched, plain, plait, star } from './bands.mjs';
 import { finial, rock } from './build.mjs';
 import { light } from './lamp.mjs';
@@ -79,8 +79,10 @@ function banner(at, pole, long, wide, line = 1) {
   const cloth = [...l(0), p(0.8, 0.5), ...l(1).reverse()];
   return {
     ground: shapes([cloth]),
-    paint: draw(straight([at, top]), line * 2.2) + draw(straight([at, top]), line * 0.8, 0.2) + cell(shapes([cloth]), 0.24, line) + plain(l(0.13, 0, 0.93), wide * 0.13, { gold: 0.5, rule: thin }) + plain(l(0.87, 0, 0.93), wide * 0.13, { gold: 0.5, rule: thin }) + hatched([p(0.06, 0.22), p(0.06, 0.78)], wide * 0.2, { long: wide * 0.28, rule: thin, thin: thin * 0.8 }) +
-      cell(star(wide * 0.2, ([a, b]) => add(p(0.4, 0.5), [a, b])), 0.06, thin) + cell(star(wide * 0.1, ([a, b]) => add(p(0.4, 0.5), [a, b])), 0.7, thin) + finial(add(top, [0, 1]), wide * 0.14, wide * 0.3, thin),
+    // it stirs about its pole
+    move: { sway: 2.4, at: add(top, [0, 3 + wide / 2]), every: 4.6 },
+    paint: draw(straight([at, top]), line * 2.2) + draw(straight([at, top]), line * 0.8, 0.2) + lift('banner', cell(shapes([cloth]), 0.24, line) + plain(l(0.13, 0, 0.93), wide * 0.13, { gold: 0.5, rule: thin }) + plain(l(0.87, 0, 0.93), wide * 0.13, { gold: 0.5, rule: thin }) + hatched([p(0.06, 0.22), p(0.06, 0.78)], wide * 0.2, { long: wide * 0.28, rule: thin, thin: thin * 0.8 }) +
+      cell(star(wide * 0.2, ([a, b]) => add(p(0.4, 0.5), [a, b])), 0.06, thin) + cell(star(wide * 0.1, ([a, b]) => add(p(0.4, 0.5), [a, b])), 0.7, thin)) + finial(add(top, [0, 1]), wide * 0.14, wide * 0.3, thin),
   };
 }
 
@@ -115,9 +117,10 @@ function scene(frame, { foot, z, line, rays, r, flag, stones, way, veils, column
   const [x, y, w, h] = frame;
   const lit = add(foot, t.light);
   return {
+    moves: { light: { breathe: 0.5, every: 6 }, banner: { ...b.move, at: add(foot, b.move.at) } },
     under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${frame.join(' ')}' width='${w}' height='${h}'><path transform='translate(${foot.join(' ')})' d='${t.ground}${b.ground}'/>${s.map((q) => `<path d='${q.ground}'/>`).join('')}</svg>`,
     gold: picture(frame, [
-      `<circle cx='${f(lit[0])}' cy='${f(lit[1])}' r='${f(r * 4)}' fill='url(#g)' stroke='none'/>`, light(lit, r, rays),
+      lift('light', `<circle cx='${f(lit[0])}' cy='${f(lit[1])}' r='${f(r * 4)}' fill='url(#g)' stroke='none'/>`, light(lit, r, rays)),
       road(...way, line * 0.72), s.map((q) => q.paint).join(''), at(foot, b.paint, t.paint),
     ], { veils, defs: `<radialGradient id='g'><stop stop-color='#fff' stop-opacity='.34'/><stop offset='.45' stop-color='#fff' stop-opacity='.1'/><stop offset='1' stop-color='#fff' stop-opacity='0'/></radialGradient>` }),
   };

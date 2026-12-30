@@ -15,6 +15,7 @@ import type { Found } from '@/app/utils/word-filter';
 import { getPreference, setPreference, parseDisplayMode, type DisplayMode } from '@/app/utils/preferences';
 import { editionInfo } from '@/app/utils/editions';
 import { Input } from '@/app/components/ui';
+import Goldwork from '@/app/components/goldwork';
 
 interface ContentPageConfig {
   contentType: 'orations' | 'letters' | 'sayings';
@@ -51,7 +52,7 @@ function ContentPageIntro({ config }: ContentPageProps) {
   return (
     <>
       <div className="content-page__header">
-        <span className={`goldwork goldwork--heading goldwork--${DRAWINGS[config.contentType]}`} aria-hidden="true" />
+        <Goldwork className={`goldwork--heading goldwork--${DRAWINGS[config.contentType]}`} />
         <h1 className="content-page__title">{config.title}</h1>
         <p className="content-page__subtitle">
           {config.subtitle}

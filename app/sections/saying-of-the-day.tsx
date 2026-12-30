@@ -10,6 +10,7 @@ import { DEFAULT_EDITION, editionInfo } from '@/app/utils/editions';
 import { StarGlyph, StarLattice } from '@/app/components/ornaments';
 import { Skeleton, SkeletonRegion } from '@/app/components/skeleton';
 import { useHomeEdition } from './home-edition';
+import Goldwork from '@/app/components/goldwork';
 
 interface Saying {
   id: number;
@@ -179,7 +180,7 @@ export default function SayingOfTheDay() {
     <section className="saying-day" aria-labelledby="saying-day-title">
       <StarLattice className="saying-day__lattice" tile={72} />
       {/* A lamp: "Light your lamp from the flame of one who gives counsel and heeds it" (Oration 102) */}
-      <span className="goldwork goldwork--lamp" aria-hidden="true" />
+      <Goldwork className="goldwork--lamp" />
 
       <div className="saying-day__inner">
         <div className="saying-day__heading">

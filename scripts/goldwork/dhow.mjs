@@ -3,7 +3,7 @@
  * the Arabic word for a dictionary, qāmūs, is a word for the ocean. A sewn ship of the Arab seas crosses it, "like a Dārī
  * sail hoisted by a boatman" (Nahj al-Balāghah, Oration 163; Dārīn was a harbour of Bahrain).
  */
-import { add, beside, between, cell, chance, draw, f, fill, flow, go, group, mix, part, picture, ribbon, ruler, shapes, steps, straight, times, trace, wash } from './tools.mjs';
+import { add, beside, between, cell, chance, draw, f, fill, flow, go, group, lift, mix, part, picture, ribbon, ruler, shapes, steps, straight, times, trace, wash } from './tools.mjs';
 import { hatched } from './bands.mjs';
 
 /** One row of waves from x1 leftwards to x0, their troughs at y: each swells to a crest that rolls in on itself, and the
@@ -95,9 +95,13 @@ const beside2 = (l, w) => ribbon(l.map(([x, y]) => [x, y - w * 0.4]), w);
 const scene = (frame, at, z, line, parts, veils, fine = true) => {
   const q = ship(z, line, fine);
   const put = `transform='translate(${f(at[0])} ${f(at[1])})rotate(-1.5)'`;
+  const rows = parts(lift('ship', group(put, q.paint.flat(9).join(''))));
+  const n = rows.flat(9).length - 1;
   return {
-    under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${frame.join(' ')}' width='${frame[2]}' height='${frame[3]}'><path ${put} d='${q.ground}'/></svg>`,
-    gold: picture(frame, parts(group(put, q.paint.flat(9).join(''))), { veils }),
+    // she rides on the water, and the nearer a row of waves, the further it goes
+    moves: { ship: { sway: 1.1, heave: [0, 1.6 * z], at, every: 6.4 }, ...Object.fromEntries(times(n, (i) => [`wave-${i}`, { heave: [(i % 2 ? -1 : 1) * (3 + i * 0.9) * z ** 0.5, 0], every: 7.4 + ((i * 1.7) % 3), late: (i * 0.4) % 1.5 }])) },
+    under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${frame.join(' ')}' width='${frame[2]}' height='${frame[3]}'>${lift('ship', `<path ${put} d='${q.ground}'/>`)}</svg>`,
+    gold: picture(frame, rows, { veils }),
   };
 };
 
@@ -108,7 +112,7 @@ export const wide = () => {
   const far = [[119, 30, 4.6], [126, 36, 6.4]];
   const near = [];
   for (let [y, long, high] = [136, 42, 9]; y < 540; y += high * 1.28, long *= 1.11, high *= 1.135) near.push([y, long, high]);
-  const row = ([y, long, high], i) => waves({ x0: -640, x1: 30 + long * any(), y, long, high, any, line: 0.72 + 0.03 * i, under: i < 2 ? 1 : i < 5 ? 2 : 4 });
+  const row = ([y, long, high], i) => lift(`wave-${i}`, waves({ x0: -640, x1: 30 + long * any(), y, long, high, any, line: 0.72 + 0.03 * i, under: i < 2 ? 1 : i < 5 ? 2 : 4 }));
   return scene([-640, 0, 640, 540], [-158, 126], 0.97, 1, (boat) => [far.map(row), boat, near.map((r, i) => row(r, i + 2))], [
     { from: [-270, 0], to: [-600, 0], stops: [[0, 1], [0.4, 0.62], [1, 0.08]] }, { from: [0, 160], to: [0, 536], stops: [[0, 1], [0.5, 0.6], [1, 0.05]] },
   ]);
@@ -117,6 +121,6 @@ export const wide = () => {
 /** For a phone or a tablet: along the page's foot, on the edge of what follows it */
 export const small = () => {
   const any = chance(9);
-  const row = ([y, long, high], i) => waves({ x0: -390, x1: 12 + long * any(), y, long, high, any, line: 0.7, under: i ? 2 : 1 });
+  const row = ([y, long, high], i) => lift(`wave-${i}`, waves({ x0: -390, x1: 12 + long * any(), y, long, high, any, line: 0.7, under: i ? 2 : 1 }));
   return scene([-390, -48, 390, 50], [-84, -6], 0.335, 0.8, (boat) => [[[-8, 17, 3], [-5.4, 20, 3.8]].map(row), boat, row([-1, 24, 5.2], 2), row([3.4, 28, 6.4], 3)], [{ from: [-150, 0], to: [-386, 0], stops: [[0, 1], [0.5, 0.55], [1, 0.08]] }], false);
 };

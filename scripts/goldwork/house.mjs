@@ -5,7 +5,7 @@
  * hanging to the right of it and the low round wall of the Ḥijr beyond; the bare mountains of Mecca about it; and the roads
  * that come to it from far away, over the page.
  */
-import { add, beside, cell, chance, draw, fill, flow, group, mix, ribbon, ruler, shapes, steps, straight, times, trace, wash } from './tools.mjs';
+import { add, beside, cell, chance, draw, extra, fill, flow, group, mix, ribbon, ruler, shapes, steps, straight, times, trace, wash } from './tools.mjs';
 import { MIDDLE, SMALL, WIDE, onPage, thinning } from './page.mjs';
 
 const A = (36 * Math.PI) / 180;
@@ -66,7 +66,18 @@ export function house({ x, y, m, fine = true }, any, line) {
       stone(0.62, 0.05), stone(0.34, 0.85),
     ],
     /** The ground about it: the rounds that are walked there, r metres from its middle, in strokes of uneven length */
-    rounds: (list) => list.map((r, j) => { const [p, q] = [DOOR / 2, SIDE / 2]; const on = (t) => { const [a, b] = [p + r * Math.cos(t), q + r * Math.sin(t)]; return P(a * C - b * S, a * S + b * C, 0); }; const runs = []; for (let t = any(); t < 6.4 + 0.3; ) { const l = mix(0.25, 0.9, any()); runs.push(steps(Math.ceil(l * 24), t, t + l).map(on)); t += l + mix(0.05, 0.16, any()); } return draw(flow(runs), thin * mix(1, 0.8, j / list.length), 0.75); }).join(''),
+    rounds: (list) => {
+      const [p, q] = [DOOR / 2, SIDE / 2];
+      const way = (r) => (t) => { const [a, b] = [p + r * Math.cos(t), q + r * Math.sin(t)]; return P(a * C - b * S, a * S + b * C, 0); };
+      const all = list.map((r) => { const runs = []; for (let t = any(); t < 6.4 + 0.3; ) { const l = mix(0.25, 0.9, any()); runs.push(steps(Math.ceil(l * 24), t, t + l).map(way(r))); t += l + mix(0.05, 0.16, any()); } return flow(runs); });
+      // lights go round on them, the way the rounds are walked, with the House on the left
+      const last = steps(72, 0, 2 * Math.PI).map(way(list.at(-1)));
+      const [[x0, x1], [y0, y1]] = [0, 1].map((k) => [Math.min(...last.map((m) => m[k])), Math.max(...last.map((m) => m[k]))]);
+      return {
+        paint: all.map((d, j) => draw(d, thin * mix(1, 0.8, j / list.length), 0.75)).join('') + extra('rounds', draw(all.join(''), thin * 3.2)),
+        moves: { rounds: { round: -7, at: [(x0 + x1) / 2, (y0 + y1) / 2], flat: +((y1 - y0) / (x1 - x0)).toFixed(3), every: 46, deep: 0.72 } },
+      };
+    },
   };
 }
 
@@ -124,7 +135,7 @@ export const wide = () => {
     road([[-104, 236], [-92, 258], [-104, 286], [-122, 304], [-112, 336], [-92, 360], [-102, 392], [-130, 420]], 5, 15, line),
     mountain([[-392, 486], [-346, 428], [-306, 376], [-270, 350], [-238, 306], [-212, 314], [-186, 362], [-164, 412], [-146, 470]], 500, { n: 12, w: 12 }, any, line),
     mountain([[-90, 470], [-68, 404], [-40, 360], [-16, 312], [10, 296]], 500, { n: 8, w: 13 }, any, line),
-    { paint: h.rounds([11.6, 14, 16.5, 19.2]) }, h,
+    h.rounds([11.6, 14, 16.5, 19.2]), h,
   ], [thinning(-230, -620, 0.3)]);
 };
 
@@ -138,7 +149,7 @@ export const middle = () => {
     road([[-424, -6], [-380, -14], [-336, -8], [-296, -20], [-262, -18], [-226, -36], [-190, -44], [-170, -62], [-146, -70], [-140, -88]], 1.2, 3.6, line),
     mountain([[-258, 0], [-230, -46], [-204, -78], [-182, -98], [-162, -88], [-146, -54], [-130, -14]], 2, { n: 9, w: 8 }, any, line),
     mountain([[-122, -14], [-104, -58], [-80, -86], [-58, -108], [-36, -96], [-16, -48], [-1, 0]], 2, { n: 9, w: 8 }, any, line),
-    { paint: h.rounds([10.6, 12.8]) }, h,
+    h.rounds([10.6, 12.8]), h,
   ], [thinning(-200, -410, 0.35)]);
 };
 
@@ -150,6 +161,6 @@ export const small = () => {
   return onPage(SMALL, [
     mountain([[-236, 60], [-214, 38], [-190, 22], [-168, 26], [-142, 4], [-118, 10], [-92, 40]], 62, { n: 9, w: 4, v: 0.85 }, any, line * 0.9),
     mountain([[-176, 60], [-150, 22], [-128, -4], [-104, -14], [-78, -36], [-54, -28], [-30, -40], [4, -30]], 62, { n: 11, w: 6 }, any, line),
-    { paint: h.rounds([10.8]) }, h,
+    h.rounds([10.8]), h,
   ], [thinning(-110, -236, 0.3)]);
 };

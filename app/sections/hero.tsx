@@ -12,6 +12,7 @@ import EditionPicker from '@/app/components/edition-picker'
 import { StarMedallion } from '@/app/components/ornaments'
 import { editionInfo } from '@/app/utils/editions'
 import { useHomeEdition } from './home-edition'
+import Goldwork from '@/app/components/goldwork'
 
 // The picture behind the title, in two formats; the styles say which is used where
 const PICTURE = { '--hero-avif': `url(${pictureAvif.src})`, '--hero-jpg': `url(${pictureJpg.src})` } as CSSProperties
@@ -239,7 +240,7 @@ const HeroSection = () => {
         {/* Radi's Introduction & Conclusion */}
         <div className="hero-radi-section">
           {/* "His tree is the best tree, its branches straight and tall, its fruits hanging low" (Oration 159) */}
-          <span className="goldwork goldwork--bough" aria-hidden="true" />
+          <Goldwork className="goldwork--bough" />
           {/* Decorative top line */}
           <div className="hero-radi-divider" />
 

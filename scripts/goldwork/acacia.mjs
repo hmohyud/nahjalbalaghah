@@ -4,7 +4,7 @@
  * Ḥijāz, which lives on rain alone, its flat crown spread over the page; on its bough hang the two garments, and at its foot
  * the two loaves lie on a cloth.
  */
-import { add, blade, cell, chance, draw, ease, fill, flow, go, mix, ribbon, ruler, shapes, steps, straight, times, trace, wash } from './tools.mjs';
+import { add, blade, cell, chance, draw, ease, fill, flow, go, mix, moving, ribbon, ruler, shapes, steps, straight, times, trace, wash } from './tools.mjs';
 import { MIDDLE, SMALL, WIDE, onPage, thinning } from './page.mjs';
 
 /** Old wood along `points`, from w0 broad to w1, its edge uneven, with the lines of its bark. `foot`: how much broader it is
@@ -35,7 +35,8 @@ const straightRuns = (list) => list.map((l) => straight(l)).join('');
 
 /** A garment of wool that hangs over a bough: its fold at the height y0 from x0 to x1, its fringe at about y1; stripes
  *  across it near the hem, [how far down, how broad, how dark], and a patch */
-const garment = ({ x0, x1, y0, y1, flare = 10, stripes = [], patch, tone = 0.1, waves = 2.6, slope = 0 }, any, line) => {
+const garment = (it, any, line) => moving(`garment${it.x0}`, { lean: 2.2, at: [(it.x0 + it.x1) / 2, it.y0], every: 5 + ((it.x0 * -0.011) % 1.4), late: (it.x0 * -0.007) % 1.1 }, cloth(it, any, line));
+const cloth = ({ x0, x1, y0, y1, flare = 10, stripes = [], patch, tone = 0.1, waves = 2.6, slope = 0 }, any, line) => {
   const w = x1 - x0;
   const p = any() * 6;
   const hang = (u) => (w / 14) * Math.sin(u * waves * Math.PI * 2 + p) + (w / 20) * Math.sin(u * waves * 4.4 + 2 * p) + slope * u;

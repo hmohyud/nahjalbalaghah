@@ -4,7 +4,7 @@
  * opens the book with praise of him as "the leafy, fruit-bearing bough of grandeur". A bough of a pomegranate tree
  * comes in from the window's edge, over the cards and behind them, and its fruits hang beside and below them.
  */
-import { add, beside, cell, chance, draw, fill, flow, go, group, mix, picture, ribbon, ruler, shapes, steps, times, trace, wash } from './tools.mjs';
+import { add, beside, cell, chance, draw, fill, flow, go, group, mix, moved, moving, painted, picture, ribbon, ruler, shapes, steps, times, trace, wash } from './tools.mjs';
 
 /** One leaf from `p` at the angle `deg`, `long`, bent by `bend` (a part of its length) to one side: its two halves meet
  *  in the rib, one in the light and one in the shade */
@@ -83,16 +83,18 @@ function hung(on, s, c, r, turn, w, any, line, shoulders = true) {
   const stalk = wood([add(p, d, -3), add(p, d, r * 0.16), add([mix(p[0], f.top[0], 0.72), mix(p[1], f.top[1], 0.42)], d, r * 0.1), add(f.top, [0, r * 0.05])], w, w * 0.8, any, line * 0.9);
   // two leaves at its foot lie over the shoulders of the fruit
   const over = shoulders ? [[-44, 0.13], [38, -0.13]].map(([a, bend]) => leaf(add(f.top, [0, r * 0.03]), 90 + a * 1.5, r * mix(1, 1.2, any()), bend, line, { light: 0.06, dark: 0.42 })) : [];
-  return { stalk, over: [f, ...over] };
+  // it swings a little on its stalk
+  return { stalk, over: moving(`fruit${c[0]}`, { sway: 2.2, at: p, every: 5 + r * 0.05, late: (r * 0.07) % 1.2 }, f, over) };
 }
 
 const scene = (frame, list, veils) => ({
   under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${frame.join(' ')}' width='${frame[2]}' height='${frame[3]}'><path d='${list.map((q) => q.ground).join('')}'/></svg>`,
-  gold: picture(frame, [list.map((q) => q.paint)], { veils }),
+  moves: moved(list),
+  gold: picture(frame, [painted(list)], { veils }),
 });
 const pale = { light: [0.02, 0.08], dark: [0.16, 0.3] };
-/** A twig with its leaves */
-const twig = (points, w, n, size, any, line, options) => { const q = wood(points, w, w * 0.45, any, line); return [...spray(q.line, n, size, any, line, { from: 0.3, ...options }), q]; };
+/** A twig with its leaves, which stir about the place it grows from */
+const twig = (points, w, n, size, any, line, options) => { const q = wood(points, w, w * 0.45, any, line); return moving(`twig${points[0][0]}`, { sway: 1.5, at: points[0], every: 7 + ((points[0][0] * -0.017) % 2), late: (points[0][0] * -0.011) % 1.3 }, spray(q.line, n, size, any, line, { from: 0.3, ...options }), q); };
 
 /** For a wide window; 0, 0 is the band's upper corner at the window's right edge. On a window of 1440 the last card ends
  *  at x = -176; the cards reach from y = 139 to 406 */
@@ -138,5 +140,7 @@ export const small = () => {
   const line = 0.95;
   const stem = wood([[8, 8], [-28, 16], [-76, 18], [-126, 25], [-168, 38]], 4.2, 1.2, any, line);
   const fruits = [hung(stem.line, 0.22, [-33, 41], 13.5, 5, 1.8, any, line, false)];
-  return scene([-200, 0, 200, 68], [...spray(stem.line, 7, 27, any, line, { from: 0.1 }), ...fruits.map((q) => q.stalk), stem, ...fruits.flatMap((q) => q.over)], [{ from: [-70, 0], to: [-196, 0], stops: [[0, 1], [0.5, 0.7], [1, 0.1]] }]);
+  // all of it moves about the window's edge, and the fruit moves on it
+  const whole = moving('bough', { sway: 0.8, at: [8, 8], every: 8 }, spray(stem.line, 7, 27, any, line, { from: 0.1 }), fruits.map((q) => q.stalk), stem);
+  return scene([-200, 0, 200, 68], [...whole, ...fruits.flatMap((q) => q.over).map((q) => ({ ...q, move: { ...q.move, sway: 3, in: 'bough' } }))], [{ from: [-70, 0], to: [-196, 0], stops: [[0, 1], [0.5, 0.7], [1, 0.1]] }]);
 };

@@ -12,7 +12,31 @@ import {
   type DisplaySettings,
 } from '@/app/utils/display-settings';
 
-/** The header's gear: text size, a colour-blind friendly palette and high contrast, saved on this device */
+/** One setting that is on or off */
+function SwitchRow({ title, description, on, onToggle }: { title: string; description: string; on: boolean; onToggle: () => void }) {
+  const id = useId();
+  return (
+    <div className="display-settings__section display-settings__row">
+      <div className="display-settings__row-text">
+        <p id={`${id}title`} className="display-settings__row-title">{title}</p>
+        <p id={`${id}desc`} className="display-settings__row-desc">{description}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-labelledby={`${id}title`}
+        aria-describedby={`${id}desc`}
+        className="display-settings__switch"
+        onClick={onToggle}
+      >
+        <span className="display-settings__switch-thumb" />
+      </button>
+    </div>
+  );
+}
+
+/** The header's gear: text size, a colour-blind friendly palette, high contrast and still drawings, saved on this device */
 export default function DisplaySettingsMenu() {
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState<DisplaySettings>(DEFAULT_DISPLAY_SETTINGS);
@@ -90,7 +114,7 @@ export default function DisplaySettingsMenu() {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        title="Display settings: text size, color-blind mode and high contrast"
+        title="Display settings: text size, color-blind mode, high contrast and moving drawings"
         onClick={() => setOpen(o => !o)}
       >
         <Settings className="header__settings-icon" strokeWidth={1.5} aria-hidden="true" />
@@ -136,45 +160,24 @@ export default function DisplaySettingsMenu() {
             <p className="display-settings__hint" aria-hidden="true">{TEXT_SIZES[sizeIndex]?.label ?? 'Default'}</p>
           </div>
 
-          <div className="display-settings__section display-settings__row">
-            <div className="display-settings__row-text">
-              <p id={`${id}cb`} className="display-settings__row-title">Color-blind friendly</p>
-              <p id={`${id}cb-desc`} className="display-settings__row-desc">
-                Blue and orange in place of green and gold, so colours stay easy to tell apart.
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.colorBlind}
-              aria-labelledby={`${id}cb`}
-              aria-describedby={`${id}cb-desc`}
-              className="display-settings__switch"
-              onClick={() => update({ colorBlind: !settings.colorBlind })}
-            >
-              <span className="display-settings__switch-thumb" />
-            </button>
-          </div>
-
-          <div className="display-settings__section display-settings__row">
-            <div className="display-settings__row-text">
-              <p id={`${id}hc`} className="display-settings__row-title">High contrast</p>
-              <p id={`${id}hc-desc`} className="display-settings__row-desc">
-                Black text, stronger borders and plain white backgrounds.
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.highContrast}
-              aria-labelledby={`${id}hc`}
-              aria-describedby={`${id}hc-desc`}
-              className="display-settings__switch"
-              onClick={() => update({ highContrast: !settings.highContrast })}
-            >
-              <span className="display-settings__switch-thumb" />
-            </button>
-          </div>
+          <SwitchRow
+            title="Color-blind friendly"
+            description="Blue and orange in place of green and gold, so colours stay easy to tell apart."
+            on={settings.colorBlind}
+            onToggle={() => update({ colorBlind: !settings.colorBlind })}
+          />
+          <SwitchRow
+            title="High contrast"
+            description="Black text, stronger borders and plain white backgrounds."
+            on={settings.highContrast}
+            onToggle={() => update({ highContrast: !settings.highContrast })}
+          />
+          <SwitchRow
+            title="Moving drawings"
+            description="The gold drawings move gently. They stay still if your device asks for less motion."
+            on={!settings.stillDrawings}
+            onToggle={() => update({ stillDrawings: !settings.stillDrawings })}
+          />
 
           <div className="display-settings__foot">
             <button

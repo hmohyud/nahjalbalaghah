@@ -21,6 +21,7 @@ import EditionPicker from '@/app/components/edition-picker';
 import { MarkedParts, MarkedText } from '@/app/components/marked';
 import { StarGlyph } from '@/app/components/ornaments';
 import { Skeleton, SkeletonText } from '@/app/components/skeleton';
+import Goldwork from '@/app/components/goldwork';
 
 const TYPE_LABELS: Record<SearchType, { one: string; many: string }> = {
   orations: { one: 'Oration', many: 'Orations' },
@@ -293,7 +294,7 @@ export default function SearchContent() {
     <div className="search-page goldwork-host">
       {/* "God has placed in your hands the keys to his treasury" (Letter 31); "knowledge is treasuries, and its
           keys are questions" (hadith) */}
-      <span className="goldwork goldwork--keys" aria-hidden="true" />
+      <Goldwork className="goldwork--keys" />
       <section className="search-page__hero">
         <p className="search-page__eyebrow">Search</p>
         <h1 className="search-page__title">

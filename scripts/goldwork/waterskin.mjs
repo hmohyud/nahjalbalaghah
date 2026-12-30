@@ -3,7 +3,7 @@
  * sickness, and dispel doubt" (Nahj al-Balāghah, 0.8). A waterskin of the Arabs, hung in the shade from three poles tied
  * together, and under it a wooden bowl, for whoever comes by.
  */
-import { add, between, cell, draw, f, fill, flow, go, group, mix, picture, ribbon, ruler, shapes, steps, straight, times, trace, wash } from './tools.mjs';
+import { add, between, cell, draw, f, fill, flow, go, group, lift, mix, picture, ribbon, ruler, shapes, steps, straight, times, trace, wash } from './tools.mjs';
 import { cable, hatched, plain } from './bands.mjs';
 import { tassel } from './keys.mjs';
 import { vessel } from './vessels.mjs';
@@ -79,7 +79,8 @@ export const wide = () => {
   const tufts = [[-219, 330, -100, 17], [-216, 330, -78, 21], [-213, 330, -62, 14], [-30, 331, -112, 15], [-26, 331, -88, 21], [-22, 331, -70, 16]].map(([x, y, a, l]) => { const p = go([x, y], a, l); const n = go([0, 0], a + 90, 1.7); return shapes([[...trace([add([x, y], n), add(between([x, y], p, 0.55), n, 0.8), p], 2), ...trace([p, add(between([x, y], p, 0.55), n, -0.8), add([x, y], n, -1)], 2)]], { corner: 30 }); });
   const put = (g, t) => [g].flat(9).map((q) => (typeof q === 'string' ? `<path ${t} d='${q}'/>` : `<g ${t}><path ${q.t} d='${q.d}'/></g>`)).join('');
   return {
-    under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='-228 0 228 340' width='228' height='340'><path d='${far.ground}${near.map((q) => q.ground).join('')}'/>${put(s.ground, at([o[0], o[1] + 6]))}${put(bowl.ground, at([cx, cy]))}</svg>`,
-    gold: picture([-228, 0, 228, 340], [far.paint, draw(flow(ground), thin), near.map((q) => q.paint), group(at([o[0], o[1] + 6]), s.paint.flat(9).join('')), tie, group(at([cx, cy]), [bowl.paint].flat(9).join('')), cell(drops.join(''), 0.2, thin * 0.8), cell(tufts.join(''), 0.24, thin * 0.8)], { veils: [{ from: [-170, 0], to: [-228, 0], stops: [[0, 1], [1, 0.6]] }] }),
+    moves: { skin: { sway: 0.9, at: [o[0], o[1] + 6], every: 6.4 }, drop: { fall: [0, 17], every: 3.6, late: 1.2 } },
+    under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='-228 0 228 340' width='228' height='340'><path d='${far.ground}${near.map((q) => q.ground).join('')}'/>${lift('skin', put(s.ground, at([o[0], o[1] + 6])))}${put(bowl.ground, at([cx, cy]))}</svg>`,
+    gold: picture([-228, 0, 228, 340], [far.paint, draw(flow(ground), thin), near.map((q) => q.paint), lift('skin', group(at([o[0], o[1] + 6]), s.paint.flat(9).join(''))), tie, group(at([cx, cy]), [bowl.paint].flat(9).join('')), lift('drop', cell(drops.join(''), 0.2, thin * 0.8)), cell(tufts.join(''), 0.24, thin * 0.8)], { veils: [{ from: [-170, 0], to: [-228, 0], stops: [[0, 1], [1, 0.6]] }] }),
   };
 };

@@ -4,7 +4,7 @@
  * these words a spring comes out of the rock, falls from ledge to ledge, and runs away behind the page; reeds, of which
  * pens are cut, grow where it gathers.
  */
-import { add, blade, cell, chance, draw, ease, fill, flow, go, mix, picture, ribbon, ruler, shapes, steps, straight, through, times, trace } from './tools.mjs';
+import { add, blade, cell, chance, draw, ease, extra, fill, flow, go, lift, mix, moved, moving, painted, picture, ribbon, ruler, shapes, steps, straight, through, times, trace } from './tools.mjs';
 import { rock } from './build.mjs';
 
 /** The rock at the window's edge, in courses of rough stones from the top at y0 to y1, each course over the foot of the one
@@ -49,7 +49,8 @@ function fall([x0, y0], [x1, y1], w0, w1, n, any, line) {
   const [l, r] = [strand(-1, 0, 1), strand(1, 0, 1)];
   const body = shapes([[...l, ...r.slice().reverse()]]);
   const inner = times(n, (i) => ((i + 1) / (n + 1)) * 2 - 1).map((u, i) => strand(u, i % 2 ? 0.02 : 0.1 * any(), i % 3 === 1 ? 0.7 + 0.2 * any() : 0.98));
-  return { ground: body, paint: fill(body, 0.02) + draw(flow([l, r]), line) + draw(flow(inner), line * 0.7, 0.9) };
+  const name = `fall${Math.round(y0)}`;
+  return { ground: body, name, move: { flow: [((x1 - x0) * 50) / (y1 - y0), 50], every: 1.7, deep: 0.8 }, paint: fill(body, 0.02) + draw(flow([l, r]), line) + draw(flow(inner), line * 0.7, 0.9) + extra(name, draw(flow([l, r, ...inner]), line * 2.4)) };
 }
 
 /** A reed: from its foot at x, y up to `h`, leaning by `lean` at its top; joints, long leaves, and a plume */
@@ -92,16 +93,17 @@ export const wide = () => {
   // the rings that go out from where it falls in
   const foot = [-164, 846];
   const rings = [[34, 8, -200, 20], [52, 14, 14, 172], [70, 20, -172, -150], [74, 21, 28, 160], [98, 28, 40, 134], [98, 28, -14, 12], [126, 37, 58, 122]].map(([rx, ry, a, b]) => steps(40, a, b).map((t) => { const q = go([0, 0], t, 1); return [foot[0] + q[0] * rx, foot[1] + q[1] * ry]; }));
-  const canes = [[[-34, 902], 214, -44, 5.4], [[-64, 910], 170, -22, 4.8], [[-14, 896], 262, -26, 5.6], [[-90, 908], 122, -38, 4]].map(([p, h, lean, w]) => cane(p, h, lean, w, any, line * 0.9));
+  const canes = [[[-34, 902], 214, -44, 5.4], [[-64, 910], 170, -22, 4.8], [[-14, 896], 262, -26, 5.6], [[-90, 908], 122, -38, 4]].flatMap(([p, h, lean, w], i) => moving(`cane-${i}`, { sway: 1.5, at: p, every: 5.4 + i * 0.7, late: i * 0.4 }, cane(p, h, lean, w, any, line * 0.9)));
   const feet = [[-34, 902], [-64, 910], [-14, 896], [-90, 908]].map(([x, y]) => fill(shapes([steps(20, 0, 360).map((t) => { const q = go([0, 0], t, 1); return [x + q[0] * 9, y + 1 + q[1] * 2.6]; })]), 0.03) + draw(flow([steps(16, 8, 172).map((t) => { const q = go([0, 0], t, 1); return [x + q[0] * 9, y - 1 + q[1] * 2.8]; })]), line * 0.8));
-  const sprigs = [cane([-24, 330], 104, -28, 3.4, any, line * 0.8), cane([-10, 328], 74, -10, 3, any, line * 0.8), cane([-26, 570], 124, -34, 3.6, any, line * 0.8), cane([-8, 568], 150, -16, 3.8, any, line * 0.8)];
+  const sprigs = [[[-24, 330], 104, -28, 3.4], [[-10, 328], 74, -10, 3], [[-26, 570], 124, -34, 3.6], [[-8, 568], 150, -16, 3.8]].flatMap(([p, h, lean, w], i) => moving(`sprig-${i}`, { sway: 1.8, at: p, every: 4.4 + i * 0.6, late: i * 0.5 }, cane(p, h, lean, w, any, line * 0.8)));
   const cleft = shapes([trace([[-44, 192], [-50, 166], [-66, 154], [-82, 168], [-88, 194]], 1.5)]);
   const ground = [...rocks.map((q) => q.d), stream, ...[...falls, ...ledges, ...canes, ...sprigs].map((q) => q.ground)].join('');
   return {
+    moves: { ...moved([...sprigs, ...falls, ...canes]), running: { flow: [-62, 3], every: 5, deep: 0.6 }, rings: { spread: 0.24, at: foot, every: 5.2 } },
     under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='-440 0 440 940' width='440' height='940'><path d='${ground}'/></svg>`,
     gold: picture([-440, 0, 440, 940], [
-      rocks.map((q) => q.paint), cell(cleft, 0.92, line), fill(stream, 0.03), draw(flow([upper, lower]), line), draw(flow([...waves, ...rings]), line * 0.7),
-      ledges.map((q) => q.paint), sprigs.map((q) => q.paint), falls.map((q) => q.paint), canes.map((q) => q.paint), feet,
+      rocks.map((q) => q.paint), cell(cleft, 0.92, line), fill(stream, 0.03), draw(flow([upper, lower]), line), draw(flow(waves), line * 0.7), extra('running', draw(flow(waves), line * 2.2)), lift('rings', draw(flow(rings), line * 0.7)),
+      ledges.map((q) => q.paint), painted(sprigs), falls.map((q) => q.paint), painted(canes), feet,
     ], { veils: [{ from: [-225, 0], to: [-440, 0], stops: [[0, 1], [0.5, 0.55], [1, 0]] }, { from: [0, 906], to: [0, 938], stops: [[0, 1], [1, 0]] }] }),
   };
 };

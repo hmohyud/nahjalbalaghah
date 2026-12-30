@@ -243,11 +243,20 @@ export function dots(list, v = 1, step = 0.1) {
   return [...sizes].map(([r, d]) => `<path d='${tight(d)}' stroke-width='${f(r * 2)}'${v === 1 ? '' : ` stroke='${grey(v)}'`}/>`).join('');
 }
 export const group = (attributes, ...parts) => `<g ${attributes}>${parts.join('')}</g>`;
+/** What moves in a picture, under a name (moving.mjs says how); the still picture is the same with it and without */
+export const lift = (name, ...parts) => `\u0001${name}\u0002${parts.flat(9).join('')}\u0003`;
+/** Things (`{ ground, paint }`) that move together, under a name, and how */
+export const moving = (name, move, ...things) => things.flat(9).map((q) => ({ ...q, name, move }));
+/** What a list of things is painted with, and how those of them move that do (`moves`: of parts marked in their paint) */
+export const painted = (things) => things.map((q) => (q.move ? lift(q.name, q.paint) : [q.paint].flat(9).join('')));
+export const moved = (things) => Object.assign({}, ...things.map((q) => ({ ...(q.move && { [q.name]: q.move }), ...q.moves })));
+/** What is there only when it moves */
+export const extra = (name, ...parts) => `\u0005${name}\u0002${parts.flat(9).join('')}\u0006`;
 
 /** A gradient of black laid over what is painted so far, so that it thins out: from one point to another, with
  *  how much is left at each place between them. `over`: the box it covers. */
 export const veil = (id, [x, y, w, h], from, to, stops) =>
-  `<linearGradient id='${id}' gradientUnits='userSpaceOnUse' x1='${f(from[0])}' y1='${f(from[1])}' x2='${f(to[0])}' y2='${f(to[1])}'>${stops.map(([o, left]) => `<stop offset='${+o.toFixed(3)}' stop-opacity='${+(1 - left).toFixed(3)}'/>`).join('')}</linearGradient><path d='M${f(x)} ${f(y)}h${f(w)}v${f(h)}h${f(-w)}z' fill='url(#${id})' stroke='none'/>`;
+  `<linearGradient id='${id}' gradientUnits='userSpaceOnUse' x1='${f(from[0])}' y1='${f(from[1])}' x2='${f(to[0])}' y2='${f(to[1])}'>${stops.map(([o, left]) => `<stop offset='${+o.toFixed(3)}' stop-opacity='${+(1 - left).toFixed(3)}'/>`).join('')}</linearGradient>\u0004<path d='M${f(x)} ${f(y)}h${f(w)}v${f(h)}h${f(-w)}z' fill='url(#${id})' stroke='none'/>`;
 
 /** A picture as the file the page uses. `veils`: gradients that thin it out at the end, each
  *  { from: [x, y], to: [x, y], stops: [[place, how much is left], …] }, or with `c` and `r`, a round one */
@@ -264,6 +273,6 @@ export function picture([x, y, w, h], parts, { defs = '', veils = [] } = {}) {
   return (
     `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${[x, y, w, h].map(f).join(' ')}' width='${f(w)}' height='${f(h)}'><defs>${gradients}${defs}` +
     `<mask id='m' maskUnits='userSpaceOnUse' x='${f(x)}' y='${f(y)}' width='${f(w)}' height='${f(h)}'><g fill='none' stroke='#fff' stroke-linecap='round' stroke-linejoin='round'>${parts.flat(9).join('')}` +
-    `${veils.map((_, i) => `<path d='${whole}' fill='url(#v${i})' stroke='none'/>`).join('')}</g></mask></defs><path d='${whole}' mask='url(#m)'/></svg>`
+    `${veils.map((_, i) => `\u0004<path d='${whole}' fill='url(#v${i})' stroke='none'/>`).join('')}</g></mask></defs><path d='${whole}' mask='url(#m)'/></svg>`
   );
 }

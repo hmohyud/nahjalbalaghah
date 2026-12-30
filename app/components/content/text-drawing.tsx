@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { isSeparatelyNumbered } from '@/api/manuscripts';
+import Goldwork from '@/app/components/goldwork';
 
 /**
  * The gold drawing at the head of a text (GOLDWORK in globals.css). Nine of the best known texts have one of their own, of
@@ -37,5 +38,5 @@ export default function TextDrawing({ section, edition }: { section: string; edi
       [`--drawing-${size}-ground`, `url("/goldwork/${name}-${size}-ground.svg")`],
     ]),
   );
-  return <span className="goldwork goldwork--text" style={files as CSSProperties} aria-hidden="true" />;
+  return <Goldwork className="goldwork--text" style={files as CSSProperties} />;
 }

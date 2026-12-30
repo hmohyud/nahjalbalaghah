@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { BookOpen, Download, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import Flourish from '@/app/components/flourish';
+import Goldwork from '@/app/components/goldwork';
 
 export default function AboutNahjPage() {
   const [isVisible, setIsVisible] = useState(false);
@@ -183,7 +184,7 @@ export default function AboutNahjPage() {
 
       <section className="static-page__nav-section goldwork-host">
         {/* "So where do you go ... when banners are raised, waymarks are clear, and beacons are lit?" (Oration 84) */}
-        <span className="goldwork goldwork--beacon" aria-hidden="true" />
+        <Goldwork className="goldwork--beacon" />
         <div className="static-page__nav-inner">
           <h2 className="static-page__nav-title static-page__nav-title--lg">
             Begin Your Journey

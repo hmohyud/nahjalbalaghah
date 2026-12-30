@@ -4,7 +4,7 @@
  * roofs one above another, the mosque's dome and its minaret, date palms, the wall with its gate. Its roofs go on along
  * the box in which one looks for a place, fewer and fainter.
  */
-import { add, blade, cell, chance, draw, f, flow, go, mix, picture, ribbon, shapes, steps, straight, times, trace, wash } from './tools.mjs';
+import { add, blade, cell, chance, draw, extra, f, flow, go, lift, mix, picture, ribbon, shapes, steps, straight, times, trace, wash } from './tools.mjs';
 import { apex, archHalf, box, finial, merlon } from './build.mjs';
 import { hatched, plait } from './bands.mjs';
 import { turned } from './vessel.mjs';
@@ -140,8 +140,11 @@ const river = (x0, x1, y0, y1, any, line) => {
   let out = '';
   for (let [y, i] = [y0, 0]; y < y1; y += 5.4 + i * 0.7, i++)
     for (let x = x0 + any() * 60; x < x1; ) { const n = 2 + Math.floor(any() * 4); const l = 13 + any() * 5; const a = 1.6 + any() * 1.4; out += `M${f(x)} ${f(y)}q${f(l / 2)}-${f(a)} ${f(l)} 0${`t${f(l)} 0`.repeat(n)}`; x += l * (n + 1) + 14 + any() * 46; }
-  return draw(out, line * 0.8, 0.85);
+  return draw(out, line * 0.8, 0.85) + extra('running', draw(out, line * 2.4));
 };
+/** Palms that stir, by the place of their foot, [x, y]; z: how large the whole is drawn */
+const stirring = (list, z = 1) => Object.fromEntries(list.map(([x, y], i) => [`palm${x}`, { sway: 1.7, at: [x * z, y * z], every: 6 + ((i * 1.3) % 2.2), late: i * 0.4 }]));
+const palm = (x, ...rest) => lift(`palm${x}`, palmTree(x, ...rest));
 
 const pick = (any, list) => list[Math.floor(any() * list.length) % list.length];
 const WINDOWS = [
@@ -165,7 +168,8 @@ function houses(rows, any, line, skip = () => false, doors = false) {
   });
 }
 
-const flat = (frame, ground, parts, veils) => ({
+const flat = (frame, ground, parts, veils, moves) => ({
+  moves,
   under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${frame.join(' ')}' width='${frame[2]}' height='${frame[3]}'><path d='${ground}'/></svg>`,
   gold: picture(frame, parts, { veils }),
 });
@@ -183,7 +187,7 @@ export const wide = () => {
   const line = 0.85;
   const hill = (up) => (x) => up + 44 * (1 - Math.min(1, Math.max(0, (x + 760) / 640))) ** 1.2;
   const parts = [
-    palmTree(-522, 124, 60, 30, 6, any, line), palmTree(-300, 88, 62, 31, -7, any, line), palmTree(-22, 92, 66, 32, -5, any, line),
+    palm(-522, 124, 60, 30, 6, any, line), palm(-300, 88, 62, 31, -7, any, line), palm(-22, 92, 66, 32, -5, any, line),
     houses([{ from: -742, to: 6, y: hill(80), tall: 38 }], any, line * 0.9, (x, w) => x + w > -272 && x < -138),
     mosque(-272, 130, 1, any, line),
     palmTree(-432, 158, 66, 32, 5, any, line),
@@ -193,14 +197,14 @@ export const wide = () => {
     palmTree(-226, 226, 76, 37, -8, any, line),
     houses([{ from: -520, to: 6, y: hill(216), tall: 45 }], any, line),
     houses([{ from: -480, to: 6, y: hill(262), tall: 46 }], any, line),
-    palmTree(-30, 312, 84, 40, -9, any, line), palmTree(-360, 314, 80, 38, 7, any, line),
+    palm(-30, 312, 84, 40, -9, any, line), palm(-360, 314, 80, 38, 7, any, line),
     houses([{ from: -450, to: 6, y: hill(308), tall: 46 }], any, line, undefined, true),
     wall({ x0: -452, x1: 12, y: 380, h: 46, towers: [[-196, 17, 10], [-344, 16, 10], [-10, 18, 10]], gate: [-104, 44, 26], line }),
     draw(straight([[-510, 380], [12, 380]]), line), river(-550, 10, 388, 446, any, line),
   ];
   return flat([-760, 0, 760, 450], box(-560, 100, 0, 380) + box(-272, 72, -120, 110), parts, [
     { from: [-330, 0], to: [-745, 0], stops: [[0, 1], [0.45, 0.62], [1, 0.1]] }, { from: [0, 384], to: [0, 450], stops: [[0, 1], [1, 0.15]] },
-  ]);
+  ], { ...stirring([[-522, 124], [-300, 88], [-22, 92], [-30, 312], [-360, 314]]), running: { flow: [-58, 0], every: 5.6, deep: 0.62 } });
 };
 
 /** For a phone: along the page's foot, on the edge of what follows it; drawn at twice its size */
@@ -208,12 +212,12 @@ export const small = () => {
   const any = chance(8);
   const line = 1.5;
   const parts = [
-    palmTree(-650, 0, 52, 26, 6, any, line * 0.8), palmTree(-400, -4, 66, 31, -6, any, line * 0.85), palmTree(-16, -4, 64, 28, -8, any, line * 0.85),
+    palm(-650, 0, 52, 26, 6, any, line * 0.8), palm(-400, -4, 66, 31, -6, any, line * 0.85), palm(-16, -4, 64, 28, -8, any, line * 0.85),
     houses([{ from: -744, to: -330, y: () => -10, tall: 34 }, { from: -128, to: 8, y: () => -14, tall: 40 }], any, line * 0.8),
     mosque(-300, 0, 0.68, any, line * 0.92),
     minaret(-104, 4, 91, 24, line * 0.8),
     houses([{ from: -590, to: -330, y: () => 4, tall: 26 }, { from: -62, to: 8, y: () => 4, tall: 24 }], any, line * 0.8, undefined, true),
   ];
-  const q = flat([-390, -48, 390, 50], box(-290, -20, 0, 2), [`<g transform='scale(.5)'>${parts.flat(9).join('')}</g>`], [{ from: [-150, 0], to: [-378, 0], stops: [[0, 1], [0.5, 0.55], [1, 0.08]] }]);
+  const q = flat([-390, -48, 390, 50], box(-290, -20, 0, 2), [`<g transform='scale(.5)'>${parts.flat(9).join('')}</g>`], [{ from: [-150, 0], to: [-378, 0], stops: [[0, 1], [0.5, 0.55], [1, 0.08]] }], stirring([[-650, 0], [-400, -4], [-16, -4]], 0.5));
   return q;
 };

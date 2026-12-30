@@ -4,7 +4,7 @@
  * in Syria and Egypt: a drum on three feet, a handle to carry it through the room by, and a pierced dome that lets the
  * smoke out. It stands on a six-sided table, and what rises from it goes out over the page.
  */
-import { add, cell, draw, ease, f, fill, flow, go, group, mix, picture, ribbon, ruler, shapes, steps, straight, through, times, trace, wash, way } from './tools.mjs';
+import { add, cell, draw, ease, f, fill, flow, go, group, lift, mix, picture, ribbon, ruler, shapes, steps, straight, through, times, trace, wash, way } from './tools.mjs';
 import { cable, hatched, plain, plait, star } from './bands.mjs';
 import { laid, parts } from './palmette.mjs';
 import { turned } from './vessel.mjs';
@@ -19,8 +19,8 @@ function burner(z, line, { fine = true, hand = 92 } = {}) {
   const S = (l) => l.map(([x, y]) => [x * z, y * z]);
   const K = (list) => list.map((q) => q.map((v) => v * z));
   // the handle, turned: its way from the drum outwards, a little upwards
-  const lift = (x, y) => add([46 * z, -60 * z], go([0, 0], -5 + (Math.atan2(y, x) * 180) / Math.PI, Math.hypot(x, y) * z));
-  const rod = (knots, v, w = thin) => { const r = through(knots); const xs = steps(Math.max(6, Math.round((knots.at(-1)[0] - knots[0][0]) / 2)), knots[0][0], knots.at(-1)[0]); return { d: shapes([[...xs.map((x) => lift(x, -r(x))), ...xs.slice().reverse().map((x) => lift(x, r(x)))]]), v, w }; };
+  const raised = (x, y) => add([46 * z, -60 * z], go([0, 0], -5 + (Math.atan2(y, x) * 180) / Math.PI, Math.hypot(x, y) * z));
+  const rod = (knots, v, w = thin) => { const r = through(knots); const xs = steps(Math.max(6, Math.round((knots.at(-1)[0] - knots[0][0]) / 2)), knots[0][0], knots.at(-1)[0]); return { d: shapes([[...xs.map((x) => raised(x, -r(x))), ...xs.slice().reverse().map((x) => raised(x, r(x)))]]), v, w }; };
   const h = hand;
   const rods = [
     rod([[2, 5.4], [h * 0.28, 4.2], [h * 0.5, 3.4]], 0.14, line), rod([[h * 0.5, 3.4], [h * 0.72, 4.4], [h * 0.9, 3.6]], 0.14, line),
@@ -114,26 +114,30 @@ function table(z, line) {
   return { ground: out.ground.join(''), paint: out.paint };
 }
 
-const scene = (frame, things, parts0, veils) => ({
+const scene = (frame, things, smoke, veils, floor = '') => ({
+  moves: smoke.moves,
   under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${frame.join(' ')}' width='${frame[2]}' height='${frame[3]}'>${things.map(([q, [x, y]]) => `<path transform='translate(${f(x)} ${f(y)})' d='${q.ground}'/>`).join('')}</svg>`,
-  gold: picture(frame, [parts0, things.map(([q, [x, y]]) => group(`transform='translate(${f(x)} ${f(y)})'`, q.paint.flat(9).join('')))], { veils }),
+  gold: picture(frame, [floor, smoke.paint, things.map(([q, [x, y]]) => group(`transform='translate(${f(x)} ${f(y)})'`, q.paint.flat(9).join('')))], { veils }),
 });
 
 /** A strand of smoke along `points`, `w` broad where it is broadest */
 const strand = (points, w, line, gold = 0.1) => cell(shapes([ribbon(points, (s) => 0.4 + w * Math.sin(Math.PI * Math.min(1, s * 0.9 + 0.05)) ** 1.25)]), gold, line);
 
 /** Smoke that goes along `stem`: strands side by side, `off` from its middle, each of which leaves it `at` a part of its
- *  length and winds itself up, `side` 1 clockwise or -1, `long` being the way it takes for that */
+ *  length and winds itself up, `side` 1 clockwise or -1, `long` being the way it takes for that. The higher up, the further
+ *  the air moves it */
 function plume(stem, list, line) {
   const r = ruler(stem);
-  return list.map(({ off, at, side, long = 150, w = 5.4, wind = 1 }) => {
+  const moves = Object.fromEntries(list.map((_, i) => [`smoke-${i}`, { lean: 2.1 - i * 0.12, at: stem[0], every: 8 + i * 1.3, late: i * 0.7, breathe: 0.66, pulse: 6.2 + i * 1.1 }]));
+  const paint = list.map(({ off, at, side, long = 150, w = 5.4, wind = 1 }, i) => {
     const n = Math.round(r.total * at / 3);
     const run = steps(n, 0, at).map((s) => r.at(s, off * ease(0, 0.6, s)).p);
     const [a, b] = [run.at(-2), run.at(-1)];
     const deg = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
     const curl = way(b, deg, [[0, side * 8], [long * 0.3, side * 70 * wind], [long * 0.55, side * 210 * wind], [long * 0.78, side * 560 * wind], [long, side * 1500 * wind]].map(([l, t]) => [l, t * (150 / long)]), long / 90);
-    return strand([...run, ...curl.slice(1)], w, line);
+    return lift(`smoke-${i}`, strand([...run, ...curl.slice(1)], w, line));
   });
+  return { paint, moves };
 }
 
 /** For a wide window: 0, 0 is where the page begins at the window's right edge. The burner stands in the margin beside the
@@ -146,7 +150,7 @@ export const wide = () => {
     { off: -15, at: 0.44, side: 1, long: 128, w: 5 }, { off: 15, at: 0.5, side: -1, long: 108, w: 4.6 }, { off: -8, at: 0.68, side: 1, long: 118, w: 5.4 }, { off: 8, at: 0.8, side: -1, long: 104, w: 5 }, { off: 0, at: 1, side: 1, long: 150, w: 5.6 },
   ], 0.8);
   const floor = draw(flow([[[-236, 566], [-214, 565], [-198, 566.6]], [[-196, 587], [-120, 591], [-40, 587]], [[-168, 595], [-120, 597.4], [-74, 595]], [[-34, 566], [-14, 564.6], [2, 565]]].map((l) => trace(l, 5))), 0.8, 0.85);
-  return scene([-640, -48, 640, 652], [[table(1, line), [c[0], c[1]]], [burner(1, line), [c[0], c[1] - 4]]], [floor, smoke], [{ from: [-260, 0], to: [-600, 0], stops: [[0, 1], [1, 0.4]] }]);
+  return scene([-640, -48, 640, 652], [[table(1, line), [c[0], c[1]]], [burner(1, line), [c[0], c[1] - 4]]], smoke, [{ from: [-260, 0], to: [-600, 0], stops: [[0, 1], [1, 0.4]] }], floor);
 };
 
 /** On a smaller window it stands on that line, near its end, whole; 0, 0 is the end of the line */
@@ -154,7 +158,7 @@ export const middle = () => {
   const c = [-132, -5.6];
   const stem = way([-132, -148], -94, [[0, -60], [26, -190], [60, -150], [100, 20], [150, 76], [210, 20], [250, -20]]);
   const smoke = plume(stem, [{ off: -8, at: 0.46, side: 1, long: 72, w: 3.6 }, { off: 8, at: 0.6, side: -1, long: 74, w: 3.6 }, { off: -4, at: 0.8, side: 1, long: 80, w: 4 }, { off: 0, at: 1, side: -1, long: 90, w: 4 }], 0.75);
-  return scene([-460, -216, 460, 222], [[burner(0.84, 0.95), c]], [smoke], [{ from: [-220, 0], to: [-430, 0], stops: [[0, 1], [1, 0.4]] }]);
+  return scene([-460, -216, 460, 222], [[burner(0.84, 0.95), c]], smoke, [{ from: [-220, 0], to: [-430, 0], stops: [[0, 1], [1, 0.4]] }]);
 };
 
 /** On a phone it is held out from the window's edge by its handle, beside the way back */
@@ -162,5 +166,5 @@ export const small = () => {
   const c = [-108, 53];
   const stem = way([-108, -31], -110, [[0, -160], [20, -260], [44, -120], [80, 78], [116, 10], [146, -40]]);
   const smoke = plume(stem, [{ off: 5, at: 0.62, side: -1, long: 48, w: 2.6 }, { off: -4, at: 0.76, side: 1, long: 50, w: 2.6 }, { off: 0, at: 1, side: 1, long: 54, w: 2.8 }], 0.7);
-  return scene([-300, -46, 300, 108], [[burner(0.5, 0.8, { fine: false, hand: 200 }), c]], [smoke], [{ from: [-150, 0], to: [-280, 0], stops: [[0, 1], [1, 0.4]] }]);
+  return scene([-300, -46, 300, 108], [[burner(0.5, 0.8, { fine: false, hand: 200 }), c]], smoke, [{ from: [-150, 0], to: [-280, 0], stops: [[0, 1], [1, 0.4]] }]);
 };

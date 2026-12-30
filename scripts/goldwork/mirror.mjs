@@ -2,7 +2,7 @@
  * The page on an edition and its translation. "Thought is a polished mirror" (Nahj al-Balāghah, Saying 348). A mirror of
  * polished bronze, held out by its handle from the window's edge, and a Damascus rose that is seen in it a second time.
  */
-import { add, arc, beside, cell, chance, draw, f, fill, flow, go, group, mix, picture, ribbon, ruler, shapes, steps, straight, times, trace, wash, way } from './tools.mjs';
+import { add, arc, beside, cell, chance, draw, extra, f, fill, flow, go, group, mix, picture, ribbon, ruler, shapes, steps, straight, times, trace, wash, way } from './tools.mjs';
 import { cable, plait, plain } from './bands.mjs';
 import { leaf } from './bough.mjs';
 
@@ -75,6 +75,7 @@ function scene(frame, { c, R, hold, look, z, knots, leaves, seed, line, fine = t
   const turned = `transform='matrix(${[1 - 2 * u[0] ** 2, -2 * u[0] * u[1], -2 * u[0] * u[1], 1 - 2 * u[1] ** 2, k * u[0], k * u[1]].map((v) => +v.toFixed(4)).join(' ')})'`;
   const gleam = (r, a, b) => arc(c, r, a, b, 2);
   return {
+    moves: { gleam: { flow: [face * 4.2, face * 2], every: 9, deep: 0.62 } },
     under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${frame.join(' ')}' width='${frame[2]}' height='${frame[3]}'><path d='${rim}${fine ? crest : ''}${handle}${spray.ground}'/></svg>`,
     gold: picture(frame, [
       cell(handle, 0.2, line), draw(flow([side(-1, 0.6), side(1, 0.6)].map((l) => l.slice(8))), thin * 0.8), (fine ? [117, 123, 166] : [118, 166]).map((r) => plain([out(r, -11.6), out(r, 11.6)], (fine ? 4 : 7) * e, { gold: 0.46, rule: thin })).join(''),
@@ -82,6 +83,7 @@ function scene(frame, { c, R, hold, look, z, knots, leaves, seed, line, fine = t
       `<clipPath id='face'><path d='${disc(face - 0.6)}'/></clipPath>`,
       // the light on it, and what is seen in it
       group("clip-path='url(#face)'", [[0.3, 0.1], [0.62, 0.08], [0.95, 0.07]].map(([o, a]) => wash(shapes([[...gleam(face * 1.05, 130, 310), ...gleam(face * 1.05, 310, 130).map((p) => add(p, go([0, 0], 40, face * o)))]]), a)).join(''), group(`opacity='0.8'`, group(turned, spray.paint)), draw(flow([gleam(face * 0.9, 192, 258), ...(fine ? [gleam(face * 0.83, 204, 240), gleam(face * 0.9, 264, 272)] : []), gleam(face * 0.9, 16, 62), gleam(face * 0.83, 28, 50)]), thin, 0.95)),
+      extra('gleam', fill(disc(face * 0.99))),
       spray.paint,
     ], { veils }),
   };

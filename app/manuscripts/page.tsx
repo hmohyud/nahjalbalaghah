@@ -7,6 +7,7 @@ import ManuscriptInformationSection from './sections/information-section';
 import ManuscriptStart from './sections/start';
 import { linkPreview } from '../utils/link-preview';
 import { requestOrigin } from '../utils/request-origin';
+import Goldwork from '@/app/components/goldwork';
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -34,7 +35,7 @@ export default async function ManuscriptsPage({ searchParams }: { searchParams: 
       {/* The title and the way into the viewer share one band, so the manuscripts start high on the page */}
       <section className="ms-hub-head">
         {/* A codex with turning leaves, a reed pen and an inkpot: the Imam's advice to his scribe (Saying 301) */}
-        <span className="goldwork goldwork--leaves" aria-hidden="true" />
+        <Goldwork className="goldwork--leaves" />
         <div className="ms-hub__container ms-hub-head__layout">
           <div className="ms-hub-head__intro">
             <p className="ms-hub-head__eyebrow">Manuscripts</p>

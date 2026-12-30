@@ -5,7 +5,7 @@
  * and by it are the two calves, al-Farqadān. The stars are in their true places; round the pole goes the turning of the
  * night, in fine lines that run out behind the words.
  */
-import { add, arc, blade, cell, draw, fill, flow, go, group, mix, part, picture, ruler, shapes, straight, sub, times, trace, wash } from './tools.mjs';
+import { add, arc, blade, cell, draw, fill, flow, go, group, lift, mix, moved, moving, painted, part, picture, ruler, shapes, straight, sub, times, trace, wash } from './tools.mjs';
 import { star } from './bands.mjs';
 import { light } from './lamp.mjs';
 
@@ -34,6 +34,9 @@ function sky({ pole, deg, down, size, trails, line = 1 }) {
   const c = calves;
   const north = { p: pole, r: size * 1.9 };
   // from the front of the Bear to the pole: a line of dashes that grow longer on the way
+  // each star twinkles in its own time
+  const twinkling = (list, k) => Object.entries(list).map(([n, { p, r }], i) => moving(n, { breathe: 0.4, grow: 0.84, at: p, every: 3.8 + ((i * 1.9 + k) % 3.1), late: (i * 1.3 + k) % 2.6 }, { paint: sparkle(p, r * (k ? 1 : 1.16), line * (k ? 0.7 : 0.8)) })).flat();
+  const [seven, six] = [twinkling(b, 0), twinkling(c, 0.7)];
   const way = trace([bear.dubhe.p, pole], 2);
   const { total, at } = ruler(way);
   const [from, to] = [bear.dubhe.r * 3.6, total - size * 7];
@@ -41,13 +44,15 @@ function sky({ pole, deg, down, size, trails, line = 1 }) {
   const dashes = times(n, (i) => { const [s0, s1] = [mix(from, to, (i + 0.14) / n), mix(from, to, (i + 0.66) / n)]; return straight([at(s0 / total).p, at(s1 / total).p]); });
   return {
     night: trails.map(([r, a0, a1, w]) => draw(flow([arc(pole, r, a0, a1, 6)]), w * line)).join(''),
-    bear: draw(chain([b.dubhe, b.merak, b.phecda, b.megrez, b.dubhe]) + chain([b.megrez, b.alioth, b.mizar, b.alkaid]), line) + Object.values(b).map(({ p, r }) => sparkle(p, r * 1.16, line * 0.8)).join(''),
-    calves: draw(chain([north, c.yildun, c.epsilon, c.zeta, c.kochab, c.pherkad, c.eta, c.zeta]), line * 0.75, 0.75) + Object.values(c).map(({ p, r }) => sparkle(p, r, line * 0.7)).join(''),
+    bear: draw(chain([b.dubhe, b.merak, b.phecda, b.megrez, b.dubhe]) + chain([b.megrez, b.alioth, b.mizar, b.alkaid]), line) + painted(seven).join(''),
+    calves: draw(chain([north, c.yildun, c.epsilon, c.zeta, c.kochab, c.pherkad, c.eta, c.zeta]), line * 0.75, 0.75) + painted(six).join(''),
     way: draw(dashes.join(''), line * 1.1),
+    moves: { bear: moved(seven), calves: moved(six) },
   };
 }
 /** The Pole Star, with its light */
-const jady = (pole, size, beams, line) => [light(pole, size * 2.6, { from: 0, to: 360, every: 7.5, reach: () => beams, needle: 1.5, line: line * 0.8 }), sparkle(pole, size * 1.75, line)];
+const jady = (pole, size, beams, line) => [lift('beams', light(pole, size * 2.6, { from: 0, to: 360, every: 7.5, reach: () => beams, needle: 1.5, line: line * 0.8 })), sparkle(pole, size * 1.75, line)];
+const BEAMS = { beams: { breathe: 0.4, every: 6.8 } };
 
 /**
  * Dunes, the farthest first. `ridge`: from the window's edge to where it runs out on the left; `top`: where along it,
@@ -76,6 +81,7 @@ function sands(dunes, foot, line = 1) {
 }
 
 const scene = (frame, { pole, size, beams, heaven, earth, veils, line }) => ({
+  moves: { ...heaven.moves.calves, ...heaven.moves.bear, ...BEAMS },
   under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${frame.join(' ')}' width='${frame[2]}' height='${frame[3]}'><path d='${earth.ground}'/></svg>`,
   gold: picture(frame, [heaven.night, heaven.calves, heaven.bear, heaven.way, jady(pole, size, beams, line), earth.paint], { veils }),
 });
@@ -116,8 +122,8 @@ const PHONE = { deg: 9.5, down: 82.5, size: 4, line: 0.95 };
 /** The top; 0, 0 is where the site's header meets the window's edge */
 export const small = () => {
   const pole = [-50, 38];
-  const { night, calves, way } = sky({ ...PHONE, pole, trails: [[58, 100, 190, 0.6], [84, 108, 168, 0.6], [150, 84, 128, 0.6]] });
-  return { gold: picture([-390, 0, 390, 230], [night, calves, way, jady(pole, PHONE.size, 32, PHONE.line)], { veils: [{ c: [-250, 120], r: [250, 90], stops: [[0, 0.2], [0.6, 0.24], [1, 1]] }, { from: [0, 100], to: [0, 228], stops: [[0, 1], [0.4, 0.5], [1, 0]] }] }) };
+  const { night, calves, way, moves } = sky({ ...PHONE, pole, trails: [[58, 100, 190, 0.6], [84, 108, 168, 0.6], [150, 84, 128, 0.6]] });
+  return { moves: { ...moves.calves, ...BEAMS }, gold: picture([-390, 0, 390, 230], [night, calves, way, jady(pole, PHONE.size, 32, PHONE.line)], { veils: [{ c: [-250, 120], r: [250, 90], stops: [[0, 0.2], [0.6, 0.24], [1, 1]] }, { from: [0, 100], to: [0, 228], stops: [[0, 1], [0.4, 0.5], [1, 0]] }] }) };
 };
 
 /** The foot; 0, 0 is the foot of the page at the window's edge */

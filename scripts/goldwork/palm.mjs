@@ -3,7 +3,7 @@
  * Saying 133): a date palm full of dates, and at its foot the offshoots that are given away and grow into palms
  * themselves. It stands in the margin beside the page, its crown next to the title.
  */
-import { add, beside, blade, cell, draw, ease, fill, flow, go, group, mix, picture, ribbon, ruler, shapes, steps, straight, times, trace, wash } from './tools.mjs';
+import { add, beside, blade, cell, draw, ease, fill, flow, go, group, lift, mix, picture, ribbon, ruler, shapes, steps, straight, times, trace, wash } from './tools.mjs';
 
 /** One frond: from `c` it sets out at the angle `a`, `long`, and its weight draws it down by `sag`; `leaf`: how long its
  *  leaves are where they are longest; `n` pairs of them, each over the foot of the next */
@@ -76,11 +76,21 @@ function palm({ c, fronds, bunches, stem, w = [24, 40], row = 11, leaf, n, line 
   const heart = times(5, (i) => [-2, 2, -1, 1, 0][i]).map((i) => { const [x, y] = [c[0] + i * w[0] * 0.24, c[1] + Math.abs(i) * 2.4]; const h = w[0] * 0.95; return shapes([[...trace([[x - w[0] * 0.24, y - h * 0.1], [x - w[0] * 0.2, y + h * 0.5], [x, y + h]], 1.5), ...trace([[x, y + h], [x + w[0] * 0.2, y + h * 0.5], [x + w[0] * 0.24, y - h * 0.1]], 1.5)]]); });
   return {
     ground: [...drawn, ...shoots.flat()].map((q) => q.ground).join('') + (t?.ground ?? ''),
-    paint: [drawn.slice(0, half).map((q) => q.paint), t?.paint ?? '', bunches.map(([to, bw, bh]) => bunch([c[0] + Math.sign(to[0] - c[0]) * w[0] * 0.2, c[1] + 6], to, bw, bh, thin)), drawn.slice(half).map((q) => q.paint), heart.map((d) => cell(d, 0.4, thin)), shoots.flat().map((q) => q.paint)],
+    paint: [
+      drawn.slice(0, half).map((q, i) => lift(`back-${i % 3}`, q.paint)), t?.paint ?? '', lift('dates', bunches.map(([to, bw, bh]) => bunch([c[0] + Math.sign(to[0] - c[0]) * w[0] * 0.2, c[1] + 6], to, bw, bh, thin))),
+      drawn.slice(half).map((q, i) => lift(`front-${i % 3}`, q.paint)), heart.map((d) => cell(d, 0.4, thin)), shoots.map((list, i) => lift(`young-${i}`, list.map((q) => q.paint))),
+    ],
+    // the wind in the crown: its fronds go by threes, one after the other, and the dates more slowly
+    moves: {
+      ...Object.fromEntries([0, 1, 2].flatMap((i) => [[`back-${i}`, { sway: 0.9, at: c, every: 7.6 + i * 0.9, late: i * 0.7 }], [`front-${i}`, { sway: 1.2, at: c, every: 6.6 + i * 0.8, late: 0.3 + i * 0.6 }]])),
+      dates: { sway: 1.1, at: [c[0], c[1] + 6], every: 8.4, late: 0.5 },
+      ...Object.fromEntries(young.map((q, i) => [`young-${i}`, { sway: 1.3, at: q.at, every: 6.2 + i, late: 0.4 + i * 0.5 }])),
+    },
   };
 }
 
-const scene = (frame, parts, ground, veils) => ({
+const scene = (frame, parts, { ground, moves }, veils) => ({
+  moves,
   under: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${frame.join(' ')}' width='${frame[2]}' height='${frame[3]}'><path d='${ground}'/></svg>`,
   gold: picture(frame, parts, { veils }),
 });
@@ -97,7 +107,7 @@ export const wide = () => {
   return scene([-460, 0, 460, 960], [
     draw(flow([[[-300, 926], [-230, 912], [-150, 906], [-60, 908], [2, 902]], [[-250, 940], [-160, 926], [-70, 926], [2, 920]], [[-170, 951], [-90, 943], [2, 938]]].map((l) => trace(l, 5))), 0.8),
     tree.paint,
-  ], tree.ground, [{ from: [-250, 0], to: [-340, 0], stops: [[0, 1], [1, 0.5]] }, { from: [0, 900], to: [0, 958], stops: [[0, 1], [1, 0]] }]);
+  ], tree, [{ from: [-250, 0], to: [-340, 0], stops: [[0, 1], [1, 0.5]] }, { from: [0, 900], to: [0, 958], stops: [[0, 1], [1, 0]] }]);
 };
 
 /** On a tablet the crown stands beside the title, and the trunk goes down behind the page */
@@ -108,7 +118,7 @@ export const middle = () => {
     bunches: [[[-98, 150], 27, 44], [[-36, 154], 26, 42], [[-74, 160], 25, 44]],
     stem: [[-66, 128], [-64, 200], [-60, 300]],
   });
-  return scene([-300, 0, 300, 300], [tree.paint], tree.ground, [{ from: [-150, 0], to: [-214, 0], stops: [[0, 1], [1, 0.4]] }]);
+  return scene([-300, 0, 300, 300], [tree.paint], tree, [{ from: [-150, 0], to: [-214, 0], stops: [[0, 1], [1, 0.4]] }]);
 };
 
 /** On a phone it stands in the corner over the end of the title, and is faint where the title goes on */
@@ -119,5 +129,5 @@ export const small = () => {
     bunches: [[[-50, 110], 22, 35], [[-8, 112], 21, 34], [[-32, 117], 20, 36]],
     stem: [[-26, 92], [-24, 160], [-20, 270]],
   });
-  return scene([-200, 0, 200, 270], [tree.paint], tree.ground, [{ from: [0, 104], to: [0, 128], stops: [[0, 1], [1, 0.26]] }, { from: [-58, 0], to: [-98, 0], stops: [[0, 1], [1, 0.28]] }]);
+  return scene([-200, 0, 200, 270], [tree.paint], tree, [{ from: [0, 104], to: [0, 128], stops: [[0, 1], [1, 0.26]] }, { from: [-58, 0], to: [-98, 0], stops: [[0, 1], [1, 0.28]] }]);
 };

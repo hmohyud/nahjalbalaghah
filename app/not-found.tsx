@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import Goldwork from '@/app/components/goldwork';
 
 export const metadata: Metadata = {
   title: 'Page not found',
@@ -10,7 +11,7 @@ export default function NotFound() {
   return (
     <div className="not-found-page goldwork-host">
       {/* "He made its stars waymarks through which those lost ... are guided" (Oration 180) */}
-      <span className="goldwork goldwork--stars" aria-hidden="true" />
+      <Goldwork className="goldwork--stars" />
       <div className="not-found-page__layout">
         <p className="not-found-page__eyebrow">Page not found</p>
         <h1 className="not-found-page__title">This page isn&rsquo;t here</h1>
