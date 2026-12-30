@@ -13,6 +13,8 @@ concurrency:
 
 jobs:
   deploy:
+    # Only here: a copy of this repository has no way into the server
+    if: github.repository == 'nahjalbalaghah/ui'
     runs-on: ubuntu-latest
     # One that hangs would hold up all those after it
     timeout-minutes: 20
