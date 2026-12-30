@@ -5,9 +5,17 @@ on:
     branches:
       - main
 
+# One deployment at a time: a push made during a deployment waits for it to end.
+# If several are waiting, only the newest is deployed.
+concurrency:
+  group: deploy-nahj-ui
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # One that hangs would hold up all those after it
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -18,6 +26,9 @@ jobs:
           npm ci
           npm run build
 
+      # The site runs from /home/nahjui/app. A new version is installed and built beside it, in app-next,
+      # and the two change places only once it is finished, so the site stays up in the meantime. The version
+      # it replaces is kept in app-previous, and put back if the new one doesn't answer.
       - name: Deploy to VPS
         uses: appleboy/ssh-action@v1.2.2
         with:
@@ -40,53 +51,118 @@ jobs:
             echo "Checking nahjui user..."
             id nahjui
 
+            echo "Next.js service:"
+            systemctl show nahj-ui -p User -p WorkingDirectory || true
+
+            # A deployment that was cancelled on GitHub can still be at work here
+            exec 9> /tmp/nahj-ui-deploy.lock
+            if ! flock -w 180 9; then
+              echo "Another deployment is still at work on the server"
+              exit 1
+            fi
+
             sudo -u nahjui -H bash -lc '
               set -e
 
-              source ~/.nvm/nvm.sh
-              nvm use 22
+              cd /home/nahjui
 
-              cd /home/nahjui/app
+              # Only missing if a deployment was cut off while the folders changed places
+              [ -d app ] || mv -T app-previous app
+
+              # Never more than two copies: the running one, and the next or the previous one
+              rm -rf app-next app-previous
+
+              # The CMS is on this disk too, so it must not fill up
+              echo "Checking disk space..."
+              needed=$(( $(du -sk --exclude=.next app | cut -f 1) + 500000 ))
+              free=$(( $(df -k --output=avail . | tail -n 1) ))
+              echo "$((free / 1000)) MB free, $((needed / 1000)) MB needed"
+              if [ "$free" -lt "$needed" ]; then
+                echo "Not enough disk space for a second copy of the site"
+                exit 1
+              fi
+
+              echo "Preparing the new folder..."
+              mkdir app-next
+              cp -a app/.git app-next/
+
+              # Files that are only on the server, such as .env
+              (
+                set -o pipefail
+                cd app
+                git ls-files -oz -- . ":(exclude)node_modules" ":(exclude).next" |
+                  xargs -0r cp -a --parents -t ../app-next
+              )
+
+              cd app-next
 
               echo "Pulling latest code..."
               git fetch origin
               git reset --hard origin/main
 
+              source ~/.nvm/nvm.sh
+              nvm use 22
+
+              # nice: the running site goes first
               echo "Installing dependencies..."
-              npm ci
+              nice npm ci
 
               echo "Building Next.js..."
-              npm run build
+              nice npm run build
+
+              # Manuscript pages the site has already scaled down, so it need not do them again.
+              # Links to the same files (-l), so they take no space
+              if [ -d ../app/.next/cache/images ]; then
+                mkdir -p .next/cache
+                cp -al ../app/.next/cache/images .next/cache/ || true
+              fi
             '
 
-            echo "Restarting Next.js..."
-            sudo -n systemctl restart nahj-ui
+            # Restart the site, and ask for the home page until it answers, for up to half a minute
+            restart_site() {
+              sudo -n systemctl restart nahj-ui &&
+                curl -fs -o /dev/null --max-time 5 --retry 30 --retry-delay 1 --retry-all-errors \
+                  --retry-max-time 30 http://127.0.0.1:3000/ &&
+                sudo -n systemctl is-active --quiet nahj-ui
+            }
 
-            for i in {1..30}; do
-              if sudo ss -lntp | grep -q ':3000'; then
-                echo "Next.js is listening on port 3000"
-                break
-              fi
+            # After this message the script says nothing until the site is up again: if the connection to
+            # GitHub is lost, its next message ends it, and that must not happen halfway
+            echo "Switching to the new version and restarting Next.js..."
+            sudo -u nahjui -H bash -lc '
+              set -e
+              cd /home/nahjui
+              mv -T app app-previous
+              mv -T app-next app || { mv -T app-previous app; exit 1; }
+            '
 
-              echo "Waiting... ($i/30)"
-              sleep 2
-            done
+            if ! restart_site; then
+              # Why it did not answer, as far as the service says
+              systemctl status nahj-ui --no-pager --lines=20 || true
 
-            echo "Checking Next.js service..."
-            sudo -n systemctl is-active --quiet nahj-ui
+              sudo -u nahjui -H bash -lc '
+                set -e
+                cd /home/nahjui
+                mv -T app app-next
+                mv -T app-previous app
+              '
 
-            for i in {1..15}; do
-              if curl -fsS http://127.0.0.1:3000/ > /dev/null; then
-                echo "Next.js is responding"
-                break
-              fi
+              # After several failed starts, systemd refuses new ones for a while
+              for pause in 0 15 30; do
+                sleep $pause
+                sudo -n systemctl reset-failed nahj-ui || true
+                if restart_site; then
+                  echo "The new version did not answer. The one before it is running again."
+                  echo "The new one stays in /home/nahjui/app-next until the next deployment."
+                  exit 1
+                fi
+              done
 
-              echo "Waiting for HTTP response... ($i/15)"
-              sleep 2
-            done
+              echo "Neither the new version nor the one before it answers: the server needs looking at."
+              exit 1
+            fi
 
-            echo "Testing Next.js..."
-            curl -f http://127.0.0.1:3000/ > /dev/null
+            echo "Next.js is responding"
 
             echo "========================================"
             echo "Deployment successful"
