@@ -6,7 +6,9 @@
  */
 let opening: { address: URL; entry: unknown; loads: boolean } | undefined;
 
+// For Back and Forward in Firefox, see returnToPlace
 const isFirefox = CSS.supports('-moz-appearance', 'none');
+let nextFrame = 0;
 let held: ReturnType<typeof setTimeout> | undefined;
 
 /** Next.js calls this whenever a link or the code opens an address. */
@@ -15,7 +17,7 @@ export function onRouterTransitionStart(url: string, type: 'push' | 'replace' | 
   const address = new URL(url, href);
   opening = { address, entry: window.history.state, loads: false };
   if (type === 'traverse') {
-    if (isFirefox) holdStill(); // (after this, the browser puts the page back to where the reader was)
+    if (isFirefox) returnToPlace();
     return;
   }
 
@@ -31,9 +33,43 @@ export function onRouterTransitionStart(url: string, type: 'push' | 'replace' | 
   }
 }
 
-/** Has Firefox go back to the reader's place at once, and stay there while the page's parts come in. Otherwise it glides
- * there, as Chrome does (`scroll-behavior: smooth` in globals.css), but breaks off part way when the page changes
- * meanwhile; and it moves on with what changes above the place, which is counted in the finished page. */
+/** Takes the reader back to their place, in Firefox. The browser goes there by itself right after this, but while the page
+ * that is being left still stands, so no further down than that one reaches. That page is given room for any place first. */
+function returnToPlace() {
+  const { style } = document.documentElement;
+  const awaited = opening;
+  const before = window.scrollY;
+  style.minHeight = '999999px';
+  holdStill();
+  cancelAnimationFrame(nextFrame);
+  nextFrame = requestAnimationFrame(() => {
+    const place = window.scrollY;
+    style.removeProperty('min-height');
+    // Mostly the other page is there by now. If not, the one that is being left stays as it was until then
+    if (awaited?.entry === window.history.state) window.scrollTo(0, before);
+    if (opening === awaited) onArrival(() => goTo(place));
+  });
+}
+
+/** Goes to a place on the page. If the page doesn't reach that far yet, as its text is still on the way from the CMS, it
+ * follows what comes in, for five seconds at most and only as long as the reader doesn't scroll. */
+function goTo(place: number, since = performance.now()) {
+  const root = document.documentElement;
+  const awaited = opening;
+  holdStill();
+  if (window.scrollY !== place) window.scrollTo(0, Math.round(place)); // (it would only drop the fraction)
+  const at = window.scrollY;
+  const height = root.scrollHeight;
+  if (at > place - 1 || performance.now() - since > 5000) return;
+  requestAnimationFrame(() => {
+    const hasScrolled = window.scrollY !== at && root.scrollHeight === height;
+    if (opening === awaited && !hasScrolled) goTo(place, since);
+  });
+}
+
+/** For a second, has the page jump to a place at once and stay there while its parts come in. Otherwise Firefox glides, as
+ * Chrome does (`scroll-behavior: smooth` in globals.css), but breaks off part way when the page changes meanwhile; and it
+ * moves on with what changes above the place, which is counted in the finished page. */
 function holdStill() {
   const { style } = document.documentElement;
   style.scrollBehavior = 'auto';
@@ -55,7 +91,7 @@ function onArrival(then: () => void) {
     if (awaited?.entry === window.history.state) requestAnimationFrame(look);
     else then();
   };
-  requestAnimationFrame(look);
+  look();
 }
 
 /** Whether a page that was fetched ahead can be shown: it is all there, and from the build that this page is of */
