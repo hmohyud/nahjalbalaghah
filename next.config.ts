@@ -6,6 +6,10 @@ import type { NextConfig } from "next";
 const BUILD = (process.env.NEXT_PUBLIC_BUILD ||= Date.now().toString(36));
 
 const nextConfig: NextConfig = {
+  // Otherwise `next dev` writes an AGENTS.md into the project, and a command that an AI assistant runs stops with a
+  // recommendation to upgrade
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   images: {
     remotePatterns: [
       {
