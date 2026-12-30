@@ -86,8 +86,9 @@ export default function ContentListing({
   const foundAs = new Map(results?.found.map(one => [one.item.id, one]));
   const labels = results ? groupLabels(content.flatMap(item => foundAs.get(item.id) ?? []), results.found, results.query) : [];
 
+  // (data-grows: for Back in Firefox, see goTo in instrumentation-client.ts)
   const renderListView = () => (
-    <div className="content-listing__list">
+    <div className="content-listing__list" data-grows={(isMobile && hasNextPage) || undefined}>
       {content.map((item, index) => (
         <div
           key={item.id || index}
