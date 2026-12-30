@@ -51,16 +51,20 @@ function returnToPlace() {
   });
 }
 
-/** Goes to a place on the page. If the page doesn't reach that far yet, as its text is still on the way from the CMS, it
- * follows what comes in, for five seconds at most and only as long as the reader doesn't scroll. */
+/** Goes to a place on the page. If the page doesn't reach that far yet, it follows what comes in, for five seconds at most
+ * and only as long as the reader doesn't scroll: a text that is still on its way from the CMS, or the rows of a list that
+ * grows on phones. That one grows only while its end is near, and from the foot of the page it isn't: the footer is tall. */
 function goTo(place: number, since = performance.now()) {
   const root = document.documentElement;
   const awaited = opening;
+  if (performance.now() - since > 5000) return;
   holdStill();
   if (window.scrollY !== place) window.scrollTo(0, Math.round(place)); // (it would only drop the fraction)
+  if (window.scrollY > place - 1) return;
+
+  document.querySelector('[data-grows]')?.scrollIntoView({ block: 'end' });
   const at = window.scrollY;
   const height = root.scrollHeight;
-  if (at > place - 1 || performance.now() - since > 5000) return;
   requestAnimationFrame(() => {
     const hasScrolled = window.scrollY !== at && root.scrollHeight === height;
     if (opening === awaited && !hasScrolled) goTo(place, since);
