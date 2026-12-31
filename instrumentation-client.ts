@@ -13,6 +13,8 @@ let held: ReturnType<typeof setTimeout> | undefined;
 
 /** Next.js calls this whenever a link or the code opens an address. */
 export function onRouterTransitionStart(url: string, type: 'push' | 'replace' | 'traverse') {
+  if (type !== 'traverse') noteRows(); // (on Back and Forward, the history is at the other page's entry by now)
+
   const { href, pathname, search, hash } = window.location;
   const address = new URL(url, href);
   opening = { address, entry: window.history.state, loads: false };
@@ -31,6 +33,14 @@ export function onRouterTransitionStart(url: string, type: 'push' | 'replace' | 
   if (address.pathname === pathname && address.search !== search && !address.hash && !address.searchParams.has('highlightRef')) {
     onArrival(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   }
+}
+
+/** Notes in the history's entry that is being left how many rows of a list the reader has come to, for Back. On phones the
+ * lists grow as one scrolls; they would come back with their first rows only, and without the one the reader was at. */
+function noteRows() {
+  const rows = [...document.querySelectorAll('.content-listing__list > div')];
+  const seen = rows.filter(row => row.getBoundingClientRect().top < window.innerHeight).length;
+  if (rows.length) window.history.replaceState({ ...window.history.state, rows: seen }, '');
 }
 
 /** Takes the reader back to their place, in Firefox. The browser goes there by itself right after this, but while the page
