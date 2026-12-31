@@ -203,11 +203,13 @@ function ContentPageContent({ config }: ContentPageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** Puts a page of the texts on screen, or adds it to those there (at the end of the list, on phones) */
-  const showPage = (texts: Post[], asked: number, append = false) => {
+  /** Puts a page of the texts on screen, or several if so many `rows` are asked for; or adds it to those there (at the end
+   * of the list, on phones) */
+  const showPage = (texts: Post[], asked: number, append = false, rows = 0) => {
     const pages = Math.ceil(texts.length / PAGE_SIZE);
-    const page = Math.min(Math.max(asked, 1), Math.max(pages, 1));
-    const onPage = texts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const first = Math.min(Math.max(asked, 1), Math.max(pages, 1));
+    const page = Math.min(first - 1 + Math.max(Math.ceil(rows / PAGE_SIZE), 1), Math.max(pages, 1));
+    const onPage = texts.slice((first - 1) * PAGE_SIZE, page * PAGE_SIZE);
     setAllContent(texts);
     setContent(before => (append ? [...before, ...onPage] : onPage));
     setCurrentPage(page);
@@ -249,7 +251,8 @@ function ContentPageContent({ config }: ContentPageProps) {
       const inOrder = sortTexts(texts, sort);
       const found = search ? searchTexts(inOrder, search, sort === 'relevance') : null;
       setResults(found && { query: search, found });
-      showPage(found ? found.map(({ item }) => item) : inOrder, page);
+      // (on Back, with the rows the reader had come to: see noteRows in instrumentation-client.ts)
+      showPage(found ? found.map(({ item }) => item) : inOrder, page, false, updateUrl ? 0 : window.history.state?.rows);
 
       // Update URL after state updates
       if (updateUrl) {
